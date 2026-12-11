@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
+    byCreation,
     commentsMarkdown,
     type DerivedComment,
     deriveComments,
@@ -459,6 +460,46 @@ function HandToAgent({ comments }: { comments: DerivedComment[] }) {
 }
 
 /**
+ * For a review of a local branch: switch it to the branch's pull request, by its link or number, or blank for the open
+ * PR from the branch, so Post sends the comments there.
+ */
+function SwitchToPullRequest({ branch }: { branch: string }) {
+    const { send } = useActions();
+    const [busy, track] = useBusy();
+    const [open, setOpen] = useState(false);
+    const [pr, setPr] = useState('');
+    if (!open)
+        return (
+            <button type="button" className="button-secondary" onClick={() => setOpen(true)}>
+                Post to a pull request
+            </button>
+        );
+    return (
+        <form
+            className="row retarget-form"
+            onSubmit={(event) => {
+                event.preventDefault();
+                quietly(track(send({ type: 'review.retarget', pr: pr.trim() })));
+            }}
+        >
+            <input
+                className="field-input grow"
+                aria-label="Pull request link or number"
+                placeholder={`Link or number; blank for the open PR from ${branch}`}
+                value={pr}
+                onChange={(event) => setPr(event.target.value)}
+            />
+            <button type="submit" className="button-secondary" disabled={busy}>
+                {busy ? 'Finding it…' : 'Switch'}
+            </button>
+            <button type="button" className="button-text" onClick={() => setOpen(false)}>
+                Cancel
+            </button>
+        </form>
+    );
+}
+
+/**
  * Post, and how it went: the head check's choices, "posted 6 of 7" with the failures to retry, or the link to the PR,
  * where the reviewer finishes a review posted as drafts. Off while credentials are missing, with what to set. A local
  * branch copies the comments as Markdown instead, which sends nothing anywhere.
@@ -486,8 +527,12 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
             <footer className="submit-bar">
                 <div className="submit-text">
                     <span className="submit-title">A local branch has no pull request</span>
-                    <span className="submit-detail">Copy the comments as Markdown; nothing is sent anywhere.</span>
+                    <span className="submit-detail">
+                        Copy the comments as Markdown, which sends nothing anywhere, or switch to the branch's pull request to
+                        post them there.
+                    </span>
                 </div>
+                <SwitchToPullRequest branch={review.target.branch} />
                 <HandToAgent comments={comments} />
                 <button type="button" className="button-inverse" disabled={comments.length === 0} onClick={() => void copy()}>
                     {copied === 'copied' ? 'Copied' : copied === 'failed' ? 'Copy failed' : 'Copy as Markdown'}
@@ -598,6 +643,12 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
                                 ? `They go up as drafts; you finish the review in ${hostName}.`
                                 : `They are published on ${hostName} at once, the summary last.`}
                 </span>
+                {review.switched?.round === round.n && (
+                    <span className="submit-detail">
+                        Switched from {review.switched.branch}: each comment follows its lines to the pull request. One whose
+                        lines are gone posts on its file, or on the pull request, quoting the code it was on.
+                    </span>
+                )}
             </div>
             <HandToAgent comments={comments} />
             <button
@@ -612,15 +663,22 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
     );
 }
 
-/** The rail: the comments in posting order, by where they sit. */
+/** What a comment is called in the rail: its finding's title, the first line of the reviewer's own, or Summary. */
+function railTitle(comment: DerivedComment): string {
+    if (comment.key === 'summary') return 'Summary';
+    return comment.title ?? comment.text.trim().split('\n')[0]!;
+}
+
+/** The rail: the comments by title, oldest first, the summary last. */
 function CommentList({ comments }: { comments: DerivedComment[] }) {
+    const ordered = useMemo(() => [...comments].sort(byCreation), [comments]);
     return (
         <nav className="rail" aria-label="Comments">
             <div className="nav-heading">
                 COMMENTS <span className="mono">{comments.length}</span>
             </div>
             <ol className="contents">
-                {comments.map((comment) => (
+                {ordered.map((comment) => (
                     <li key={comment.key}>
                         <a
                             className="nav-item"
@@ -630,7 +688,9 @@ function CommentList({ comments }: { comments: DerivedComment[] }) {
                                 document.getElementById(`comment-${comment.key}`)?.scrollIntoView?.({ block: 'start' });
                             }}
                         >
-                            <span className="nav-name">{comment.anchor ? describeCodeAnchor(comment.anchor) : 'Summary'}</span>
+                            <span className="nav-name" title={comment.anchor ? describeCodeAnchor(comment.anchor) : undefined}>
+                                <TitleMarkdown source={railTitle(comment)} />
+                            </span>
                         </a>
                     </li>
                 ))}

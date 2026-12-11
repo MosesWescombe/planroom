@@ -54,6 +54,7 @@ import { type Revision, type RevisionChange, revisionMeta, undoBlocker } from '.
 import { recordsDir } from '../shared/state.js';
 import type { ActivityEntry } from '../shared/view.js';
 import { type Draft, RejectedError, reject } from './draft.js';
+import type { ResolvedTarget } from './review.js';
 
 /** The outcome of one page request: the event to log (if any) and follow-up work. */
 export interface PageOutcome {
@@ -69,9 +70,13 @@ export interface PageOutcome {
     handoff?: number;
 }
 
-/** What the session read for a request before applying it: the code its anchor names, from the reviewed commit. */
+/**
+ * What the session read for a request before applying it: the code its anchor names, from the reviewed commit, and
+ * the pull request a branch review switches to.
+ */
 export interface PageContext {
     code?: string[];
+    retarget?: ResolvedTarget;
 }
 
 /** Log something the user did; the activity feed keeps these quiet. */
@@ -494,7 +499,8 @@ function applyReviewRequest(draft: Draft, request: PageRequest, context: PageCon
                 ...(page !== undefined ? { page } : {}),
                 ...(repeat ? { repeat } : {}),
                 ...(context.code ? { code: context.code } : {}),
-                at: now
+                at: now,
+                createdAt: existing ? (existing.createdAt ?? existing.at) : now
             });
             return {};
         }
@@ -523,6 +529,26 @@ function applyReviewRequest(draft: Draft, request: PageRequest, context: PageCon
             if (round.postedAt || round.previewing || unreacted(state, round.n).length) return {};
             draft.updateRound(round.n, (current) => ({ ...current, previewing: true }));
             return {};
+        }
+        case 'review.retarget': {
+            const review = state.review;
+            const resolved = context.retarget;
+            if (review?.target.kind !== 'branch') reject('This review already posts to a pull request', 'type', 409);
+            if (resolved?.target.kind !== 'pr') reject('The pull request was not resolved', 'pr', 400);
+            const { target, title, description, author, link, source, destination } = resolved;
+            draft.setReview({
+                ...review,
+                target,
+                switched: { branch: review.target.branch, round: round.n, at: now },
+                title,
+                description,
+                ...(author ? { author } : {}),
+                ...(link ? { link } : {}),
+                ...(source ? { source } : {}),
+                ...(destination ? { destination } : {})
+            });
+            noteYours(draft, { title: `You switched the review to pull request ${target.number}`, detail: title });
+            return { event: { type: 'review.retarget', target, title, ...(link ? { link } : {}) } };
         }
         case 'comments.post': {
             if (state.review?.target.kind !== 'pr')

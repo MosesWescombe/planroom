@@ -43,6 +43,7 @@ import {
     deckSlides,
     hasReadthrough,
     impactMapOf,
+    itemCreated,
     type ReviewPreferences,
     type RoundRecord,
     type SlideContent,
@@ -633,6 +634,7 @@ function applyReviewEvent(
                 round: _round,
                 version: _version,
                 updatedAt: _at,
+                createdAt: _created,
                 withdrawn,
                 ...before
             } = existing ?? {
@@ -641,7 +643,14 @@ function applyReviewEvent(
                 updatedAt: ''
             };
             const changed = !existing || Boolean(withdrawn) || !isEqual(before, content);
-            if (changed) draft.putItem({ ...content, round: round.n, version: (existing?.version ?? 0) + 1, updatedAt: now });
+            if (changed)
+                draft.putItem({
+                    ...content,
+                    round: round.n,
+                    version: (existing?.version ?? 0) + 1,
+                    updatedAt: now,
+                    createdAt: existing ? itemCreated(existing) : now
+                });
             reportInlineProblems(result, `${item.id} blocks`, item.blocks);
             applied(item.id, changed, draft.state.items[item.id]?.version);
             return;

@@ -36,7 +36,7 @@ import type { OpenSpecRunner } from './openspec.js';
 import { applyPageRequest } from './pageApply.js';
 import { postRound } from './posting.js';
 import { readPreferences, writePreferences } from './preferences.js';
-import { freshReview, nextRound, type ResolvedTarget, type ReviewHost } from './review.js';
+import { freshReview, nextRound, type ResolvedTarget, type ReviewHost, resolveTarget } from './review.js';
 import { askDir, ignoreInGit, LOCAL_FILES, planroomDir, reviewDir, SessionStore } from './store.js';
 import { describeWork, followsAgent, PHASE_WORK, REVIEW_WORK, type Work } from './work.js';
 import { ensureWorktree, fileAt, filePatch, GitError, git, removeWorktree } from './worktree.js';
@@ -771,8 +771,12 @@ export class Session {
             if (parsed.data.type === 'comments.post' && this.host && !this.host.access.ready)
                 throw new RejectedError([{ path: 'type', message: this.host.access.problem ?? 'Posting is not set up' }], 409);
             const code = parsed.data.type === 'note.save' ? await this.codeAt(parsed.data.anchor) : undefined;
+            const retarget = parsed.data.type === 'review.retarget' ? await this.pullRequestFor(parsed.data.pr) : undefined;
             const draft = new Draft(this.state, this.nowIso());
-            const outcome = applyPageRequest(draft, parsed.data, this.revisions, code ? { code } : {});
+            const outcome = applyPageRequest(draft, parsed.data, this.revisions, {
+                ...(code ? { code } : {}),
+                ...(retarget ? { retarget } : {})
+            });
             if (outcome.preferences && this.host) {
                 const preferences = reviewPreferences.parse({ ...this.preferences, ...outcome.preferences });
                 await writePreferences(this.host.preferencesFile, preferences);
@@ -793,6 +797,33 @@ export class Session {
             const handoff = outcome.handoff === undefined ? undefined : await this.writeHandoff(outcome.handoff);
             return { ...(event ? { seq: event.seq } : {}), ...(handoff ? { handoff } : {}) };
         });
+    }
+
+    /**
+     * The pull request a review of a local branch switches to: the one `pr` names by link or number, or with `pr` blank,
+     * the open PR from the branch. Refused unless it is from the reviewed branch, so comments never land on another
+     * change, and refused when the PR already has a review of its own, which reopening by the PR would open instead.
+     */
+    private async pullRequestFor(pr: string): Promise<ResolvedTarget> {
+        const refuse = (message: string, status: 404 | 409): never => {
+            throw new RejectedError([{ path: 'pr', message }], status);
+        };
+        const target = this.state.review?.target;
+        if (!this.host || target?.kind !== 'branch')
+            return refuse('Only a review of a local branch can switch to a pull request', 409);
+        if (!this.host.access.ready) return refuse(this.host.access.problem ?? 'The pull request host is not set up', 409);
+        const resolved = await resolveTarget(this.repoRoot, pr || target.branch, this.host.access);
+        if (resolved.target.kind !== 'pr')
+            return refuse(`No open pull request from ${target.branch} was found: give its link or number`, 404);
+        const { number } = resolved.target;
+        if (resolved.source !== target.branch)
+            return refuse(`Pull request ${number} is from ${resolved.source}, not from ${target.branch}`, 409);
+        if (existsSync(join(reviewDir(this.repoRoot, resolved.id), 'state.json')))
+            return refuse(
+                `Pull request ${number} already has its own review in .planroom/reviews/${resolved.id}: open that one instead`,
+                409
+            );
+        return resolved;
     }
 
     /** Write an ask's transcript to its `output`, when it has one, and say how that went for the `ask.done` event. */

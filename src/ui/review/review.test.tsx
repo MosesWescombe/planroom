@@ -556,6 +556,44 @@ describe('the findings', () => {
         expect(card.getByText('The client gives up after one timeout.')).toBeInTheDocument();
     });
 
+    it('hides context behind its toggle when the setting starts it hidden', async () => {
+        const blocks = [{ type: 'text', config: { body: 'The client gives up after one timeout.' }, caption: 'The caller' }];
+        const preferences = { ...DEFAULT_PREFERENCES, views: { ...DEFAULT_PREFERENCES.views, context: false } };
+        render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1', { blocks })], preferences }))} />);
+        const card = within(instance(document.getElementById('item-I-1'), HTMLElement));
+        expect(card.queryByText('The client gives up after one timeout.')).toBeNull();
+        await userEvent.click(card.getByText('Context'));
+        expect(card.getByText('The client gives up after one timeout.')).toBeInTheDocument();
+    });
+
+    it('folds a finding once reacted to, and opens it again when the agent changes it since', async () => {
+        const items = [item('I-1'), item('I-2', { version: 2 }), item('I-3')];
+        const reactions = { 'I-1': { verdict: 'agree' as const }, 'I-2': { verdict: 'agree' as const } };
+        render(<App store={storeWith(reviewView({ round: DONE, items, reactions }))} />);
+        const card = (id: string) => within(instance(document.getElementById(`item-${id}`), HTMLElement));
+        expect(card('I-1').getByText('Finding I-1 title')).toBeInTheDocument();
+        expect(card('I-1').getByText('You agreed')).toBeInTheDocument();
+        expect(card('I-1').queryByText('Two retries outlast the caller.')).toBeNull();
+        expect(card('I-2').getByText('Two retries outlast the caller.')).toBeInTheDocument();
+        expect(card('I-3').queryByRole('button', { name: 'Show' })).toBeNull();
+        await userEvent.click(card('I-1').getByRole('button', { name: 'Show' }));
+        expect(card('I-1').getByText('Two retries outlast the caller.')).toBeInTheDocument();
+        expect(card('I-1').getByRole('button', { name: 'Hide' })).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('lists the findings in the rail by title, oldest first', () => {
+        const items = [
+            item('I-1', { createdAt: '2026-12-02T10:02:00.000Z', severity: 'blocker' }),
+            item('I-2', { createdAt: '2026-12-02T10:00:00.000Z', severity: 'minor' })
+        ];
+        render(<App store={storeWith(reviewView({ round: DONE, items }))} />);
+        const rail = within(screen.getByRole('navigation', { name: 'Findings' }));
+        expect(rail.getAllByRole('button').map((entry) => entry.textContent)).toEqual([
+            '1Finding I-2 title',
+            '2Finding I-1 title'
+        ]);
+    });
+
     it('opens the comment a finding drafts as Bitbucket will show it, signed', async () => {
         render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1', { draft: 'Cap it at **one**?' })] }))} />);
         await userEvent.click(screen.getByRole('button', { name: 'See the comment it drafts' }));
@@ -624,6 +662,7 @@ describe('the findings', () => {
                 <App store={storeWith(reviewView({ round: DONE, items: [item('I-1')], reactions: { 'I-1': { verdict } } }))} />
             );
             const card = within(instance(document.getElementById('item-I-1'), HTMLElement));
+            fireEvent.click(card.getByRole('button', { name: 'Show' }));
             const chosen = card.getByRole('button', { pressed: true });
             expect(chosen).toHaveClass('button-primary');
             expect(
@@ -636,7 +675,9 @@ describe('the findings', () => {
     it("shows a rejected finding's reason as the Markdown it was written in", () => {
         const reactions = { 'I-1': { verdict: 'reject' as const, reason: 'Handled in the **caller**' } };
         render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1')], reactions }))} />);
-        const status = within(instance(document.getElementById('item-I-1'), HTMLElement)).getByRole('status');
+        const card = within(instance(document.getElementById('item-I-1'), HTMLElement));
+        fireEvent.click(card.getByRole('button', { name: 'Show' }));
+        const status = card.getByRole('status');
         expect(status).toHaveTextContent('You rejected it: Handled in the caller');
         expect(status.querySelector('strong')).toHaveTextContent('caller');
     });
@@ -723,6 +764,27 @@ describe('the comments', () => {
         expect(await screen.findByRole('heading', { name: 'What you will post' })).toBeInTheDocument();
     }
 
+    it('lists the comments in the rail by title, oldest first, the summary last', async () => {
+        await comments({
+            items: [
+                item('I-1', { createdAt: '2026-12-02T10:05:00.000Z', anchor: { file: 'a.ts', side: 'new', start: 1 } }),
+                item('I-2', { createdAt: '2026-12-02T10:00:00.000Z', anchor: { file: 'b.ts', side: 'new', start: 1 } })
+            ],
+            reactions: { 'I-1': { verdict: 'agree' }, 'I-2': { verdict: 'agree' } },
+            notes: [
+                { id: 'N-1', round: 1, text: 'Name it **better**\nand more', at: NOW, createdAt: '2026-12-02T10:02:00.000Z' }
+            ],
+            round: { ...DONE, previewing: true, summary: { draft: 'Looks good.' } }
+        });
+        const rail = within(screen.getByRole('navigation', { name: 'Comments' }));
+        expect(rail.getAllByRole('link').map((entry) => entry.textContent)).toEqual([
+            'Finding I-2 title',
+            'Name it better',
+            'Finding I-1 title',
+            'Summary'
+        ]);
+    });
+
     it('draws each comment as Bitbucket will, raw HTML as text, with its share and sign-off', async () => {
         await comments({
             items: [
@@ -803,6 +865,20 @@ describe('the comments', () => {
         );
         const requests = vi.mocked(fetch).mock.calls.map(([url]) => String(url));
         expect(requests.every((url) => url.startsWith('api/'))).toBe(true);
+    });
+
+    it("switches a local branch review to the branch's pull request, by its number or the open one", async () => {
+        await comments({ items: [item('I-1')], reactions: { 'I-1': { verdict: 'agree' } } });
+        await userEvent.click(screen.getByRole('button', { name: 'Post to a pull request' }));
+        const box = screen.getByRole('textbox', { name: 'Pull request link or number' });
+        expect(box).toHaveAttribute('placeholder', 'Link or number; blank for the open PR from feature/retry');
+        await userEvent.click(screen.getByRole('button', { name: 'Switch' }));
+        await userEvent.type(box, ' #412 ');
+        await userEvent.click(screen.getByRole('button', { name: 'Switch' }));
+        expect(posted).toEqual([
+            { type: 'review.retarget', pr: '' },
+            { type: 'review.retarget', pr: '#412' }
+        ]);
     });
 
     it("edits an agreed finding's comment in place, as a reword, rendering all but the part being typed in", async () => {

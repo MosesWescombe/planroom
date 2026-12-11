@@ -6726,6 +6726,54 @@ button.nav-item {
     gap: 2px;
 }
 
+/* A finding's body under its title: hidden while the finding is folded. */
+.finding-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.finding.is-folded {
+    gap: 4px;
+    padding-block: 12px;
+}
+
+.finding.is-folded .finding-title {
+    font-size: 15px;
+}
+
+.finding-toggle {
+    margin-left: auto;
+}
+
+/* Context on a finding or a comment, behind a toggle. */
+.context-fold > summary {
+    cursor: pointer;
+    width: fit-content;
+}
+
+.context-fold[open] > summary {
+    margin-bottom: 4px;
+}
+
+/* A comment's diff lines: the toggle sits in the card's padding, the lines run edge to edge. */
+.bb-context-fold {
+    border-bottom: 1px solid var(--line);
+}
+
+.bb-context-fold > summary {
+    padding: 6px 12px;
+    color: var(--ink-2);
+}
+
+.bb-context-fold[open] > summary {
+    margin-bottom: 0;
+}
+
+.bb-context-fold .bb-context {
+    border-bottom: 0;
+}
+
 .finding-draft {
     align-self: flex-start;
 }
@@ -8302,6 +8350,15 @@ button.nav-item {
     gap: 4px;
     /* Takes the submit bar's free space, so it sits beside the bar's own button on the right. */
     margin-left: auto;
+}
+
+/* Switching a branch review to its pull request: the form takes the bar's whole width. */
+.retarget-form {
+    flex-basis: 100%;
+}
+
+.retarget-form .button-text {
+    color: inherit;
 }
 
 .moved-from code {

@@ -239,6 +239,46 @@ describe('opening a review', () => {
         ]);
     });
 
+    it('switches a branch review to its PR from the page, and reopens it by the PR or by the branch', async () => {
+        const setup = await prRepo();
+        await git(setup.dir, ['branch', 'feature/retry-policy', 'origin/feature/retry-policy']);
+        const server = await reviewServer(setup.dir);
+        server.fake.pr.source.commit = setup.head;
+        server.fake.pr.destination.commit = setup.main;
+        const branch = { target: 'feature/retry-policy' };
+        expect((await server.call('planroom_review', branch)).body.reviewId).toBe('branch-feature-retry-policy');
+
+        const none = await rejection(server.page({ type: 'review.retarget', pr: '' }));
+        expect(none.issues[0]?.message).toBe('No open pull request from feature/retry-policy was found: give its link or number');
+        server.fake.pr.source.branch = 'main';
+        const other = await rejection(server.page({ type: 'review.retarget', pr: '412' }));
+        expect(other.issues[0]?.message).toBe('Pull request 412 is from main, not from feature/retry-policy');
+        expect(server.session().current.review?.target.kind).toBe('branch');
+
+        server.fake.pr.source.branch = 'feature/retry-policy';
+        server.fake.open['feature/retry-policy'] = 412;
+        await server.page({ type: 'review.retarget', pr: '' });
+        expect(server.session().current.review).toMatchObject({
+            target: { kind: 'pr', number: 412 },
+            title: 'Cap retries',
+            link: 'https://bitbucket.org/acme/api/pull-requests/412'
+        });
+        const { body } = await server.call('planroom_wait', { after: 0, timeoutSec: 1 });
+        expect(body.events).toMatchObject([
+            { type: 'review.retarget', target: { kind: 'pr', number: 412 }, title: 'Cap retries' }
+        ]);
+        expect(await rejection(server.page({ type: 'review.retarget', pr: '412' }))).toMatchObject({ status: 409 });
+
+        for (const reopen of [branch, { target: '412' }, { ...branch, local: true }])
+            expect((await server.call('planroom_review', reopen)).body).toMatchObject({
+                reviewId: 'branch-feature-retry-policy',
+                resumed: true,
+                target: { kind: 'pr', number: 412 },
+                pr: { title: 'Cap retries' }
+            });
+        expect(existsSync(join(setup.dir, '.planroom/reviews/pr-412'))).toBe(false);
+    });
+
     it('serves another target on the open page, with no new window while a tab shows it, or on a new page when asked', async () => {
         const { repo, call, opened, openBrowser } = await branchReview();
         await repo.run(['checkout', '--quiet', '-b', 'feature/other']);
@@ -485,7 +525,7 @@ describe('the deck', () => {
             preferences: {
                 takes: { predict: false, prosCons: true, risk: true, check: true },
                 density: 'normal',
-                views: { pins: true, diff: true, charts: true, heatmap: true, matrix: true }
+                views: { pins: true, diff: true, charts: true, heatmap: true, matrix: true, context: true }
             }
         });
         const { isError, body } = await first.emit([DECK[2]!]);
@@ -586,6 +626,34 @@ describe('findings', () => {
         ]);
         expect(body.blockProblems.map((problem: { block: string }) => problem.block)).toEqual(['I-1 blocks[1]']);
         expect(session().current.items['I-1']?.blocks?.[0]).toEqual(code);
+    });
+
+    it('keeps when a finding was first stored, and when a comment was first saved, through later changes', async () => {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        try {
+            vi.setSystemTime(new Date('2026-12-02T10:00:00.000Z'));
+            const { emit, page, session } = await branchReview();
+            await emit([...DECK, issue(), { type: 'deck.publish' }]);
+            await finishWalkthrough(emit, page);
+            await page({ type: 'note.save', anchor: { file: 'src/retry.ts', side: 'new', start: 2 }, text: 'First' });
+            const noteId = Object.keys(session().current.notes)[0]!;
+            vi.setSystemTime(new Date('2026-12-02T11:00:00.000Z'));
+            await emit([{ type: 'item.upsert', item: { ...issueItem(), body: 'Changed claim.' } }]);
+            await page({ type: 'note.save', id: noteId, text: 'Second' });
+            const { items, notes } = session().current;
+            expect(items['I-1']).toMatchObject({
+                version: 2,
+                createdAt: '2026-12-02T10:00:00.000Z',
+                updatedAt: '2026-12-02T11:00:00.000Z'
+            });
+            expect(notes[noteId]).toMatchObject({
+                text: 'Second',
+                createdAt: '2026-12-02T10:00:00.000Z',
+                at: '2026-12-02T11:00:00.000Z'
+            });
+        } finally {
+            vi.useRealTimers();
+        }
     });
 
     it('hides reactions until the walkthrough is done, logs a skip, and sends a rejection with its reason', async () => {
@@ -760,6 +828,43 @@ describe('posting', () => {
         round = currentRound(defined(server.session().current.review));
         expect(round.posts['item:I-1']).toMatchObject({ dropped: true });
         expect(round.postedAt).toBeDefined();
+    });
+
+    it('follows a switched branch review across to its PR, posting loose what lost its lines', async () => {
+        const setup = await prRepo();
+        await git(setup.dir, ['branch', 'feature/retry-policy', 'origin/feature/retry-policy']);
+        const server = await reviewServer(setup.dir);
+        server.fake.pr.destination.commit = setup.main;
+        await server.call('planroom_review', { target: 'feature/retry-policy' });
+        await triaged(server);
+        await server.page({ type: 'note.save', anchor: { file: 'src/retry.ts', start: 1 }, text: 'Export it as default?' });
+        await server.page({ type: 'note.save', anchor: { file: 'src/policy.ts', start: 1 }, text: 'Name it maxRetries?' });
+        // The pushed PR adds a line above the function, changes the retry count and drops the policy file.
+        await setup.remote.repo.run(['checkout', '--quiet', 'feature/retry-policy']);
+        await setup.remote.repo.run(['rm', '--quiet', 'src/policy.ts']);
+        const pushed = await setup.remote.repo.commit({ 'src/retry.ts': `// capped\n${retry(1)}` }, 'retry once');
+        server.fake.pr.source.commit = pushed;
+        server.fake.open['feature/retry-policy'] = 412;
+        await server.page({ type: 'review.retarget', pr: '' });
+
+        await server.page({ type: 'comments.post' });
+        await server.session().settled();
+        const round = currentRound(defined(server.session().current.review));
+        expect(round.posting).toBeUndefined();
+        expect(round.postedAt).toBeDefined();
+        const created = Object.fromEntries(
+            server.fake.created.map(({ body, anchor }) => [body.split('\n').at(-1), { body, anchor }])
+        );
+        expect(created['Export it as default?']).toEqual({
+            body: 'Export it as default?',
+            anchor: { file: 'src/retry.ts', side: 'new', start: 2 }
+        });
+        expect(created['Name it maxRetries?']).toEqual({
+            body: 'On `src/policy.ts`, line 1, as reviewed:\n\n```\nexport const max = 2;\n```\n\nName it maxRetries?'
+        });
+        const blocker = defined(server.fake.created.find(({ body }) => body.startsWith('On line 2, as reviewed:')));
+        expect(blocker.anchor).toEqual({ file: 'src/retry.ts', side: 'new' });
+        expect(blocker.body).toContain('    return 2;');
     });
 
     it('posts a comment on a whole file to the file alone, on no line', async () => {
@@ -1101,7 +1206,7 @@ describe('preferences', () => {
                 effort: 'low',
                 plans: { strength: 'single', model: 'opus', effort: 'medium' }
             },
-            views: { pins: true, diff: true, charts: true, heatmap: false, matrix: true },
+            views: { pins: true, diff: true, charts: true, heatmap: false, matrix: true, context: true },
             technique: 'both',
             readthrough: { view: 'diff', tests: 'title', autoTick: false, markdown: false, files: 'all', folders: false }
         };

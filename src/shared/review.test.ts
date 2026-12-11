@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { NOW } from '../test/fixtures.js';
 import { lineIndex } from './readthrough.js';
 import {
+    byCreation,
     commentsMarkdown,
     comparePoints,
     DEFAULT_PREFERENCES,
@@ -168,6 +169,18 @@ describe('the comments a round posts', () => {
     });
 });
 
+describe('creation order', () => {
+    it('sorts oldest first, ties by key in number order, and anything with no time last', () => {
+        const records = [
+            { key: 'summary' },
+            { key: 'item:I-10', createdAt: '2026-12-02T10:00:00.000Z' },
+            { key: 'item:I-2', createdAt: '2026-12-02T10:00:00.000Z' },
+            { key: 'note:N-1', createdAt: '2026-12-01T09:00:00.000Z' }
+        ];
+        expect(records.sort(byCreation).map((record) => record.key)).toEqual(['note:N-1', 'item:I-2', 'item:I-10', 'summary']);
+    });
+});
+
 describe('where a round stands', () => {
     it('moves from building through the walkthrough and triage to the preview and posted', () => {
         expect(roundStage({ slides: {} }, round())).toBe('building');
@@ -196,7 +209,7 @@ describe('preferences', () => {
             takes: { predict: true, prosCons: true, risk: true, check: true },
             density: 'normal',
             reviewers: { model: 'sonnet', effort: 'high', plans: { strength: 'standard', model: 'sonnet', effort: 'high' } },
-            views: { pins: true, diff: true, charts: true, heatmap: true, matrix: true },
+            views: { pins: true, diff: true, charts: true, heatmap: true, matrix: true, context: true },
             technique: 'deck',
             readthrough: { view: 'auto', tests: 'pseudo', autoTick: true, markdown: true, files: 'step', folders: true }
         });

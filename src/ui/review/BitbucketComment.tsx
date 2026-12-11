@@ -4,6 +4,26 @@ import { fetchDiff } from '../api';
 import { type CodeRow, parsePatch } from '../code/CodeViewer';
 import { BitbucketMarkdown } from '../components/Markdown';
 import { MarkdownEditor } from '../components/MarkdownEditor';
+import { useSelector } from '../store';
+
+/**
+ * Context on a finding or a comment, behind a toggle that starts as the reviewer's setting says. `children` render only
+ * while it is open, so a diagram measures itself at its shown size.
+ */
+export function ContextFold({ label, className, children }: { label: string; className?: string; children: ReactNode }) {
+    const shown = useSelector((view) => view.preferences?.views.context !== false);
+    const [open, setOpen] = useState(shown);
+    return (
+        <details
+            className={`context-fold${className ? ` ${className}` : ''}`}
+            open={open}
+            onToggle={(event) => setOpen(event.currentTarget.open)}
+        >
+            <summary className="small strong">{label}</summary>
+            {open && children}
+        </details>
+    );
+}
 
 /** The lines a comment sits on, with two on each side, from the round's diff of its file. */
 function DiffContext({ round, anchor }: { round: number; anchor: CodeAnchor }) {
@@ -25,18 +45,20 @@ function DiffContext({ round, anchor }: { round: number; anchor: CodeAnchor }) {
     if (at === -1) return null;
     const shown = rows.slice(Math.max(0, at - 2), Math.max(at, end) + 3).filter((row) => row.kind !== 'hunk');
     return (
-        <div className="bb-context" aria-label={`The diff at ${describeCodeAnchor(anchor)}`}>
-            {shown.map((row, index) => {
-                const number = line(row) ?? row.oldNumber;
-                const marked = number !== undefined && number >= anchor.start! && number <= (anchor.end ?? anchor.start!);
-                return (
-                    <div key={index} className={`code-line is-${row.kind}${marked ? ' is-marked' : ''}`}>
-                        <span className="line-number">{number}</span>
-                        <span className="line-text">{row.text}</span>
-                    </div>
-                );
-            })}
-        </div>
+        <ContextFold label="The code it sits on" className="bb-context-fold">
+            <div className="bb-context" aria-label={`The diff at ${describeCodeAnchor(anchor)}`}>
+                {shown.map((row, index) => {
+                    const number = line(row) ?? row.oldNumber;
+                    const marked = number !== undefined && number >= anchor.start! && number <= (anchor.end ?? anchor.start!);
+                    return (
+                        <div key={index} className={`code-line is-${row.kind}${marked ? ' is-marked' : ''}`}>
+                            <span className="line-number">{number}</span>
+                            <span className="line-text">{row.text}</span>
+                        </div>
+                    );
+                })}
+            </div>
+        </ContextFold>
     );
 }
 

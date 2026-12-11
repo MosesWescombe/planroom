@@ -20,7 +20,7 @@ DevOps comments are published at once as threads, with no drafts and no tasks.
 1. Call `planroom_review({ target })`. `target` is a Bitbucket or Azure DevOps PR link, a PR number of this checkout's
    `origin` repo, or a branch name. A branch with an open PR in the `origin` repo opens that PR's review; with none, or with
    `local: true` when the reviewer asks for the local changes only or to resume an earlier review of the branch, it is
-   the local branch, reviewed against its merge base with the default branch (nothing is posted for a branch). Print the returned `url` every time. Keep `cursor`:
+   the local branch, reviewed against its merge base with the default branch (nothing is posted for a branch until the reviewer switches it to its PR on the page). Print the returned `url` every time. Keep `cursor`:
    it is your `after` for the first `planroom_wait`.
    To review another PR or branch, call `planroom_review` with it: the open page switches to it at the same URL, and
    no new window opens while a tab shows it. Pass `newPage: true` only when the reviewer wants it on a separate page.
@@ -261,6 +261,7 @@ architecture node id, or a sequence actor), and a `draft`: the comment to post.
 | `read.walk` | The reviewer asked for a code walk of read-through page `page`: write one as in step 3's **Code walks**, reading its code in the worktree, and send it with `read.page.walk { page, walk }`. |
 | `preferences.change` | Follow the new preferences for slides you have not written yet. |
 | `quiz.request` | The reviewer pressed Quiz me, to check themselves against what they have read. Answer with one `quiz.add` of three to five multiple-choice questions on the substance of the change (what it does, why, what it risks), not on wording. `seen` lists every slide block (`block:<id>`), finding (`item:<id>`) and read-through piece (`piece:<round>:<id>`) they have had on screen, each with what it is: ask only about those, each question's `about` the ref it tests, reading a piece's code in the worktree. Never ask about anything they have not seen; the server refuses a question about any other ref. Repeat nothing in `asked`. Give two to five plausible `choices`, `answer` the index of the right one, and an `explanation` of a sentence or two saying why. When what they have seen is too thin for new questions, send only a `note` saying what to read next. |
+| `review.retarget` | The reviewer switched this review of a local branch to the branch's pull request, `target`: its comments now post there, and the PR's `title` and description replace the branch's. Nothing to redo. A later `planroom_review` of the PR or the branch reopens this review. |
 | `review.posted` | Say what was posted. With `failed` non-empty, the reviewer retries from the page. |
 | `session.end` | The reviewer ended the review: stop. |
 

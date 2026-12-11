@@ -1,6 +1,7 @@
 import { memo, useEffect, useRef, useState } from 'react';
 import { barConfig, fileTreeConfig, riskMatrixConfig } from '../../shared/blocks';
 import {
+    byCreation,
     type ChangedFile,
     type CodeAnchor,
     commentBody,
@@ -9,6 +10,7 @@ import {
     hostOf,
     type ItemKind,
     type ItemRecord,
+    itemCreated,
     noAiReview,
     placement,
     type RoundRecord,
@@ -30,7 +32,7 @@ import { useReadOnly } from '../readOnly';
 import { deepEqual, useRecord, useSelector } from '../store';
 import { quietly, useActions, useBusy } from '../ui';
 import { useViewed } from '../viewed';
-import { BitbucketComment, CommentEditor } from './BitbucketComment';
+import { BitbucketComment, CommentEditor, ContextFold } from './BitbucketComment';
 import { buildTree, commonRoot, type Folder } from './FileTreeSelect';
 import { useIsCurrentRound, useShownRound } from './hooks';
 
@@ -232,10 +234,13 @@ function DraftPreview({ item }: { item: ItemRecord }) {
 
 /**
  * One finding: its kind, severity and confidence, what it says, where it sits, the blocks that give it context, the
- * comment it drafts, and its reaction.
+ * comment it drafts, and its reaction. With `fold`, a finding reacted to folds to its title and reaction until opened;
+ * it opens again when the agent changes it since.
  */
-const Finding = memo(function Finding({ id }: { id: string }) {
+const Finding = memo(function Finding({ id, fold }: { id: string; fold?: boolean }) {
     const item = useRecord('items', id);
+    const reaction = useSelector((view) => view.reactions[id], deepEqual);
+    const [expanded, setExpanded] = useState<boolean>();
     const earlier = useSelector((view) => {
         const replyTo = view.items[id]?.replyTo;
         return replyTo ? view.review?.rounds.at(-1)?.earlier[replyTo]?.post.body : undefined;
@@ -243,11 +248,13 @@ const Finding = memo(function Finding({ id }: { id: string }) {
     const ref = useRef<HTMLElement>(null);
     useViewed(`item:${id}`, ref);
     if (!item) return null;
+    const foldable = Boolean(fold && reaction && reaction.itemVersion >= item.version);
+    const open = !foldable || (expanded ?? false);
     return (
         <article
             ref={ref}
             id={`item-${id}`}
-            className={`finding is-${item.kind}${item.severity ? ` is-${item.severity}` : ''}`}
+            className={`finding is-${item.kind}${item.severity ? ` is-${item.severity}` : ''}${open ? '' : ' is-folded'}`}
             data-anchor-target={`item:${id}`}
         >
             <div className="finding-meta">
@@ -256,34 +263,53 @@ const Finding = memo(function Finding({ id }: { id: string }) {
                 {item.dimension && <span className="chip">{item.dimension}</span>}
                 <span className="small muted">{Math.round(item.confidence * 100)}% confidence</span>
                 <span className="mono small muted">{item.id}</span>
+                {!open && reaction && <span className="chip">{DONE[reaction.verdict]}</span>}
+                {foldable && (
+                    <button
+                        type="button"
+                        className="button-link small finding-toggle"
+                        aria-expanded={open}
+                        aria-controls={`item-${id}-body`}
+                        onClick={() => setExpanded(!open)}
+                    >
+                        {open ? 'Hide' : 'Show'}
+                    </button>
+                )}
             </div>
             <h3 className="finding-title">
                 <TitleMarkdown source={item.title} />
             </h3>
-            {item.anchor && <AnchorLink item={item} anchor={item.anchor} />}
-            <div className="prose">
-                <Markdown source={item.body} />
-            </div>
-            {item.blocks && item.blocks.length > 0 && (
-                <div className="finding-part">
-                    <span className="small strong">Context</span>
-                    {item.blocks.map((block, index) => (
-                        <BlockView key={index} block={{ ...block, id: `${item.id}-context-${index}` }} placement="question" />
-                    ))}
+            {open && (
+                <div className="finding-body" id={`item-${id}-body`}>
+                    {item.anchor && <AnchorLink item={item} anchor={item.anchor} />}
+                    <div className="prose">
+                        <Markdown source={item.body} />
+                    </div>
+                    {item.blocks && item.blocks.length > 0 && (
+                        <ContextFold label="Context" className="finding-part">
+                            {item.blocks.map((block, index) => (
+                                <BlockView
+                                    key={index}
+                                    block={{ ...block, id: `${item.id}-context-${index}` }}
+                                    placement="question"
+                                />
+                            ))}
+                        </ContextFold>
+                    )}
+                    {earlier && <Part label="Replying to your earlier comment" text={earlier} />}
+                    <Part label="Evidence" text={item.evidence} />
+                    <Part label="Suggested fix" text={item.suggestion} />
+                    {item.likelihood !== undefined && item.impact !== undefined && (
+                        <span className="small muted">
+                            Likelihood {item.likelihood} of 3 · impact {item.impact} of 3
+                        </span>
+                    )}
+                    <Part label="Reasoning" text={item.reasoning} />
+                    <Part label="The alternative weighed" text={item.alternative} />
+                    <DraftPreview item={item} />
+                    <Reaction item={item} />
                 </div>
             )}
-            {earlier && <Part label="Replying to your earlier comment" text={earlier} />}
-            <Part label="Evidence" text={item.evidence} />
-            <Part label="Suggested fix" text={item.suggestion} />
-            {item.likelihood !== undefined && item.impact !== undefined && (
-                <span className="small muted">
-                    Likelihood {item.likelihood} of 3 · impact {item.impact} of 3
-                </span>
-            )}
-            <Part label="Reasoning" text={item.reasoning} />
-            <Part label="The alternative weighed" text={item.alternative} />
-            <DraftPreview item={item} />
-            <Reaction item={item} />
         </article>
     );
 });
@@ -517,16 +543,18 @@ function Views({ round, items }: { round: RoundRecord; items: ItemRecord[] }) {
     );
 }
 
-/** The rail: every finding by kind, marked once reacted to. */
+/** The rail: every finding by its title, oldest first, marked once reacted to. */
 function FindingList({ round }: { round: RoundRecord }) {
     const entries = useSelector(
         (view) =>
-            roundItems(view, round.n).map((item) => ({
-                id: item.id,
-                kind: item.kind,
-                title: item.title,
-                reacted: view.reactions[item.id]?.verdict
-            })),
+            roundItems(view, round.n)
+                .map((item) => ({
+                    key: item.id,
+                    createdAt: itemCreated(item),
+                    title: item.title,
+                    reacted: view.reactions[item.id]?.verdict
+                }))
+                .sort(byCreation),
         deepEqual
     );
     const { goTo } = useActions();
@@ -547,8 +575,8 @@ function FindingList({ round }: { round: RoundRecord }) {
             </div>
             <ol className="contents">
                 {entries.map((entry, index) => (
-                    <li key={entry.id}>
-                        <button type="button" className="nav-item" onClick={() => goTo(`item:${entry.id}`)}>
+                    <li key={entry.key}>
+                        <button type="button" className="nav-item" onClick={() => goTo(`item:${entry.key}`)}>
                             <span className="mono muted contents-number">{index + 1}</span>
                             <span className="nav-name">
                                 <TitleMarkdown source={entry.title} />
@@ -654,7 +682,7 @@ export function Findings() {
                                 <>
                                     <Views round={round} items={items} />
                                     {items.map((item) => (
-                                        <Finding key={item.id} id={item.id} />
+                                        <Finding key={item.id} id={item.id} fold />
                                     ))}
                                 </>
                             )}

@@ -147,6 +147,7 @@ const pageSamples: Record<PageRequestType, unknown> = {
     'comments.open': { type: 'comments.open' },
     'comments.post': { type: 'comments.post', choices: { 'item:I-1': 'reanchor' } },
     'earlier.confirm': { type: 'earlier.confirm', key: '1/item:I-1', confirmed: true },
+    'review.retarget': { type: 'review.retarget', pr: '412' },
     'preferences.set': {
         type: 'preferences.set',
         preferences: {
@@ -236,6 +237,13 @@ const loggedSamples: Record<LoggedEventType, unknown> = {
             density: 'normal',
             views: { pins: true, diff: true, charts: true, heatmap: true, matrix: true }
         }
+    },
+    'review.retarget': {
+        ...at,
+        type: 'review.retarget',
+        target: { kind: 'pr', host: 'bitbucket', workspace: 'acme', repo: 'api', number: 412 },
+        title: 'Cap the retries',
+        link: 'https://bitbucket.org/acme/api/pull-requests/412'
     },
     'review.posted': { ...at, type: 'review.posted', round: 1, posted: 6, total: 7, failed: ['item:I-5'], drafts: true },
     'read.walk': { ...at, type: 'read.walk', round: 1, page: 'retry-limit', title: 'The retry limit is a setting' },

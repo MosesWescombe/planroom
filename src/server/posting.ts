@@ -1,17 +1,22 @@
 import type { NewLoggedEvent } from '../shared/events.js';
+import type { LineIndex } from '../shared/readthrough.js';
 import {
     type CodeAnchor,
+    commentBody,
     currentRound,
     type DerivedComment,
     deriveComments,
     HOSTS,
+    looseOpening,
     type PostRecord,
+    placement,
     type RoundRecord
 } from '../shared/review.js';
 import type { SessionState } from '../shared/state.js';
 import type { Draft } from './draft.js';
 import type { PullRequestClient } from './hosts.js';
-import { pullRequestOf, reanchor } from './review.js';
+import { buildLineIndex } from './lineIndex.js';
+import { fetchPullRequestCommits, pullRequestOf, reanchor } from './review.js';
 import { changedLines, commitOf, fetchBranch, fileAt } from './worktree.js';
 
 /**
@@ -32,11 +37,43 @@ export interface PostingContext {
     closed: () => boolean;
 }
 
-/** The text of `anchor`'s last line at `commit`, or its base for the old side; none for a whole file. */
-async function lastLineOf(repoRoot: string, round: RoundRecord, commit: string, anchor: CodeAnchor | undefined) {
+/** A diff's two ends: the commit its old side reads from, and the commit its new side reads from. */
+interface Ends {
+    base: string;
+    head: string;
+}
+
+/** The text of `anchor`'s last line, at `ends.head`, or `ends.base` for the old side; none for a whole file. */
+async function lastLineOf(repoRoot: string, ends: Ends, anchor: CodeAnchor | undefined) {
     if (anchor?.start === undefined) return undefined;
-    const lines = await fileAt(repoRoot, anchor.side === 'old' ? round.base : commit, anchor.file);
+    const lines = await fileAt(repoRoot, anchor.side === 'old' ? ends.base : ends.head, anchor.file);
     return lines?.[(anchor.end ?? anchor.start) - 1];
+}
+
+/** The pull request's diff as its host shows it: its ends and its line index, for placing comments on it. */
+type PullRequestDiff = Ends & { index: LineIndex };
+
+/**
+ * A comment of the round a review was switched from its local branch to its PR in, followed across to the PR's diff:
+ * its lines found again by their text and placed as posting places them there. One whose lines are gone posts loose,
+ * quoting the code it was written on: on its file, or with its file gone, on the pull request as a whole.
+ */
+async function followed(
+    repoRoot: string,
+    round: RoundRecord,
+    diff: PullRequestDiff,
+    comment: DerivedComment,
+    anyLine: boolean
+): Promise<{ anchor?: CodeAnchor; body: string }> {
+    const { anchor } = comment;
+    if (!anchor) return { body: comment.body };
+    const old = anchor.side === 'old';
+    const found = await reanchor(repoRoot, old ? round.base : round.head, old ? diff.base : diff.head, anchor);
+    const body = (opening: string) => commentBody(`${opening}${comment.content}`, comment.signed);
+    if (!found || (anchor.start !== undefined && found.start === undefined))
+        return { ...(found ? { anchor: found } : {}), body: body(looseOpening(anchor, comment.code, Boolean(found))) };
+    const { placed, opening } = placement(diff.index, found, comment.code, anyLine);
+    return { ...(placed ? { anchor: placed } : {}), body: body(opening) };
 }
 
 /** A task's text: the comment's first line of prose, cut to a task's length. */
@@ -105,8 +142,14 @@ export async function postRound(context: PostingContext, choices: Record<string,
         const comments = deriveComments(state, round.n);
 
         const info = await client.pullRequest(pr);
+        // A round switched from its local branch follows its comments across to the PR's diff, asking nothing.
+        let diff: PullRequestDiff | undefined;
+        if (review.switched?.round === round.n) {
+            const ends = await fetchPullRequestCommits(repoRoot, info);
+            diff = { ...ends, index: await buildLineIndex(repoRoot, ends.base, ends.head) };
+        }
         let movedTo: string | undefined;
-        if (!round.head.startsWith(info.source.commit)) {
+        if (!diff && !round.head.startsWith(info.source.commit)) {
             await fetchBranch(repoRoot, info.source.branch);
             movedTo = await commitOf(repoRoot, info.source.commit);
             if (!movedTo) throw new Error(`the PR head moved to ${info.source.commit}, which could not be fetched`);
@@ -128,30 +171,39 @@ export async function postRound(context: PostingContext, choices: Record<string,
                 await context.change(record(comment.key, sent[comment.key]!));
                 continue;
             }
-            // Sent where the preview placed it: on its last line, or on the file for a line off the diff.
-            const reanchored =
-                choice === 'reanchor' && movedTo && comment.anchor
-                    ? await reanchor(repoRoot, round.head, movedTo, comment.anchor)
-                    : undefined;
-            const anchor =
-                choice !== 'reanchor' || !movedTo || !comment.anchor
-                    ? comment.placed
-                    : comment.placed?.start === undefined && reanchored
-                      ? { file: reanchored.file, side: reanchored.side }
-                      : reanchored;
+            let anchor: CodeAnchor | undefined;
+            let body = comment.body;
+            let ends: Ends = round;
+            if (diff) {
+                ({ anchor, body } = await followed(repoRoot, round, diff, comment, host.anyLine));
+                ends = diff;
+            } else {
+                // Sent where the preview placed it: on its last line, or on the file for a line off the diff.
+                const reanchored =
+                    choice === 'reanchor' && movedTo && comment.anchor
+                        ? await reanchor(repoRoot, round.head, movedTo, comment.anchor)
+                        : undefined;
+                anchor =
+                    choice !== 'reanchor' || !movedTo || !comment.anchor
+                        ? comment.placed
+                        : comment.placed?.start === undefined && reanchored
+                          ? { file: reanchored.file, side: reanchored.side }
+                          : reanchored;
+                if (reanchored && movedTo) ends = { base: round.base, head: movedTo };
+            }
             const parent = comment.replyTo ? round.earlier[comment.replyTo]?.post.id : undefined;
             try {
-                const lastLine = await lastLineOf(repoRoot, round, reanchored && movedTo ? movedTo : round.head, anchor);
+                const lastLine = await lastLineOf(repoRoot, ends, anchor);
                 const id = await client.createComment(pr, {
-                    body: comment.body,
+                    body,
                     ...(anchor ? { anchor } : {}),
                     ...(lastLine !== undefined ? { lastLine } : {}),
                     ...(parent !== undefined ? { parent } : {}),
                     pending: host.drafts
                 });
-                sent[comment.key] = { id, body: comment.body, ...(anchor ? { anchor } : {}), at };
+                sent[comment.key] = { id, body, ...(anchor ? { anchor } : {}), at };
             } catch (error) {
-                sent[comment.key] = { body: comment.body, ...(anchor ? { anchor } : {}), error: reason(error), at };
+                sent[comment.key] = { body, ...(anchor ? { anchor } : {}), error: reason(error), at };
             }
             await context.change(record(comment.key, sent[comment.key]!));
         }

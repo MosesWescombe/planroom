@@ -1,3 +1,6 @@
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import isEqual from 'lodash/isEqual.js';
 import {
     type CodeAnchor,
     currentRound,
@@ -6,12 +9,14 @@ import {
     type ReviewTarget,
     type RoundRecord
 } from '../shared/review.js';
-import { REVIEW_ROOT } from '../shared/state.js';
+import { parseStateFile, REVIEW_ROOT } from '../shared/state.js';
 import { azureAccess, azurePullRequest, azureRepo } from './azure.js';
 import { bitbucketAccess, bitbucketPullRequest, bitbucketRepo } from './bitbucket.js';
 import { RejectedError } from './draft.js';
-import type { HostAccess, PullRequestRef, RepoRef } from './hosts.js';
+import { readIfExists } from './fsutil.js';
+import type { HostAccess, PullRequestInfo, PullRequestRef, RepoRef } from './hosts.js';
 import { buildLineIndex } from './lineIndex.js';
+import { reviewDir } from './store.js';
 import {
     changedFiles,
     changedLines,
@@ -139,6 +144,19 @@ async function openPullRequestFrom(repoRoot: string, branch: string, access: Hos
 }
 
 /**
+ * Fetch a pull request's branches and give its head and the merge base of its destination with it: the diff its host
+ * shows.
+ */
+export async function fetchPullRequestCommits(repoRoot: string, pr: PullRequestInfo): Promise<{ head: string; base: string }> {
+    await fetchBranch(repoRoot, pr.source.branch);
+    await fetchBranch(repoRoot, pr.destination.branch);
+    const head = await commitOf(repoRoot, pr.source.commit);
+    const destination = await commitOf(repoRoot, pr.destination.commit);
+    if (!head || !destination) refuse(`Fetched ${pr.source.branch}, but commit ${pr.source.commit} is not in it`, 409);
+    return { head, base: await mergeBase(repoRoot, destination, head) };
+}
+
+/**
  * Resolve a review target: a PR link names its host, repo and number; a bare number takes them from `origin`; anything
  * else is a branch: the open PR from it in the `origin` repo on its host, or with none, or when `local`, the
  * local branch, reviewed against its merge base with the default branch without any further network call. A PR's
@@ -183,11 +201,7 @@ export async function resolveTarget(repoRoot: string, raw: string, access: HostA
     if (pr.fork)
         // ponytail: a fork's PR needs its commits fetched from the fork; add a remote for it when that is needed.
         refuse(`Pull request ${parsed.number} comes from the fork ${pr.fork}, which a review cannot fetch yet.`);
-    await fetchBranch(repoRoot, pr.source.branch);
-    await fetchBranch(repoRoot, pr.destination.branch);
-    const head = await commitOf(repoRoot, pr.source.commit);
-    const destination = await commitOf(repoRoot, pr.destination.commit);
-    if (!head || !destination) refuse(`Fetched ${pr.source.branch}, but commit ${pr.source.commit} is not in it`, 409);
+    const { head, base } = await fetchPullRequestCommits(repoRoot, pr);
     return {
         id: `pr-${parsed.number}`,
         target: { kind: 'pr', ...ref },
@@ -198,8 +212,26 @@ export async function resolveTarget(repoRoot: string, raw: string, access: HostA
         source: pr.source.branch,
         destination: pr.destination.branch,
         head,
-        base: await mergeBase(repoRoot, destination, head)
+        base
     };
+}
+
+/**
+ * The review `resolved` opens: its own, or for a PR with no review of its own, the review of its source branch that
+ * the reviewer switched to it from the page.
+ */
+export async function reviewIdFor(repoRoot: string, resolved: ResolvedTarget): Promise<string> {
+    const stateOf = (id: string) => join(reviewDir(repoRoot, id), 'state.json');
+    if (resolved.target.kind !== 'pr' || !resolved.source || existsSync(stateOf(resolved.id))) return resolved.id;
+    const switched = `branch-${branchSlug(resolved.source)}`;
+    const raw = await readIfExists(stateOf(switched));
+    if (raw === undefined) return resolved.id;
+    try {
+        return isEqual(parseStateFile(raw, stateOf(switched)).review?.target, resolved.target) ? switched : resolved.id;
+    } catch (error) {
+        console.error(`planroom: could not read the review of ${resolved.source}; opening the PR's own`, error);
+        return resolved.id;
+    }
 }
 
 /** A new review of `resolved`: its summary and round 1, from the merge base to the head. */
@@ -308,6 +340,7 @@ export async function nextRound(
  * Not found, it falls back to the whole file, and with the file gone, to no anchor at all.
  */
 export async function reanchor(repoRoot: string, from: string, to: string, anchor: CodeAnchor): Promise<CodeAnchor | undefined> {
+    if (from === to) return anchor;
     const after = await fileAt(repoRoot, to, anchor.file);
     if (!after) return undefined;
     if (anchor.start === undefined) return anchor;

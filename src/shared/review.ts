@@ -189,7 +189,9 @@ export const itemRecord = itemFields.extend({
     code: z.array(z.string()).max(MAX_QUOTED_LINES).optional(),
     version: z.number().int().min(1),
     withdrawn: z.object({ reason: z.string(), at: z.string() }).optional(),
-    updatedAt: z.string()
+    updatedAt: z.string(),
+    /** When it was first stored; a finding stored before this field has none. */
+    createdAt: z.string().optional()
 });
 export type ItemRecord = z.infer<typeof itemRecord>;
 
@@ -288,14 +290,15 @@ export function currentTake(
 // ---------------------------------------------------------------- preferences
 
 /** The ways the Review tab shows findings, each of which the reviewer can turn off. */
-export const REVIEW_VIEWS = ['pins', 'diff', 'charts', 'heatmap', 'matrix'] as const;
+export const REVIEW_VIEWS = ['pins', 'diff', 'charts', 'heatmap', 'matrix', 'context'] as const;
 export type ReviewView = (typeof REVIEW_VIEWS)[number];
 export const REVIEW_VIEW_TITLES: Record<ReviewView, string> = {
     pins: 'Pins on the diagrams',
     diff: 'Cards beside the diff',
     charts: 'Severity and kind charts',
     heatmap: 'File heat map',
-    matrix: 'Risk matrix'
+    matrix: 'Risk matrix',
+    context: 'Context shown on findings and comments'
 };
 export const TAKE_TITLES: Record<TakeKind, string> = {
     predict: 'Predict, then reveal',
@@ -435,8 +438,8 @@ export const reviewPreferences = z.object({
     density: z.enum(DENSITIES).default('normal'),
     reviewers: reviewerPreference.default({ model: 'sonnet', effort: 'high', plans: DEFAULT_PLAN_REVIEWER }),
     views: z
-        .object({ pins: on, diff: on, charts: on, heatmap: on, matrix: on })
-        .default({ pins: true, diff: true, charts: true, heatmap: true, matrix: true }),
+        .object({ pins: on, diff: on, charts: on, heatmap: on, matrix: on, context: on })
+        .default({ pins: true, diff: true, charts: true, heatmap: true, matrix: true, context: true }),
     /** The technique the start card offers: the last one chosen, the deck the first time. */
     technique: z.enum(TECHNIQUES).default('deck'),
     readthrough: readthroughSettings.default({
@@ -473,7 +476,10 @@ export const noteRecord = noteContent.extend({
     id: z.string(),
     round: z.number().int().min(1),
     code: quotedCode.optional(),
-    at: z.string()
+    /** When it was last saved. */
+    at: z.string(),
+    /** When it was first saved; a comment saved before this field has none. */
+    createdAt: z.string().optional()
 });
 export type NoteRecord = z.infer<typeof noteRecord>;
 
@@ -604,6 +610,11 @@ export const reviewRecord = z.object({
     destination: z.string().optional(),
     /** The worktree's repo-relative path. */
     worktree: z.string(),
+    /**
+     * The local branch the reviewer switched the review from to its pull request, in round `round`: that round's
+     * comments follow their lines across to the PR's diff when posted.
+     */
+    switched: z.object({ branch: z.string(), round: z.number().int().min(1), at: z.string() }).optional(),
     rounds: z.array(roundRecord).min(1)
 });
 export type ReviewRecord = z.infer<typeof reviewRecord>;
@@ -665,6 +676,17 @@ export function roundItems(parts: Pick<ReviewParts, 'items'>, round: number): It
     return Object.values(parts.items)
         .filter((item) => item.round === round && !item.withdrawn)
         .sort((a, b) => rank(a) - rank(b) || a.id.localeCompare(b.id, undefined, { numeric: true }));
+}
+
+/** When a finding was first stored; one stored before `createdAt` existed falls back to its last change. */
+export function itemCreated(item: ItemRecord): string {
+    return item.createdAt ?? item.updatedAt;
+}
+
+/** Oldest first, by `createdAt` then by key; a record with no `createdAt`, such as the summary, goes last. */
+export function byCreation(a: { key: string; createdAt?: string }, b: { key: string; createdAt?: string }): number {
+    if (!a.createdAt !== !b.createdAt) return a.createdAt ? -1 : 1;
+    return (a.createdAt ?? '').localeCompare(b.createdAt ?? '') || a.key.localeCompare(b.key, undefined, { numeric: true });
 }
 
 /** Where a review round stands; the tabs unlock along it. */
@@ -742,6 +764,10 @@ export interface DerivedComment {
     key: string;
     source: 'agree' | 'reword' | 'note' | 'summary';
     itemId?: string;
+    /** The finding's title; a comment the reviewer wrote has none. */
+    title?: string;
+    /** When its finding or the reviewer's comment was first stored; the summary has none. */
+    createdAt?: string;
     /** What it is about: the file and lines it was written on. The summary sits on the PR as a whole. */
     anchor?: CodeAnchor;
     /**
@@ -755,6 +781,8 @@ export interface DerivedComment {
     text: string;
     /** What is posted: the text, placed by the rules for ranges, lines off the diff and repeats, and the sign-off while signed. */
     body: string;
+    /** What follows the body's opening: the text, with a repeat's list of its other places. */
+    content: string;
     /** The share of words that are the reviewer's own; null for a comment the reviewer wrote from scratch. */
     yours: number | null;
     signed: boolean;
@@ -823,6 +851,20 @@ export function placement(
     return { placed: anchor, opening: end === anchor.start ? '' : `Lines ${range}:\n\n` };
 }
 
+/**
+ * What opens a comment whose lines a pull request no longer has, so it still reads loose: where it was written and the
+ * code it was written on. `onFile` when it posts on its file, which then goes unnamed; else it posts on the pull
+ * request as a whole.
+ */
+export function looseOpening(anchor: CodeAnchor, code: readonly string[] | undefined, onFile: boolean): string {
+    const end = anchor.end ?? anchor.start;
+    const lines =
+        anchor.start === undefined ? '' : end === anchor.start ? `line ${anchor.start}` : `lines ${anchor.start}-${end}`;
+    const where = [onFile ? '' : `\`${anchor.file}\``, lines].filter(Boolean).join(', ');
+    const quote = code?.length ? `\n\n${fenced(code)}` : '';
+    return `On ${where}${anchor.side === 'old' && lines ? ' of the old file' : ''}, as reviewed:${quote}\n\n`;
+}
+
 /** The list a comment on a repeat's example ends with: every other place of the repeat. */
 function repeatList(index: LineIndex | undefined, note: NoteRecord): string {
     if (!note.repeat || note.repeat.onlyHere || !note.anchor) return '';
@@ -859,6 +901,8 @@ export function deriveComments(parts: ReviewParts, roundNumber: number): Derived
         const base = {
             key: `item:${item.id}`,
             itemId: item.id,
+            title: item.title,
+            createdAt: itemCreated(item),
             ...(item.anchor ? { anchor: item.anchor } : {}),
             ...(placed ? { placed } : {}),
             ...(item.replyTo ? { replyTo: item.replyTo } : {}),
@@ -870,6 +914,7 @@ export function deriveComments(parts: ReviewParts, roundNumber: number): Derived
                 ...base,
                 source: 'agree',
                 text: item.draft,
+                content: item.draft,
                 body: commentBody(`${opening}${item.draft}`, true),
                 yours: 0,
                 signed: true,
@@ -878,20 +923,30 @@ export function deriveComments(parts: ReviewParts, roundNumber: number): Derived
         } else {
             const text = reaction.text?.trim() || item.draft;
             const sign = signOff(item.draft, text, reaction.unsigned);
-            comments.push({ ...base, source: 'reword', text, body: commentBody(`${opening}${text}`, sign.signed), ...sign });
+            comments.push({
+                ...base,
+                source: 'reword',
+                text,
+                content: text,
+                body: commentBody(`${opening}${text}`, sign.signed),
+                ...sign
+            });
         }
     }
     for (const note of Object.values(parts.notes).filter((candidate) => candidate.round === roundNumber)) {
         const { placed, opening } = placement(round.index, note.anchor, note.code, anyLine);
+        const content = `${note.text}${repeatList(round.index, note)}`;
         comments.push({
             key: `note:${note.id}`,
             source: 'note',
+            createdAt: note.createdAt ?? note.at,
             anchor: note.anchor,
             ...(placed ? { placed } : {}),
             ...(note.code ? { code: note.code } : {}),
             ...(note.page ? { page: note.page } : {}),
             text: note.text,
-            body: commentBody(`${opening}${note.text}${repeatList(round.index, note)}`, false),
+            content,
+            body: commentBody(`${opening}${content}`, false),
             yours: null,
             signed: false,
             locked: false,
@@ -913,6 +968,7 @@ export function deriveComments(parts: ReviewParts, roundNumber: number): Derived
             key: 'summary',
             source: 'summary',
             text: summaryText,
+            content: summaryText,
             body: commentBody(summaryText, sign.signed),
             ...sign,
             task: summary.task ?? false

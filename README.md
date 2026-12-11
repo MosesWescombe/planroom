@@ -152,7 +152,11 @@ and whether agents review the change too. Your choice is kept as the next review
    one on a line Bitbucket's diff does not show goes on the file, quoting the line. Post creates them as Bitbucket
    drafts, the summary last, with a task on each you toggle; you finish the review in Bitbucket. Azure DevOps has
    neither drafts nor tasks: each comment is an active thread on its lines, whatever lines they are, published at once,
-   the summary last. Post checks the PR has not moved under your comments first, and a retry sends only what failed. A local branch copies the comments as Markdown instead and makes no network call.
+   the summary last. Post checks the PR has not moved under your comments first, and a retry sends only what failed. A local branch copies the comments as Markdown instead and makes no network call,
+   until you switch it to the branch's pull request ("Post to a pull request", by its link or number, or blank for the
+   open PR from the branch). Its comments then follow their lines across to the PR's diff when posted; one whose lines
+   are gone posts on its file, or on the PR, quoting the code it was written on. Asking for the review again, by the PR
+   or the branch, reopens it.
    Hand to agent, for a PR or a branch, writes the comments to `.planroom/reviews/<id>/handoff-round-<n>.md` and copies
    a one-line prompt to paste into any Claude session, which then makes the changes in your own checkout.
 

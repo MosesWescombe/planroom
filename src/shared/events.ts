@@ -11,6 +11,7 @@ import {
     noteContent,
     reviewerSettings,
     reviewPreferences,
+    reviewTarget,
     slideContent,
     TECHNIQUES,
     takeAnswer,
@@ -377,6 +378,11 @@ export const pageRequest = z.discriminatedUnion('type', [
         type: z.literal('comments.post'),
         choices: z.record(z.string(), z.enum(['reanchor', 'drop', 'anyway'])).optional()
     }),
+    /**
+     * Switch a review of a local branch to its pull request, so its comments post there: by the PR's link or number, or
+     * blank for the open PR from the branch.
+     */
+    z.object({ type: z.literal('review.retarget'), pr: z.string().trim().max(500).default('') }),
     /** Confirm an earlier comment the agent labelled addressed, so Post resolves it. */
     z.object({ type: z.literal('earlier.confirm'), key: z.string().min(1).max(200), confirmed: z.boolean() }),
     z.object({ type: z.literal('preferences.set'), preferences: reviewPreferences }),
@@ -400,6 +406,7 @@ const REVIEW_ONLY_PAGE_REQUESTS: readonly PageRequestType[] = [
     'summary.edit',
     'comments.open',
     'comments.post',
+    'review.retarget',
     'earlier.confirm',
     'preferences.set',
     'read.tick',
@@ -604,6 +611,11 @@ export const loggedEvent = z.discriminatedUnion('type', [
      * runs and send it with `read.page.walk`.
      */
     logged.extend({ type: z.literal('read.walk'), round: z.number().int(), page: z.string(), title: z.string() }),
+    /**
+     * The reviewer switched the review from its local branch to the branch's pull request, `target`: its comments now
+     * post there, and the PR's title and description replace the branch's.
+     */
+    logged.extend({ type: z.literal('review.retarget'), target: reviewTarget, title: z.string(), link: z.string().optional() }),
     /** The reviewer changed their preferences: follow them for slides you have not written yet. */
     logged.extend({ type: z.literal('preferences.change'), preferences: reviewPreferences }),
     /** Post ended: how many of the round's comments are on the PR's host, and which failed. */

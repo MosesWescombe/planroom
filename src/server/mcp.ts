@@ -32,7 +32,7 @@ import type { BrowserOpener } from './opener.js';
 import type { OpenSpecRunner } from './openspec.js';
 import { hasPlan } from './plans.js';
 import { plansDirOf, rememberRepo } from './registry.js';
-import { type ReviewHost, resolveTarget } from './review.js';
+import { type ReviewHost, resolveTarget, reviewIdFor } from './review.js';
 import { plansRootFor, Session } from './session.js';
 import { GitError } from './worktree.js';
 
@@ -91,7 +91,8 @@ const REVIEW_TOOL: Tool = {
     description:
         'Open or resume a Planroom Review of a Bitbucket Cloud or Azure DevOps PR (a link or a number of the origin repo; the origin remote ' +
         'names the host) or a branch: a branch with an ' +
-        'open PR in the origin repo reviews that PR, otherwise or with local: true the local branch (nothing is posted for it). ' +
+        'open PR in the origin repo reviews that PR, otherwise or with local: true the local branch (nothing is posted for it until ' +
+        'the reviewer switches it to its PR on the page). ' +
         TAKES_OVER +
         'The server fetches the PR, adds a temporary git worktree at its head under .planroom/reviews/<id>/worktree, ' +
         'and opens the review page. Returns { url, reviewId, resumed, stage, round, pr, files, worktree, diff, index, preferences, postable, cursor, repoRoot }: ' +
@@ -537,6 +538,7 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
         )());
         const resolved = await resolveTarget(options.repoRoot, target, reviewHost.access, local);
         if (title) resolved.title = title;
+        resolved.id = await reviewIdFor(options.repoRoot, resolved);
         const here = openHere('review', resolved.id);
         const {
             live,
@@ -546,7 +548,13 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
         } = here
             ? { ...here, resumed: true, shown: true }
             : await serve(() => Session.openReview({ ...base, resolved, host: reviewHost }), Boolean(newPage));
-        await live.syncReview(resolved);
+        // A branch review switched to its PR keeps up with the PR, even when reopened by the branch.
+        const stored = live.current.review?.target;
+        await live.syncReview(
+            stored?.kind === 'pr' && resolved.target.kind === 'branch'
+                ? await resolveTarget(options.repoRoot, String(stored.number), reviewHost.access)
+                : resolved
+        );
         live.delivery.touch();
         return {
             url: openedUrl,
