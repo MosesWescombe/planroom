@@ -39,6 +39,7 @@ import {
     describeTake,
     findingsUnlocked,
     handoffFile,
+    hasDeck,
     impactMapOf,
     noAiReview,
     type ReviewerSettings,
@@ -356,8 +357,10 @@ function applyReviewRequest(draft: Draft, request: PageRequest, context: PageCon
             notPosted(round);
             if (round.reviewers) reject('You already started the review for this round');
             const { technique, reviewers } = request;
-            if (technique === 'readthrough' && round.publishedAt)
+            if (!hasDeck(technique) && round.publishedAt)
                 reject('The walkthrough is already out: choose the deck, or both', 'technique', 400);
+            if (technique === 'agent' && noAiReview(reviewers))
+                reject('Agent review only needs an AI review: pick a code or plan review other than none', 'reviewers', 400);
             draft.updateRound(round.n, (current) => ({ ...current, technique, reviewers: { ...reviewers, at: now } }));
             const describe = ({ strength, model, effort }: Omit<ReviewerSettings, 'plans'>, what: string) =>
                 strength === 'none' ? `no ${what}` : `${what} ${strength}, ${model} at ${effort} effort`;

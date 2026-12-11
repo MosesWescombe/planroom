@@ -107,8 +107,9 @@ only. It reads the change from a temporary git worktree at the PR's head, under 
 your working copy is never touched, and removes it when the review ends. Reviewing another PR or branch switches the
 open page to it, unless you ask for a separate page.
 
-As the page opens it asks how to review: the overview deck, the line-by-line read-through, or both with the deck first,
-and whether agents review the change too. Your choice is kept as the next review's default.
+As the page opens it asks how to review: the overview deck, the line-by-line read-through, both with the deck first, or
+agent review only, which skips both and goes straight to the verified findings. It also asks whether agents review the
+change too, which agent review only needs. Your choice is kept as the next review's default.
 
 1. **Walkthrough.** Claude builds a deck of 6 to 15 slides in four chapters (Why, How it works, What it might impact,
    Trade-offs) from diagrams, step-throughs, intuitions and pictures it draws as SVG itself. You see its progress while

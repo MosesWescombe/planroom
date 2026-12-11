@@ -195,6 +195,55 @@ describe('the read-through layout', () => {
         expect(JSON.stringify(await both.emit([{ type: 'read.outline', pages: outline() }]))).toContain('publish it, then');
     });
 
+    it('builds neither the deck nor the read-through for agent review only, and triages at once', async () => {
+        const server = await opened();
+        const reviewers = { ...NONE, strength: 'single' };
+        await server.page({ type: 'reviewers.start', technique: 'agent', reviewers });
+        const round = currentRound(defined(server.session().current.review));
+        expect(round.technique).toBe('agent');
+        expect(findingsUnlocked(round)).toBe(true);
+        expect(reviewStage(server.session().current)).toBe('triage');
+
+        const slide = await server.emit([
+            { type: 'doc.block.upsert', block: { id: 'why-text', type: 'text', config: { body: 'Why' } } },
+            { type: 'slide.upsert', slide: { id: 'why', chapter: 'why', order: 1, title: 'Why', blocks: ['why-text'] } }
+        ]);
+        expect(JSON.stringify(slide)).toContain('chose Agent review only for round 1: write no deck');
+        expect(JSON.stringify(await server.emit([{ type: 'read.outline', pages: outline() }]))).toContain(
+            'chose Agent review only for round 1: there is no read-through'
+        );
+        // The review still reports its progress, and its findings land.
+        expect((await server.emit([{ type: 'deck.progress', reviewed: true }])).isError).toBe(false);
+        const finding = await server.emit([
+            {
+                type: 'item.upsert',
+                item: {
+                    id: 'I-1',
+                    kind: 'question',
+                    title: 'Why?',
+                    body: 'Why?',
+                    confidence: 0.9,
+                    anchor: { file: 'src/send.ts', side: 'new', start: 8 },
+                    draft: 'Why?'
+                }
+            }
+        ]);
+        expect(finding.isError).toBe(false);
+        expect(server.session().view().preferences).toMatchObject({ technique: 'agent', reviewers: { strength: 'single' } });
+    });
+
+    it('refuses agent review only with no AI review at all, and takes it with a plan review alone', async () => {
+        const server = await opened();
+        const none = { ...NONE, plans: { strength: 'none', model: 'sonnet', effort: 'high' } };
+        const refused = await rejection(server.page({ type: 'reviewers.start', technique: 'agent', reviewers: none }));
+        expect(refused.status).toBe(400);
+        expect(JSON.stringify(refused)).toContain('Agent review only needs an AI review');
+        expect(currentRound(defined(server.session().current.review)).technique).toBeUndefined();
+        // A plan review alone is still an AI review.
+        await server.page({ type: 'reviewers.start', technique: 'agent', reviewers: NONE });
+        expect(currentRound(defined(server.session().current.review)).technique).toBe('agent');
+    });
+
     it('opens the Review and Comments tabs at once with no deck, and never enters the walkthrough', async () => {
         const server = await readingNow();
         const round = currentRound(defined(server.session().current.review));

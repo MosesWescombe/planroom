@@ -7,6 +7,9 @@ import {
     comparePoints,
     DEFAULT_PREFERENCES,
     deriveComments,
+    findingsUnlocked,
+    hasDeck,
+    hasReadthrough,
     type ItemRecord,
     placement,
     type ReviewParts,
@@ -192,6 +195,25 @@ describe('where a round stands', () => {
         expect(roundStage({ slides: {} }, round({ postedAt: NOW }))).toBe('posted');
         expect(roundStage({ slides: {} }, round({ n: 2 }))).toBe('next-round');
     });
+
+    it('triages agent review only once the round starts, with no deck or read-through to wait for', () => {
+        const started: Partial<RoundRecord> = {
+            technique: 'agent',
+            reviewers: {
+                strength: 'single',
+                model: 'sonnet',
+                effort: 'high',
+                plans: DEFAULT_PREFERENCES.reviewers.plans,
+                at: NOW
+            }
+        };
+        expect(roundStage({ slides: {} }, round({ technique: 'agent' }))).toBe('building');
+        expect(roundStage({ slides: {} }, round(started))).toBe('triage');
+        expect(roundStage({ slides: {} }, round({ ...started, n: 2 }))).toBe('triage');
+        expect(findingsUnlocked(round(started))).toBe(true);
+        expect(hasDeck('agent')).toBe(false);
+        expect(hasReadthrough('agent')).toBe(false);
+    });
 });
 
 describe('pros and cons', () => {
@@ -240,5 +262,11 @@ describe('preferences', () => {
         expect(startingStrength({}, 'readthrough')).toBe('none');
         expect(startingStrength({}, 'both')).toBe('none');
         expect(startingStrength({ strength: 'thorough' }, 'readthrough')).toBe('thorough');
+    });
+
+    it('starts agent review only at standard over a last choice of none, since it needs a review', () => {
+        expect(startingStrength({}, 'agent')).toBe('standard');
+        expect(startingStrength({ strength: 'none' }, 'agent')).toBe('standard');
+        expect(startingStrength({ strength: 'thorough' }, 'agent')).toBe('thorough');
     });
 });

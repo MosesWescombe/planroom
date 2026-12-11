@@ -2072,7 +2072,14 @@ export function Readthrough() {
         next: nextFile ? () => stepFile(nextFile) : order[at + 1] ? () => go(order[at + 1]) : undefined
     });
     let body: ReactNode;
-    if (!hasReadthrough(round.technique)) body = <p className="muted">This round is reviewed with the overview deck alone.</p>;
+    if (!hasReadthrough(round.technique))
+        body = (
+            <p className="muted">
+                {round.technique === 'agent'
+                    ? "This round is reviewed by the agent's review alone, with no read-through."
+                    : 'This round is reviewed with the overview deck alone.'}
+            </p>
+        );
     else if (!round.readthrough) body = <ReadBuilding round={round} />;
     else
         body = (

@@ -1435,6 +1435,48 @@ describe('starting a round', () => {
         expect(card.getByRole('radio', { name: /Line-by-line read-through/ })).toBeChecked();
         expect(card.getByRole('combobox', { name: /Strength/ })).toHaveValue('none');
     });
+
+    it('starts agent review only with a review, and keeps Start off while there is none at all', async () => {
+        render(<App store={storeWith(readView({ round: fresh, pages: [] }))} />);
+        const card = within(screen.getByRole('region', { name: 'Start the review' }));
+        await userEvent.click(card.getByRole('radio', { name: /Agent review only/ }));
+        expect(card.getByRole('combobox', { name: /Strength/ })).toHaveValue('standard');
+        await userEvent.selectOptions(card.getByRole('combobox', { name: /Strength/ }), 'none');
+        expect(card.getByRole('button', { name: 'Start review' })).toBeEnabled();
+        await userEvent.selectOptions(card.getByRole('combobox', { name: /Plan strength/ }), 'none');
+        expect(card.getByRole('button', { name: 'Start review' })).toBeDisabled();
+        expect(card.getByText(/Agent review only needs an AI review/)).toBeInTheDocument();
+        await userEvent.selectOptions(card.getByRole('combobox', { name: /Strength/ }), 'single');
+        await userEvent.click(card.getByRole('button', { name: 'Start review' }));
+        expect(posted).toEqual([
+            {
+                type: 'reviewers.start',
+                technique: 'agent',
+                reviewers: {
+                    strength: 'single',
+                    model: 'sonnet',
+                    effort: 'high',
+                    plans: { ...DEFAULTS.reviewers.plans, strength: 'none' }
+                }
+            }
+        ]);
+    });
+
+    it('shows only the Review and Comments tabs for agent review only, opening on the running review', () => {
+        const round: Partial<RoundRecord> = {
+            ...fresh,
+            technique: 'agent',
+            reviewers: { strength: 'single', model: 'sonnet', effort: 'high', plans: DEFAULTS.reviewers.plans, at: NOW }
+        };
+        render(<App store={storeWith(readView({ round, pages: [] }))} />);
+        const tabs = within(screen.getByRole('navigation', { name: 'Review' }));
+        expect(tabs.getAllByRole('button').map((tab) => tab.textContent)).toEqual([
+            expect.stringContaining('Review'),
+            expect.stringContaining('Comments')
+        ]);
+        expect(tabs.getByRole('button', { name: /Review/ })).toHaveAttribute('aria-current', 'page');
+        expect(screen.getByText(/The agent's review is still running/)).toBeInTheDocument();
+    });
 });
 
 describe('handing the comments to an agent', () => {

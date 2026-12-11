@@ -5,7 +5,9 @@ import {
     CHAPTERS,
     DEFAULT_PREFERENCES,
     deckSlides,
+    hasDeck,
     impactMapOf,
+    noAiReview,
     type ReviewerSettings,
     type RoundRecord,
     shownSlides,
@@ -31,6 +33,7 @@ import { deepEqual, useRecord, useSelector } from '../store';
 import { quietly, useActions, useBusy, useUiState } from '../ui';
 import { useViewed } from '../viewed';
 import { typing, useIsCurrentRound, useShownRound } from './hooks';
+import { tabForStage } from './ReviewTabs';
 
 /** One block of a slide, re-rendered only when its own version changes, and seen once it has been on screen a moment. */
 const SlideBlock = memo(function SlideBlock({ id }: { id: string }) {
@@ -86,10 +89,11 @@ function Slide({ id, number, total }: { id: string; number: number; total: numbe
 }
 
 /**
- * Until the reviewer starts the round: how to review it, the deck, the read-through or both, and how many reviewer
- * subagents the agent sends off and at what model and effort, each offered from their last choice. The strength
- * follows the technique until they pick one here: none with the read-through, standard for the deck alone. The agent
- * builds nothing and starts no reviewer before this.
+ * Until the reviewer starts the round: how to review it, the deck, the read-through, both or the agent's review alone,
+ * and how many reviewer subagents the agent sends off and at what model and effort, each offered from their last
+ * choice. The strength follows the technique until they pick one here: none with the read-through, standard for the
+ * deck alone. The agent's review alone needs an AI review, so Start stays off while it has none. The agent builds
+ * nothing and starts no reviewer before this.
  */
 export function StartReview({ round }: { round: RoundRecord }) {
     const preferences = useSelector((view) => view.preferences, deepEqual) ?? DEFAULT_PREFERENCES;
@@ -102,10 +106,11 @@ export function StartReview({ round }: { round: RoundRecord }) {
     if (!current || readOnly || round.reviewers) return null;
     const picked = technique ?? preferences.technique;
     const reviewers = choice ?? { ...preferences.reviewers, strength: startingStrength(preferences.reviewers, picked) };
+    const noReview = picked === 'agent' && noAiReview(reviewers);
     const start = () =>
         quietly(
             track(send({ type: 'reviewers.start', technique: picked, reviewers })).then(() =>
-                setTab(picked === 'readthrough' ? 'readthrough' : 'walkthrough')
+                setTab(tabForStage('building', picked))
             )
         );
     return (
@@ -128,7 +133,7 @@ export function StartReview({ round }: { round: RoundRecord }) {
                             name="technique"
                             value={option}
                             checked={picked === option}
-                            disabled={option === 'readthrough' && Boolean(round.publishedAt)}
+                            disabled={!hasDeck(option) && Boolean(round.publishedAt)}
                             onChange={() => setTechnique(option)}
                         />
                     </label>
@@ -136,7 +141,8 @@ export function StartReview({ round }: { round: RoundRecord }) {
             </fieldset>
             <span className="small strong">AI review</span>
             <ReviewerFields value={reviewers} onChange={setChoice} />
-            <button type="button" className="button-primary" disabled={busy} onClick={start}>
+            {noReview && <p className="small muted">Agent review only needs an AI review: pick a code or plan review.</p>}
+            <button type="button" className="button-primary" disabled={busy || noReview} onClick={start}>
                 Start review
             </button>
         </section>

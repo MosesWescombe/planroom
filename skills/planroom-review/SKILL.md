@@ -1,6 +1,6 @@
 ---
 name: planroom-review
-description: Review a Bitbucket Cloud or Azure DevOps pull request or a local branch with the reviewer on Planroom's live page - a walkthrough deck of the change with your-take cards, a line-by-line read-through of every changed line, or both, then verified review findings they agree with, reword or reject, then comments previewed as the PR's host shows them, posted (as drafts on Bitbucket) or handed to an agent. Use whenever the user asks to review, walk through or explain a PR or a branch ("review PR 412", "walk me through feature/x", "help me review this pull request"), or to follow up a review after the author pushed.
+description: Review a Bitbucket Cloud or Azure DevOps pull request or a local branch with the reviewer on Planroom's live page - a walkthrough deck of the change with your-take cards, a line-by-line read-through of every changed line, both, or neither for an agent review only, then verified review findings they agree with, reword or reject, then comments previewed as the PR's host shows them, posted (as drafts on Bitbucket) or handed to an agent. Use whenever the user asks to review, walk through or explain a PR or a branch ("review PR 412", "walk me through feature/x", "help me review this pull request"), or to follow up a review after the author pushed.
 ---
 
 # Planroom Review
@@ -62,11 +62,14 @@ it. Then build only what its `technique` names:
 - `deck`: the overview deck, below.
 - `readthrough`: the [read-through](#the-read-through) and no deck; the server refuses slides.
 - `both`: the deck first; once its first part is published, the read-through.
+- `agent`: agent review only. Build no deck and no read-through: the server refuses slides and `read.outline`. Run only
+  the review (step 2 below) and send its findings, which show at once on the Review tab, then the
+  [summary](#the-summary) once the reviewer has triaged them.
 
 ## Build the deck and run the review together
 
 Start both at once: the review subagents and the illustrator work while you write. With the read-through alone, run
-only the review (step 2) beside it.
+only the review (step 2) beside it. With agent review only, run step 2 alone.
 
 1. **Plan the deck** and send the outline: `deck.progress { outline: [{ chapter, title }, …] }`.
 2. **Start the review** as `reviewers.start`'s `reviewers.strength` says: start `planroom-reviewer` subagents, each
@@ -245,7 +248,8 @@ architecture node id, or a sequence actor), and a `draft`: the comment to post.
 - Write `draft` in the Markdown Bitbucket and Azure DevOps both render: fenced code, tables, emphasis, lists and links. No raw HTML, no task
   lists, no suggestion blocks: put a suggested fix in a fenced code block. Never sign it; the page adds "- Claude".
 - Send findings while the deck or read-through builds. With a deck, the reviewer sees none, anywhere, until they finish
-  or skip the walkthrough; with the read-through alone they show at once, under their lines.
+  or skip the walkthrough; with the read-through alone they show at once, under their lines; with agent review only
+  they show at once on the Review tab.
 - Withdraw one with `item.withdraw { id, reason }` before the reviewer reacts to it.
 
 ## Handling events

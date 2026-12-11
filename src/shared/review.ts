@@ -311,25 +311,27 @@ export const TAKE_TITLES: Record<TakeKind, string> = {
 export const DENSITIES = ['light', 'normal', 'heavy'] as const;
 
 /**
- * How a round is reviewed: the overview deck, the line-by-line read-through, or both with the deck first. The agent
- * builds only what was chosen.
+ * How a round is reviewed: the overview deck, the line-by-line read-through, both with the deck first, or the agent's
+ * review alone, with neither. The agent builds only what was chosen.
  */
-export const TECHNIQUES = ['deck', 'readthrough', 'both'] as const;
+export const TECHNIQUES = ['deck', 'readthrough', 'both', 'agent'] as const;
 export type Technique = (typeof TECHNIQUES)[number];
 export const TECHNIQUE_TITLES: Record<Technique, string> = {
     deck: 'Overview deck',
     readthrough: 'Line-by-line read-through',
-    both: 'Both, the deck first'
+    both: 'Both, the deck first',
+    agent: 'Agent review only'
 };
 export const TECHNIQUE_DETAILS: Record<Technique, string> = {
     deck: 'A walkthrough of the change: why, how, what it might impact and the trade-offs.',
     readthrough: 'Every changed line, one concept per page, in reading order.',
-    both: 'The walkthrough first, then the read-through.'
+    both: 'The walkthrough first, then the read-through.',
+    agent: 'No walkthrough or read-through: straight to the verified findings.'
 };
 
 /** Whether a technique has the deck. A round whose technique is not chosen yet builds the deck, as before. */
 export function hasDeck(technique: Technique | undefined): boolean {
-    return technique !== 'readthrough';
+    return technique !== 'readthrough' && technique !== 'agent';
 }
 
 /** Whether a technique has the read-through. */
@@ -391,8 +393,12 @@ export function noAiReview(reviewers: Pick<ReviewerSettings, 'strength' | 'plans
 const reviewerPreference = reviewerSettings.extend({ strength: z.enum(REVIEW_STRENGTHS).optional() });
 export type ReviewerPreference = z.infer<typeof reviewerPreference>;
 
-/** The strength a round's start card offers: the reviewer's last choice, else none for a read-through and standard for the deck. */
+/**
+ * The strength a round's start card offers: the reviewer's last choice, else none for a read-through and standard for
+ * the deck. The agent's review alone needs a review, so it offers standard over a last choice of none.
+ */
 export function startingStrength(preference: Pick<ReviewerPreference, 'strength'>, technique: Technique): ReviewStrength {
+    if (technique === 'agent' && (preference.strength ?? 'none') === 'none') return 'standard';
     return preference.strength ?? (hasReadthrough(technique) ? 'none' : 'standard');
 }
 
@@ -694,12 +700,14 @@ export type ReviewStage = 'building' | 'walkthrough' | 'triage' | 'preview' | 'p
 
 /**
  * The stage of `round`: posted, previewing, triaging once the walkthrough is done, reading once the deck is out, else
- * building. A round with no deck skips the walkthrough: it triages once its read-through opens.
+ * building. A round with no deck skips the walkthrough: it triages once its read-through opens, or with the agent's
+ * review alone, once the round starts.
  */
 export function roundStage(parts: Pick<ReviewParts, 'slides'>, round: RoundRecord): ReviewStage {
     if (round.postedAt) return 'posted';
     if (round.previewing) return 'preview';
     if (round.walkthrough || (!hasDeck(round.technique) && round.readthrough)) return 'triage';
+    if (round.technique === 'agent' && round.reviewers) return 'triage';
     if (round.publishedAt) return 'walkthrough';
     if (round.n > 1 && deckSlides(parts, round.n).length === 0) return 'next-round';
     return 'building';

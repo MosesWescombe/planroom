@@ -18,11 +18,12 @@ import { type Tab, useActions, useUiState } from '../ui';
 import { roundProgress, useShownRound } from './hooks';
 
 /**
- * The tab a review stage opens on, by the round's technique: the read-through for a round read through alone, and
- * after the deck for both.
+ * The tab a review stage opens on, by the round's technique: the read-through for a round read through alone, after
+ * the deck for both, and the findings for the agent's review alone.
  */
 export function tabForStage(stage: ReviewStage, technique?: Technique): Tab {
     if (stage === 'preview' || stage === 'posted') return 'comments';
+    if (technique === 'agent') return 'findings';
     if (technique === 'readthrough') return 'readthrough';
     if (stage === 'triage') return technique === 'both' ? 'readthrough' : 'findings';
     return 'walkthrough';
@@ -148,11 +149,12 @@ export function ReviewTabs() {
     }, deepEqual);
     const { tab } = useUiState();
     const { setTab } = useActions();
-    // A technique chosen elsewhere can take the tab on show away: move to the one that replaces it.
+    // A technique chosen elsewhere can take the tab on show away: move to the one that replaces it, or to the findings
+    // when the round has neither the deck nor the read-through.
     const technique = round.technique;
     useEffect(() => {
-        if (tab === 'walkthrough' && !hasDeck(technique)) setTab('readthrough');
-        if (tab === 'readthrough' && !hasReadthrough(technique)) setTab('walkthrough');
+        if (tab === 'walkthrough' && !hasDeck(technique)) setTab(hasReadthrough(technique) ? 'readthrough' : 'findings');
+        if (tab === 'readthrough' && !hasReadthrough(technique)) setTab(hasDeck(technique) ? 'walkthrough' : 'findings');
     }, [tab, technique, setTab]);
     return (
         <nav className="phase-tabs" aria-label="Review">

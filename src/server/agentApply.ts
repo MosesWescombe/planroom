@@ -41,6 +41,7 @@ import {
     CHAPTERS,
     currentRound,
     deckSlides,
+    hasDeck,
     hasReadthrough,
     impactMapOf,
     itemCreated,
@@ -48,7 +49,8 @@ import {
     type RoundRecord,
     type SlideContent,
     slideShown,
-    TAKE_TITLES
+    TAKE_TITLES,
+    TECHNIQUE_TITLES
 } from '../shared/review.js';
 import type { Revision } from '../shared/revisions.js';
 import type { SessionKind, SessionState } from '../shared/state.js';
@@ -528,11 +530,12 @@ function applyReviewEvent(
         if (round.postedAt) fail(index, '.type', `round ${round.n} is posted; it takes no more ${event.type}`);
         return Boolean(round.postedAt);
     };
-    /** Whether the reviewer chose the read-through alone, refusing the deck event when they did. */
+    /** Whether the reviewer chose a technique with no deck, refusing the deck event when they did. */
     const noDeck = (): boolean => {
-        if (round.technique === 'readthrough')
-            fail(index, '.type', `the reviewer chose the read-through alone for round ${round.n}: write no deck`);
-        return round.technique === 'readthrough';
+        if (!round.technique || hasDeck(round.technique)) return false;
+        const chose = round.technique === 'readthrough' ? 'the read-through alone' : TECHNIQUE_TITLES[round.technique];
+        fail(index, '.type', `the reviewer chose ${chose} for round ${round.n}: write no deck`);
+        return true;
     };
     switch (event.type) {
         case 'slide.upsert': {
@@ -829,7 +832,7 @@ function outlineRefusal(round: RoundRecord): string | undefined {
     if (round.postedAt) return `round ${round.n} is posted; it takes no more read.outline`;
     if (!hasReadthrough(round.technique))
         return round.technique
-            ? `the reviewer chose the overview deck alone for round ${round.n}: there is no read-through`
+            ? `the reviewer chose ${round.technique === 'deck' ? 'the overview deck alone' : TECHNIQUE_TITLES[round.technique]} for round ${round.n}: there is no read-through`
             : 'the reviewer has not chosen how to review yet: wait for reviewers.start';
     if (round.technique === 'both' && !round.publishedAt)
         return 'the reviewer chose the deck first: publish it, then lay out the read-through';
