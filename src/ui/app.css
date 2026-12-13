@@ -6720,6 +6720,15 @@ button.nav-item {
     text-decoration: underline;
 }
 
+/* The note a minor test finding always carries: the reviewer may reject it to keep the change smaller. */
+.finding-note {
+    margin: 0;
+    padding: 6px 10px;
+    border-radius: 6px;
+    background: var(--sunken);
+    color: var(--ink-2);
+}
+
 .finding-part {
     display: flex;
     flex-direction: column;

@@ -23,6 +23,7 @@ import { BlockView } from '../blocks/Block';
 import { type BlobLoader, buildHtml } from '../exportHtml';
 import { setPrinting } from '../hooks';
 import { setSendKey } from '../sendKey';
+import { MINOR_TEST_NOTE } from './Findings';
 
 const FLOW = {
     nodes: [
@@ -554,6 +555,19 @@ describe('the findings', () => {
         const card = within(instance(document.getElementById('item-I-1'), HTMLElement));
         expect(card.getByText('Context')).toBeInTheDocument();
         expect(card.getByText('The client gives up after one timeout.')).toBeInTheDocument();
+    });
+
+    it('notes on a minor test finding, and only there, that the reviewer may reject it to keep the change smaller', () => {
+        const items = [
+            item('I-1', { dimension: 'tests', severity: 'minor' }),
+            item('I-2', { dimension: 'tests', severity: 'important' }),
+            item('I-3', { dimension: 'correctness', severity: 'minor' })
+        ];
+        render(<App store={storeWith(reviewView({ round: DONE, items }))} />);
+        const card = (id: string) => within(instance(document.getElementById(`item-${id}`), HTMLElement));
+        expect(card('I-1').getByRole('note')).toHaveTextContent(MINOR_TEST_NOTE);
+        expect(card('I-2').queryByRole('note')).toBeNull();
+        expect(card('I-3').queryByRole('note')).toBeNull();
     });
 
     it('hides context behind its toggle when the setting starts it hidden', async () => {

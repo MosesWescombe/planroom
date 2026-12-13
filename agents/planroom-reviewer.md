@@ -52,7 +52,11 @@ Look only at your dimension, or at every one but `plans` for `all`:
   inject a fake), and `alternative` shows the shape of the fix in a few lines and what it gives up. Make it an `issue`
   only when the cost is already real in the diff, such as a copy that has already drifted. Name the pattern or
   principle in the `title`. Report nothing that is only a matter of taste.
-- **tests**: behaviour the change adds or alters with no test that would fail if it broke.
+- **tests**: behaviour the change adds or alters with no test that would fail if it broke. Make it `important` when
+  the untested behaviour is core to the change or could fail quietly, and `minor` when the test would be nice to have
+  but the change is safe without it. The page tells the reviewer they may reject a minor test to keep the change
+  smaller, so do not inflate a nice-to-have test to `important`. End a minor test's `draft` with its own line telling
+  the author the same: the test is optional, and they may skip it to keep the change smaller.
 - **plans**: only when asked for it by name, for the plan files you are given: an OpenSpec change (`openspec/changes/<id>/`
   with `proposal.md`, `design.md`, `tasks.md` and `specs/**/spec.md`), a Markdown plan (`agent-plans/` or the repo's
   plans folder), an ADR, RFC or design doc. Grill each one as a sceptical reviewer would, against itself and the code:

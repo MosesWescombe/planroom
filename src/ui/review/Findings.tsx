@@ -170,6 +170,14 @@ function Reaction({ item }: { item: ItemRecord }) {
     );
 }
 
+/** What a minor test finding always says: the reviewer may turn it down to keep the code small. */
+export const MINOR_TEST_NOTE = 'A minor test: you may reject it to keep the change smaller.';
+
+/** Whether `item` is a minor test finding: a nice-to-have test from the tests reviewer. */
+export function isMinorTest(item: Pick<ItemRecord, 'dimension' | 'severity'>): boolean {
+    return item.dimension === 'tests' && item.severity === 'minor';
+}
+
 /** A labelled piece of a finding, in Markdown. */
 function Part({ label, text }: { label: string; text: string | undefined }) {
     if (!text) return null;
@@ -281,6 +289,11 @@ const Finding = memo(function Finding({ id, fold }: { id: string; fold?: boolean
             </h3>
             {open && (
                 <div className="finding-body" id={`item-${id}-body`}>
+                    {isMinorTest(item) && (
+                        <p className="finding-note small" role="note">
+                            {MINOR_TEST_NOTE}
+                        </p>
+                    )}
                     {item.anchor && <AnchorLink item={item} anchor={item.anchor} />}
                     <div className="prose">
                         <Markdown source={item.body} />
