@@ -115,8 +115,11 @@ export function describeCodeAnchor(anchor: CodeAnchor): string {
 
 // ---------------------------------------------------------------- findings
 
-/** The dimensions the review runs by, one reviewer each; `plans` runs only when the diff holds planning documents. */
-export const DIMENSIONS = ['correctness', 'security', 'performance', 'design', 'tests', 'plans'] as const;
+/**
+ * The dimensions the review runs by, one reviewer each; `principles` covers design patterns and principles such as
+ * open/closed, KISS and cohesion, and `plans` runs only when the diff holds planning documents.
+ */
+export const DIMENSIONS = ['correctness', 'security', 'performance', 'design', 'principles', 'tests', 'plans'] as const;
 export const SEVERITIES = ['blocker', 'important', 'minor'] as const;
 export type Severity = (typeof SEVERITIES)[number];
 

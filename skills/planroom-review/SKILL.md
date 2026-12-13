@@ -78,8 +78,12 @@ only the review (step 2) beside it. With agent review only, run step 2 alone.
    - `none`: no code reviewer and no verifier. Send no findings but `plans` ones: the server refuses them.
    - `single`: one reviewer, dimension `all`, told to verify its own findings. Keep what it returns.
    - `standard`: one reviewer, dimension `all`, then one in **verify** mode with every item it found.
-   - `thorough`: one per dimension (`correctness`, `security`, `performance`, `design`, `tests`); for a large diff,
-     split the files between them. Then one in **verify** mode with every item they found.
+   - `thorough`: one per dimension (`correctness`, `security`, `performance`, `design`, `principles`, `tests`); for a
+     large diff, split the files between them. Then one in **verify** mode with every item they found.
+
+   Dimension `all` includes `principles`: design patterns (factory, strategy, composition and the like) and design
+   principles (open/closed, KISS, cohesion and coupling, SOLID, DRY, YAGNI). Under `thorough`, `principles` gets its
+   own reviewer.
 
    **Review the plans** as `reviewers.plans` says, apart from the code review and beside it. It applies only when the
    diff adds or changes planning documents: an OpenSpec change under `openspec/changes/`, a Markdown plan, an ADR or

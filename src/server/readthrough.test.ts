@@ -318,6 +318,9 @@ describe('the read-through layout', () => {
             }) as const;
         expect(JSON.stringify(await server.emit([item('I-1', 'plans')]))).toContain('chose no plan review');
         expect((await server.emit([item('I-2', 'correctness')])).isError).toBe(false);
+        // A design patterns and principles finding is a code finding, so the code strength governs it.
+        expect((await server.emit([item('I-3', 'principles')])).isError).toBe(false);
+        expect(server.session().current.items['I-3']?.dimension).toBe('principles');
     });
 });
 

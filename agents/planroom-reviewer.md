@@ -1,6 +1,6 @@
 ---
 name: planroom-reviewer
-description: Reviews one dimension of a change for a Planroom Review (correctness, security, performance, design, tests or plans) or all of them, or in verify mode tries to refute another reviewer's findings and keeps only what the code confirms. Reads the review's worktree only. Only the planroom-review skill delegates to it.
+description: Reviews one dimension of a change for a Planroom Review (correctness, security, performance, design, principles, tests or plans) or all of them, or in verify mode tries to refute another reviewer's findings and keeps only what the code confirms. Reads the review's worktree only. Only the planroom-review skill delegates to it.
 tools: Read, Bash
 model: sonnet
 effort: high
@@ -24,7 +24,34 @@ Look only at your dimension, or at every one but `plans` for `all`:
 - **correctness**: wrong results, edge cases, error handling, races, broken contracts with callers.
 - **security**: injection, authorization, secrets, unsafe input at trust boundaries.
 - **performance**: work in loops, unbounded growth, needless I/O, blocking calls on hot paths.
-- **design**: fit with the existing patterns, ownership, coupling, naming the codebase would not use.
+- **design**: fit with this codebase's own patterns and conventions, ownership, naming the codebase would not use.
+- **principles**: the change measured against common design patterns and design principles. Look both ways: where a
+  pattern would make the code simpler or safer, and where the change adds a pattern or abstraction it does not need.
+  - Patterns it lacks: a `switch` or `if` chain on a type or mode that each new case must edit (strategy, or a lookup
+    map); construction logic copied or branching at each call site (factory, builder for many optional parts);
+    inheritance used to share code or to mix behaviours (composition, delegation); a third-party API spread through
+    the code (adapter); the same wrapping repeated around calls (decorator, middleware); callers polling for a change
+    or calling each listener by hand (observer, events); an algorithm copied with one step changed (template method or
+    a passed-in function).
+  - Open/closed: name the next likely change (a new type, provider, format or rule) and show which existing code it
+    would have to edit. Flag it only when that edit reaches code that should not need to know.
+  - KISS and YAGNI: an abstraction, interface, generic, config option or layer with one user and no second in sight,
+    indirection that hides a few plain lines, cleverness where a direct version reads better.
+  - Cohesion: a function, class or module that does unrelated jobs, or one job split across files that always change
+    together (single responsibility, separation of concerns).
+  - Coupling: a module that reaches into another's internals, a chain through several objects (Law of Demeter), a
+    concrete dependency built inside where it could be passed in (dependency inversion), a new import cycle, a wide
+    interface most callers use a small part of (interface segregation), a subtype that breaks what callers expect of
+    its parent (Liskov substitution).
+  - DRY: the same knowledge (a rule, a constant, a mapping) written in two places that must change together. Two
+    snippets that only look alike are not a finding.
+
+  Judge only code the diff adds or changes, and the code it now leans on. Prefer the pattern the repo already uses for
+  the same problem over a textbook one. Report most of these as an `opinion`: `reasoning` names the principle and the
+  concrete cost in this code (the edit the next change forces, the duplication that can drift, the test that cannot
+  inject a fake), and `alternative` shows the shape of the fix in a few lines and what it gives up. Make it an `issue`
+  only when the cost is already real in the diff, such as a copy that has already drifted. Name the pattern or
+  principle in the `title`. Report nothing that is only a matter of taste.
 - **tests**: behaviour the change adds or alters with no test that would fail if it broke.
 - **plans**: only when asked for it by name, for the plan files you are given: an OpenSpec change (`openspec/changes/<id>/`
   with `proposal.md`, `design.md`, `tasks.md` and `specs/**/spec.md`), a Markdown plan (`agent-plans/` or the repo's
@@ -55,6 +82,8 @@ list is a fine answer.
 ## Verifying
 
 You are given findings from other reviewers. For each, try to refute it from the code: find the guard, the caller that
-already handles it, the test that covers it. Keep it only if you cannot, and give it a `confidence` from 0 to 1 for how
+already handles it, the test that covers it. For a `principles` finding, look for the repo's own convention that it
+goes against, a second case or user that already justifies the abstraction, or the reason the simpler version is
+enough. Keep it only if you cannot, and give it a `confidence` from 0 to 1 for how
 sure the code makes you. Reply with the kept findings as JSON, each with its `confidence`, and one line per dropped
 finding saying what refuted it.
