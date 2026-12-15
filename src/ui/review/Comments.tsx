@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useState } from 'react';
 import {
     byCreation,
     commentsMarkdown,
@@ -420,7 +420,61 @@ function Earlier({ round, editable }: { round: RoundRecord; editable: boolean })
 }
 
 /** For a comment on lines the author has changed since: re-anchor it, drop it, or post it as it is. */
-type Choice = 'reanchor' | 'drop' | 'anyway';
+export type Choice = 'reanchor' | 'drop' | 'anyway';
+
+/**
+ * The choices Post offers when the pull request moved on under some comments: re-anchor, drop or post anyway for each,
+ * then Post once every one has a choice. `title` and `children` say what happened; `describe` names each comment.
+ */
+export function MovedChoices({
+    keys,
+    title,
+    describe,
+    busy,
+    onPost,
+    children
+}: {
+    keys: readonly string[];
+    title: string;
+    describe: (key: string) => string;
+    busy: boolean;
+    onPost: (choices: Record<string, Choice>) => void;
+    children: ReactNode;
+}) {
+    const [choices, setChoices] = useState<Record<string, Choice>>({});
+    const all = keys.every((key) => choices[key]);
+    return (
+        <section className="head-moved" aria-label="The pull request moved">
+            <h2 className="strong">{title}</h2>
+            <p className="small">{children}</p>
+            {keys.map((key) => (
+                <div key={key} className="row moved-row">
+                    <span className="grow small">{describe(key)}</span>
+                    <select
+                        className="field-select"
+                        aria-label={`What to do with ${key}`}
+                        value={choices[key] ?? ''}
+                        onChange={(event) => {
+                            const value = event.target.value;
+                            if (value === 'reanchor' || value === 'drop' || value === 'anyway')
+                                setChoices({ ...choices, [key]: value });
+                        }}
+                    >
+                        <option value="" disabled>
+                            Choose…
+                        </option>
+                        <option value="reanchor">Re-anchor</option>
+                        <option value="drop">Drop</option>
+                        <option value="anyway">Post anyway</option>
+                    </select>
+                </div>
+            ))}
+            <button type="button" className="button-primary" disabled={!all || busy} onClick={() => onPost(choices)}>
+                Post
+            </button>
+        </section>
+    );
+}
 
 /**
  * Hand to agent: write the round's comments to a task file in the review's folder, from the same derivation as the
@@ -463,7 +517,7 @@ function HandToAgent({ comments }: { comments: DerivedComment[] }) {
  * For a review of a local branch: switch it to the branch's pull request, by its link or number, or blank for the open
  * PR from the branch, so Post sends the comments there.
  */
-function SwitchToPullRequest({ branch }: { branch: string }) {
+export function SwitchToPullRequest({ branch }: { branch: string }) {
     const { send } = useActions();
     const [busy, track] = useBusy();
     const [open, setOpen] = useState(false);
@@ -512,7 +566,6 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
     const postable = useSelector((view) => view.postable, deepEqual);
     const { send } = useActions();
     const [busy, track] = useBusy();
-    const [choices, setChoices] = useState<Record<string, Choice>>({});
     const [copied, setCopied] = useState<'idle' | 'copied' | 'failed'>('idle');
     if (!review) return null;
     if (review.target.kind === 'branch') {
@@ -578,45 +631,15 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
         );
     if (posting?.state === 'moved') {
         const keys = posting.moved?.keys ?? [];
-        const all = keys.every((key) => choices[key]);
+        const describe = (key: string) => {
+            const comment = comments.find((candidate) => candidate.key === key);
+            return `${comment?.anchor ? describeCodeAnchor(comment.anchor) : key}: ${comment?.text.slice(0, 80) ?? ''}`;
+        };
         return (
-            <section className="head-moved" aria-label="The pull request moved">
-                <h2 className="strong">The author pushed while you reviewed</h2>
-                <p className="small">
-                    {plural(keys.length, 'comment sits', 'comments sit')} on lines that changed. Choose for each: move it to where
-                    its line is now, drop it, or post it where it is.
-                </p>
-                {keys.map((key) => {
-                    const comment = comments.find((candidate) => candidate.key === key);
-                    return (
-                        <div key={key} className="row moved-row">
-                            <span className="grow small">
-                                {comment?.anchor ? describeCodeAnchor(comment.anchor) : key}: {comment?.text.slice(0, 80)}
-                            </span>
-                            <select
-                                className="field-select"
-                                aria-label={`What to do with ${key}`}
-                                value={choices[key] ?? ''}
-                                onChange={(event) => {
-                                    const value = event.target.value;
-                                    if (value === 'reanchor' || value === 'drop' || value === 'anyway')
-                                        setChoices({ ...choices, [key]: value });
-                                }}
-                            >
-                                <option value="" disabled>
-                                    Choose…
-                                </option>
-                                <option value="reanchor">Re-anchor</option>
-                                <option value="drop">Drop</option>
-                                <option value="anyway">Post anyway</option>
-                            </select>
-                        </div>
-                    );
-                })}
-                <button type="button" className="button-primary" disabled={!all || busy} onClick={() => post(choices)}>
-                    Post
-                </button>
-            </section>
+            <MovedChoices keys={keys} title="The author pushed while you reviewed" describe={describe} busy={busy} onPost={post}>
+                {plural(keys.length, 'comment sits', 'comments sit')} on lines that changed. Choose for each: move it to where its
+                line is now, drop it, or post it where it is.
+            </MovedChoices>
         );
     }
     const failed = comments.filter((comment) => round.posts[comment.key]?.error);

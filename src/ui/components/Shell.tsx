@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { type PagePhase, pagePhase } from '../../shared/derive';
+import { Annotate } from '../annotate/Annotate';
 import { Ask } from '../ask/Ask';
 import { CommentLayer } from '../comments/CommentLayer';
 import { DirectionSwitcher, DirectionsPhase, Interrogate } from '../interrogate/Interrogate';
@@ -78,14 +79,15 @@ function ReopenButton() {
 /**
  * The read-only banner, once the proposal is accepted or the user ended the session, with a way to reopen it. On a plan
  * shown read-only, by the standalone browser or from another repo, it says where to work on it instead: no agent is
- * attached to reopen it for. A sent ask only says so: the agent reopens it by asking more. An ended review or pitch
- * says how to pick it up again.
+ * attached to reopen it for. A sent ask only says so: the agent reopens it by asking more. An ended review, pitch or
+ * annotation says how to pick it up again.
  */
 function Accepted() {
     const changeId = useSelector((view) => view.changeId);
     const ask = useSelector((view) => view.kind === 'ask');
     const review = useSelector((view) => view.kind === 'review');
     const pitch = useSelector((view) => view.kind === 'pitch');
+    const annotate = useSelector((view) => view.kind === 'annotate');
     const accepted = useSelector((view) => Boolean(view.phases.acceptedAt));
     const ended = useSelector((view) => view.phases.ended?.how);
     const viewOnly = useSelector((view) => Boolean(view.viewOnly));
@@ -108,6 +110,12 @@ function Accepted() {
         return (
             <div className="banner" role="status">
                 You ended this pitch. It is read-only; ask Claude to reopen the card to change it.
+            </div>
+        );
+    if (annotate && ended)
+        return (
+            <div className="banner" role="status">
+                You ended this annotation. It is read-only; ask Claude to annotate it again to pick it up.
             </div>
         );
     if (viewOnly)
@@ -179,7 +187,16 @@ export function Shell() {
             {review && <EarlierRound />}
             {/* Text outside any card is commentable too: a comment on it is on the tab, quoting what was selected. */}
             <div className="body" data-anchor-target={`tab:${tab}`}>
-                {tab === 'interrogate' && (kind === 'ask' ? <Ask /> : kind === 'pitch' ? <Pitch /> : <Interrogate />)}
+                {tab === 'interrogate' &&
+                    (kind === 'ask' ? (
+                        <Ask />
+                    ) : kind === 'pitch' ? (
+                        <Pitch />
+                    ) : kind === 'annotate' ? (
+                        <Annotate />
+                    ) : (
+                        <Interrogate />
+                    ))}
                 {tab === 'directions' && <DirectionsPhase />}
                 {tab === 'writeup' && <Writeup />}
                 {tab === 'proposal' && <Proposal />}

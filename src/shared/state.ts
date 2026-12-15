@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { annotateRecord, annotationMark, annotationRecord } from './annotate.js';
 import { loggedEvent } from './events.js';
 import { pitchRecord } from './pitch.js';
 import { questionRecord } from './questions.js';
@@ -42,7 +43,7 @@ export function planDir(format: PlanFormat, changeId: string, plansRoot?: string
  * agent puts to the user at any point in its work, which ends in a transcript of the answers, a `review` of a PR or
  * a branch, walked through as a deck, reviewed and turned into comments, or a `pitch`, a draft pitch card.
  */
-export const sessionKind = z.enum(['plan', 'ask', 'review', 'pitch']);
+export const sessionKind = z.enum(['plan', 'ask', 'review', 'pitch', 'annotate']);
 export type SessionKind = z.infer<typeof sessionKind>;
 
 /** The repo folder asks keep their records in, one folder per ask. Its parent ignores itself in git. */
@@ -54,6 +55,9 @@ export const REVIEW_ROOT = '.planroom/reviews';
 /** The repo folder pitches keep their working records in while a card is drafted, one folder per card. */
 export const PITCH_ROOT = '.planroom/pitches';
 
+/** The repo folder annotations keep their records in, one folder per PR or branch. */
+export const ANNOTATE_ROOT = '.planroom/annotations';
+
 /**
  * The repo-relative folder a session keeps its records in: a plan's `.planroom/`, or an ask's, a review's or a pitch's
  * own folder.
@@ -62,6 +66,7 @@ export function recordsDir(state: Pick<SessionState, 'kind' | 'format' | 'change
     if (state.kind === 'ask') return `${ASK_ROOT}/${state.changeId}`;
     if (state.kind === 'review') return `${REVIEW_ROOT}/${state.changeId}`;
     if (state.kind === 'pitch') return `${PITCH_ROOT}/${state.changeId}`;
+    if (state.kind === 'annotate') return `${ANNOTATE_ROOT}/${state.changeId}`;
     return `${planDir(state.format, state.changeId, state.plansRoot)}/.planroom`;
 }
 
@@ -105,7 +110,7 @@ export const sessionState = z.object({
     reactions: z.record(z.string(), reactionRecord).default({}),
     /** Page-owned: the reviewer's answer to each `yourTake` card, by block id. */
     takes: z.record(z.string(), takeRecord).default({}),
-    /** Page-owned: the comments the reviewer wrote on lines and files. */
+    /** Page-owned: the comments the reviewer, or an annotating author, wrote on lines and files. */
     notes: z.record(z.string(), noteRecord).default({}),
     /** A review's read-through pages, by `<round>:<page id>`: laid out by the agent, then written one by one. */
     pages: z.record(z.string(), pageRecord).default({}),
@@ -113,6 +118,12 @@ export const sessionState = z.object({
     ticks: z.record(z.string(), tickRecord).default({}),
     /** A pitch's card; null for every other kind. */
     pitch: pitchRecord.nullable().default(null),
+    /** An annotation's target, scope, density, snapshots and posting; null for every other kind. */
+    annotate: annotateRecord.nullable().default(null),
+    /** An annotation's comments and suggestions, by id: the agent's. */
+    annotations: z.record(z.string(), annotationRecord).default({}),
+    /** Page-owned: the author's drop or reword of each annotation, by annotation id. */
+    annotationMarks: z.record(z.string(), annotationMark).default({}),
     /**
      * The day this session's card or plan copy was first filed in ~/Planroom, `YYYY-MM-DD`, so a later export or accept
      * replaces the same item. Null until then.
@@ -174,6 +185,9 @@ export function emptyState(changeId: string, title: string, now: string, format:
         pages: {},
         ticks: {},
         pitch: null,
+        annotate: null,
+        annotations: {},
+        annotationMarks: {},
         filedOn: null,
         quiz: EMPTY_QUIZ,
         revision: 0,

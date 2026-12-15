@@ -1,4 +1,5 @@
 import isEqual from 'lodash/isEqual.js';
+import type { AnnotateRecord, AnnotationMark, AnnotationRecord } from '../shared/annotate.js';
 import type { Issue } from '../shared/issues.js';
 import type { QuestionRecord } from '../shared/questions.js';
 import type { PageRecord, TickRecord } from '../shared/readthrough.js';
@@ -282,6 +283,27 @@ export class Draft {
     setPitch(value: SessionState['pitch']): void {
         this.state.pitch = value;
         this.patches.set('pitch', { field: 'pitch', value });
+    }
+
+    /** Replace an annotation's record and record the page patch. */
+    setAnnotate(value: AnnotateRecord): void {
+        this.state.annotate = value;
+        this.patches.set('annotate', { field: 'annotate', value });
+    }
+
+    /** Store one of the agent's annotations and record its page patch. */
+    putAnnotation(record: AnnotationRecord): void {
+        this.state.annotations = this.own('annotations', this.state.annotations);
+        this.state.annotations[record.id] = record;
+        this.patches.set(`annotations:${record.id}`, { field: 'annotations', id: record.id, value: record });
+    }
+
+    /** Store the author's mark on an annotation, or with `null` remove it, and record the page patch. */
+    putAnnotationMark(id: string, record: AnnotationMark | null): void {
+        this.state.annotationMarks = this.own('annotationMarks', this.state.annotationMarks);
+        if (record) this.state.annotationMarks[id] = record;
+        else delete this.state.annotationMarks[id];
+        this.patches.set(`annotationMarks:${id}`, { field: 'annotationMarks', id, value: record });
     }
 
     /** Set the day the session was first filed in ~/Planroom and record the page patch. */

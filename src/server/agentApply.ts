@@ -55,6 +55,7 @@ import {
 import type { Revision } from '../shared/revisions.js';
 import type { SessionKind, SessionState } from '../shared/state.js';
 import type { ActivityEntry } from '../shared/view.js';
+import { applyAnnotateEvent, type SnapshotResult } from './annotate.js';
 import { blockContentOf, type Draft, RejectedError } from './draft.js';
 
 /** What `planroom_emit` reports back to the agent. */
@@ -69,6 +70,14 @@ export interface BatchResult {
     revision?: number;
     /** Set when the batch ended with `proposal.ready`: validation is running and its result arrives as a `validation.result` event. */
     validating?: boolean;
+    /**
+     * Set when an annotation's batch had `snapshot.take`: whether it took one, the comments it moved, those whose code
+     * changed (re-draft or withdraw each you have not been told the author kept) and those whose lines are gone, and
+     * the server's hint of code that moved, to confirm by reading.
+     */
+    snapshot?: SnapshotResult;
+    /** An annotation's comments that sit on code the last snapshot changed, by id: re-draft or withdraw each. */
+    flagged?: string[];
 }
 
 const roughBatch = z.object({
@@ -198,7 +207,13 @@ function checkDirections(
 }
 
 /** A session kind as a message names it. */
-const KIND_NAMES: Record<SessionKind, string> = { plan: 'a plan', ask: 'an ask', review: 'a review', pitch: 'a pitch' };
+const KIND_NAMES: Record<SessionKind, string> = {
+    plan: 'a plan',
+    ask: 'an ask',
+    review: 'a review',
+    pitch: 'a pitch',
+    annotate: 'an annotation'
+};
 
 /**
  * Every block a batch sends, by where it sits: write-up and slide blocks, question context and options, reply blocks and
@@ -1079,8 +1094,13 @@ export function applyAgentBatch(
     events: AgentEvent[],
     summary: string | undefined,
     preferences?: ReviewPreferences,
-    /** The code each finding's anchor names, by finding id, read by the session from the reviewed commit. */
-    quoted: ReadonlyMap<string, string[]> = new Map()
+    /**
+     * The code each finding's or annotation's anchor names, by its id, read by the session from the reviewed commit or
+     * the last snapshot.
+     */
+    quoted: ReadonlyMap<string, string[]> = new Map(),
+    /** What the batch's `snapshot.take` did, taken by the session before the batch. */
+    snapshot?: SnapshotResult
 ): { result: BatchResult; revision?: Revision; editing?: string; validate: boolean } {
     if (draft.state.phases.acceptedAt) {
         throw new RejectedError([
@@ -1099,13 +1119,15 @@ export function applyAgentBatch(
                         ? 'The user sent their answers, so this ask is read-only. Wait for the ask.done if you have not had it, then call planroom_ask with its id to ask more.'
                         : draft.state.kind === 'review'
                           ? 'The reviewer ended this review, so it is read-only. Stop; planroom_review with the same target reopens it.'
-                          : `The user ${draft.state.phases.ended.how} this session, so it is read-only. Stop.`
+                          : draft.state.kind === 'annotate'
+                            ? 'The author ended this annotation, so it is read-only. Stop.'
+                            : `The user ${draft.state.phases.ended.how} this session, so it is read-only. Stop.`
             }
         ]);
     }
     checkKind(draft.state.kind, events, preferences);
     const now = draft.now;
-    const result: BatchResult = { applied: [], blockProblems: [] };
+    const result: BatchResult = { applied: [], blockProblems: [], ...(snapshot ? { snapshot } : {}) };
     const issues: Issue[] = [];
     const fail = (index: number, path: string, message: string) => issues.push({ path: `events[${index}]${path}`, message });
     const blocksBefore = draft.state.blocks;
@@ -1499,6 +1521,12 @@ export function applyAgentBatch(
                 draft.note({ title: previous ? 'Redrew the card' : 'Drew the card', detail: event.card.layout });
                 break;
             }
+            case 'scope.set':
+            case 'annotation.upsert':
+            case 'annotation.withdraw':
+            case 'snapshot.take':
+                applyAnnotateEvent(draft, event, index, fail, result, quoted);
+                break;
             default:
                 break;
         }
@@ -1563,5 +1591,11 @@ export function applyAgentBatch(
     }
     if (validate) result.validating = true;
     const editing = draft.state.kind === 'review' ? reviewEditing(draft) : editingLabel(draft, questionsChanged);
+    if (draft.state.kind === 'annotate') {
+        const flagged = Object.values(draft.state.annotations)
+            .filter((annotation) => annotation.flag && !annotation.withdrawn)
+            .map((annotation) => annotation.id);
+        if (flagged.length) result.flagged = flagged;
+    }
     return { result, ...(revision ? { revision } : {}), ...(editing ? { editing } : {}), validate };
 }

@@ -8,6 +8,7 @@ import {
     type Tool
 } from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
+import { annotateComments, currentSnapshot } from '../shared/annotate.js';
 import { askTranscript } from '../shared/ask.js';
 import {
     currentPhase,
@@ -24,7 +25,17 @@ import { layoutFits, type PitchCard, type PitchSource } from '../shared/pitch.js
 import { roundPages } from '../shared/readthrough.js';
 import { currentRound, deckSlides, deriveComments, reviewStage, roundItems, slideShown } from '../shared/review.js';
 import { type PlanFormat, planDir, type SessionKind, StateFileError } from '../shared/state.js';
-import { askInput, DEFAULT_WAIT_SEC, openInput, pitchInput, reviewInput, stateInput, waitInput } from '../shared/tools.js';
+import {
+    annotateInput,
+    askInput,
+    DEFAULT_WAIT_SEC,
+    openInput,
+    pitchInput,
+    reviewInput,
+    stateInput,
+    waitInput
+} from '../shared/tools.js';
+import { moveHints } from './annotate.js';
 import type { ChannelNotifier } from './delivery.js';
 import { RejectedError } from './draft.js';
 import { HostError } from './hosts.js';
@@ -166,6 +177,22 @@ const SESSION_TOOLS: Tool[] = [
     }
 ];
 
+const ANNOTATE_TOOL: Tool = {
+    name: 'planroom_annotate',
+    description:
+        'Open or resume Planroom Annotate on your own PR (a Bitbucket Cloud or Azure DevOps link, or a number of the origin repo) ' +
+        'or a branch: a branch with an open PR in the origin repo annotates that PR, otherwise or with local: true the local branch ' +
+        '(its comments wait on the page, to copy as Markdown, until the author switches it to its PR). ' +
+        TAKES_OVER +
+        'With the branch checked out, the server snapshots the working copy, uncommitted edits included, without touching the ' +
+        'branch, the index or any file. Returns { url, annotateId, resumed, target, pr, scope, density, snapshot, files, diff, ' +
+        'moves, annotations, rework, posted, cursor, repoRoot }: print the url, read the code in your working directory (or with ' +
+        '`rework.off` at `diff.head`), set the scope with scope.set, then draft comments with annotation.upsert and planroom_wait ' +
+        'from `cursor`. `diff` is the snapshot: run `git diff <base> <head>`. `moves` hints at code that moved, to confirm by reading. ' +
+        'After each rework, emit snapshot.take. Commit and push only when a push.request asks.',
+    inputSchema: inputSchema(annotateInput)
+};
+
 /**
  * Each server's tools as `tools/list` returns them, with input schemas generated from the shared zod schemas: the
  * planning server (`plan`) opens plans, the question server (`ask`) opens asks, so a user can turn either off in `/mcp`.
@@ -174,7 +201,8 @@ export const TOOLS: Record<SessionKind, Tool[]> = {
     plan: [OPEN_TOOL, ...SESSION_TOOLS],
     ask: [ASK_TOOL, ...SESSION_TOOLS],
     review: [REVIEW_TOOL, ...SESSION_TOOLS],
-    pitch: [PITCH_TOOL, ...SESSION_TOOLS]
+    pitch: [PITCH_TOOL, ...SESSION_TOOLS],
+    annotate: [ANNOTATE_TOOL, ...SESSION_TOOLS]
 };
 
 /** Each server's name, which `planroom install` registers it under and channel messages carry as their source. */
@@ -182,7 +210,8 @@ export const SERVER_NAMES: Record<SessionKind, string> = {
     plan: 'planroom',
     ask: 'planroom-ask',
     review: 'planroom-review',
-    pitch: 'planroom-pitch'
+    pitch: 'planroom-pitch',
+    annotate: 'planroom-annotate'
 };
 
 /** How page events reach the agent, from the server named `source`. */
@@ -222,6 +251,13 @@ export const INSTRUCTIONS: Record<SessionKind, string> = {
         'straight to the clipboard. Load the planroom-pitch skill before calling these tools.',
         'planroom_pitch returns the page URL: always print it for the user.',
         delivery(SERVER_NAMES.pitch)
+    ].join(' '),
+    annotate: [
+        'Planroom Annotate helps the author of a PR explain it: short comments on changed lines saying why each change exists,',
+        'which the author keeps, rewords or drops on a live page before they are posted, and pushback the agent reworks the code for.',
+        'Load the planroom-annotate skill before calling these tools.',
+        'planroom_annotate returns the page URL: always print it for the user.',
+        delivery(SERVER_NAMES.annotate)
     ].join(' ')
 };
 
@@ -293,7 +329,7 @@ export function channelContent(event: LoggedEvent): string {
  */
 export function createPlanroom(options: PlanroomOptions): Planroom {
     const { kind } = options;
-    const opener = { plan: OPEN_TOOL, ask: ASK_TOOL, review: REVIEW_TOOL, pitch: PITCH_TOOL }[kind].name;
+    const opener = { plan: OPEN_TOOL, ask: ASK_TOOL, review: REVIEW_TOOL, pitch: PITCH_TOOL, annotate: ANNOTATE_TOOL }[kind].name;
     const server = new Server(
         { name: SERVER_NAMES[kind], version: options.version },
         { capabilities: { tools: {}, experimental: { 'claude/channel': {} } }, instructions: INSTRUCTIONS[kind] }
@@ -727,6 +763,84 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
         };
     };
 
+    /** What the agent works from in an annotation: the PR, the scope, the last snapshot, the comments and rework. */
+    const annotateContext = (live: Session) => {
+        const state = live.current;
+        const annotate = state.annotate!;
+        const snapshot = currentSnapshot(annotate);
+        return {
+            annotateId: live.changeId,
+            target: annotate.target,
+            pr: {
+                title: annotate.title,
+                description: annotate.description,
+                ...(annotate.author ? { author: annotate.author } : {}),
+                ...(annotate.link ? { link: annotate.link } : {}),
+                ...(annotate.source ? { source: annotate.source } : {}),
+                ...(annotate.destination ? { destination: annotate.destination } : {})
+            },
+            scope: annotate.scope ?? null,
+            density: annotate.density,
+            snapshot: snapshot.n,
+            files: snapshot.files,
+            diff: { base: snapshot.base, head: snapshot.commit },
+            moves: moveHints(snapshot),
+            annotations: Object.values(state.annotations).map((annotation) => {
+                const mark = state.annotationMarks[annotation.id];
+                return {
+                    id: annotation.id,
+                    kind: annotation.kind,
+                    anchor: annotation.anchor,
+                    text: annotation.text,
+                    ...(annotation.opinion ? { opinion: annotation.opinion } : {}),
+                    ...(annotation.flag ? { flag: annotation.flag } : {}),
+                    ...(annotation.withdrawn ? { withdrawn: annotation.withdrawn } : {}),
+                    ...(mark?.dropped ? { dropped: true } : {}),
+                    ...(mark?.text !== undefined ? { reworded: mark.text } : {})
+                };
+            }),
+            notes: Object.values(state.notes).map((note) => ({ id: note.id, anchor: note.anchor, text: note.text })),
+            rework: annotate.reworkOff ? { off: annotate.reworkOff } : { on: true },
+            ...(annotate.head ? { head: annotate.head } : {}),
+            ...(annotate.posting ? { posting: annotate.posting } : {}),
+            posted: Boolean(annotate.postedAt),
+            postable: live.postable
+        };
+    };
+
+    /**
+     * Open an annotation for the agent, or return the open one, and open its page in the browser unless a tab shows it
+     * already. A new one snapshots the working copy; a resumed one checks its branch and the PR's head again.
+     */
+    const annotate = async (input: unknown) => {
+        const { target, local, newPage } = parseArgs(annotateInput, input);
+        switchedTo = undefined;
+        const annotateHost = await (host ??= (
+            options.reviewHost ?? (() => Promise.reject(new Error('This Planroom has no PR host')))
+        )());
+        const resolved = await resolveTarget(options.repoRoot, target, annotateHost.access, local);
+        resolved.id = await reviewIdFor(options.repoRoot, resolved, 'annotate');
+        const here = openHere('annotate', resolved.id);
+        const {
+            live,
+            url: openedUrl,
+            resumed,
+            shown
+        } = here
+            ? { ...here, resumed: true, shown: true }
+            : await serve(() => Session.openAnnotate({ ...base, resolved, host: annotateHost }), Boolean(newPage));
+        await live.syncAnnotate();
+        live.delivery.touch();
+        return {
+            url: openedUrl,
+            resumed,
+            ...annotateContext(live),
+            cursor: live.current.agentCursor,
+            repoRoot: options.repoRoot,
+            browserOpened: shown ? false : await options.openBrowser(openedUrl)
+        };
+    };
+
     /**
      * Switch the page to another plan in the repo, for its plan switcher, and return that plan's page URL. Only a
      * change that already has a plan opens this way, so the page cannot create one, and the page navigates itself.
@@ -737,7 +851,7 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
                 [
                     {
                         path: 'changeId',
-                        message: `This Planroom ${{ ask: 'only asks questions', review: 'only reviews', pitch: 'only makes pitch cards', plan: 'plans' }[kind]}: it opens no plans`
+                        message: `This Planroom ${{ ask: 'only asks questions', review: 'only reviews', pitch: 'only makes pitch cards', annotate: 'only annotates PRs', plan: 'plans' }[kind]}: it opens no plans`
                     }
                 ],
                 404
@@ -758,6 +872,7 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
         planroom_ask: (input) => serially(() => ask(input)),
         planroom_review: (input) => serially(() => review(input)),
         planroom_pitch: (input) => serially(() => pitch(input)),
+        planroom_annotate: (input) => serially(() => annotate(input)),
         planroom_emit: (input) => known().emit(input),
         planroom_wait: async (input, signal) => {
             const { after, timeoutSec } = parseArgs(waitInput, input);
@@ -798,6 +913,14 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
                     version: state.pitch?.version ?? 0,
                     ...(state.pitch ? { layouts: layoutFits(state.pitch.card) } : {}),
                     filedOn: state.filedOn,
+                    state
+                };
+            if (state.kind === 'annotate')
+                return {
+                    url,
+                    ...cursor,
+                    ...annotateContext(live),
+                    comments: annotateComments(state).map(({ key, body, dropped }) => ({ key, body, dropped })),
                     state
                 };
             if (state.kind === 'review') {

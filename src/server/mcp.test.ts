@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { emptyState } from '../shared/state.js';
-import { askInput, openInput, stateInput, waitInput } from '../shared/tools.js';
+import { annotateInput, askInput, openInput, stateInput, waitInput } from '../shared/tools.js';
 import { CHANGE, connect, defined, eventually, rejection, section, tempRepo, textBlock, upsert } from '../test/serverHelpers.js';
 import { openerCommand, openInBrowser } from './opener.js';
 import { plansDirOf, rememberRepo } from './registry.js';
@@ -29,6 +29,19 @@ describe('MCP tools', () => {
         expect(tools.map((tool) => tool.name)).toEqual(['planroom_ask', 'planroom_emit', 'planroom_wait', 'planroom_state']);
         expect(client.getServerVersion()?.name).toBe('planroom-ask');
         expect(client.getInstructions()).toMatch(/Load the planroom-ask skill.*source="planroom-ask"/);
+    });
+
+    it('the annotate server lists planroom_annotate with the shared tools and no planning tools', async () => {
+        const { client } = await connect({ kind: 'annotate' });
+        const { tools } = await client.listTools();
+        expect(tools.map((tool) => tool.name)).toEqual(['planroom_annotate', 'planroom_emit', 'planroom_wait', 'planroom_state']);
+        const annotate = defined(tools.find((tool) => tool.name === 'planroom_annotate'));
+        expect(annotate.inputSchema.properties).toEqual(z.toJSONSchema(annotateInput, { io: 'input' }).properties);
+        expect(JSON.stringify(defined(tools.find((tool) => tool.name === 'planroom_emit')).inputSchema)).toContain(
+            'annotation.upsert'
+        );
+        expect(client.getServerVersion()?.name).toBe('planroom-annotate');
+        expect(client.getInstructions()).toMatch(/Load the planroom-annotate skill.*source="planroom-annotate"/);
     });
 
     it('generates the open, ask, wait and state schemas from src/shared', async () => {

@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import { tempRepo } from '../test/serverHelpers.js';
 import { type ClaudeCli, type InstallTarget, install, uninstall } from './install.js';
 
-/** A package with the four skills and two agents, and a Claude config holding copies from an older install. */
+/** A package with the five skills and two agents, and a Claude config holding copies from an older install. */
 async function setup(): Promise<{ target: InstallTarget; calls: string[][]; claude: ClaudeCli }> {
     const dir = await tempRepo();
     const pkgRoot = join(dir, 'pkg');
@@ -13,11 +13,13 @@ async function setup(): Promise<{ target: InstallTarget; calls: string[][]; clau
     await mkdir(join(pkgRoot, 'skills', 'planroom-ask'), { recursive: true });
     await mkdir(join(pkgRoot, 'skills', 'planroom-review'), { recursive: true });
     await mkdir(join(pkgRoot, 'skills', 'planroom-pitch'), { recursive: true });
+    await mkdir(join(pkgRoot, 'skills', 'planroom-annotate'), { recursive: true });
     await mkdir(join(pkgRoot, 'agents'), { recursive: true });
     await writeFile(join(pkgRoot, 'skills', 'planroom', 'SKILL.md'), 'new skill');
     await writeFile(join(pkgRoot, 'skills', 'planroom-ask', 'SKILL.md'), 'ask skill');
     await writeFile(join(pkgRoot, 'skills', 'planroom-review', 'SKILL.md'), 'review skill');
     await writeFile(join(pkgRoot, 'skills', 'planroom-pitch', 'SKILL.md'), 'pitch skill');
+    await writeFile(join(pkgRoot, 'skills', 'planroom-annotate', 'SKILL.md'), 'annotate skill');
     await writeFile(join(pkgRoot, 'agents', 'planroom-a.md'), 'agent a');
     await writeFile(join(pkgRoot, 'agents', 'planroom-b.md'), 'agent b');
     await mkdir(join(configDir, 'skills', 'planroom'), { recursive: true });
@@ -35,13 +37,13 @@ async function setup(): Promise<{ target: InstallTarget; calls: string[][]; clau
 }
 
 describe('planroom install', () => {
-    it('links the four skills and the agents over old copies and registers the four user-scope servers', async () => {
+    it('links the five skills and the agents over old copies and registers the five user-scope servers', async () => {
         const { target, calls, claude } = await setup();
         install(target, claude);
 
         expect(await readlink(join(target.configDir, 'skills', 'planroom'))).toBe(join(target.pkgRoot, 'skills', 'planroom'));
         expect(await readFile(join(target.configDir, 'skills', 'planroom', 'SKILL.md'), 'utf8')).toBe('new skill');
-        for (const skill of ['planroom-ask', 'planroom-review', 'planroom-pitch'])
+        for (const skill of ['planroom-ask', 'planroom-review', 'planroom-pitch', 'planroom-annotate'])
             expect(await readlink(join(target.configDir, 'skills', skill))).toBe(join(target.pkgRoot, 'skills', skill));
         for (const agent of ['planroom-a.md', 'planroom-b.md'])
             expect(await readlink(join(target.configDir, 'agents', agent))).toBe(join(target.pkgRoot, 'agents', agent));
@@ -54,7 +56,9 @@ describe('planroom install', () => {
             ['mcp', 'remove', 'planroom-review', '--scope', 'user'],
             ['mcp', 'add', '--scope', 'user', 'planroom-review', '--', '/usr/bin/node', cli, 'mcp', '--review'],
             ['mcp', 'remove', 'planroom-pitch', '--scope', 'user'],
-            ['mcp', 'add', '--scope', 'user', 'planroom-pitch', '--', '/usr/bin/node', cli, 'mcp', '--pitch']
+            ['mcp', 'add', '--scope', 'user', 'planroom-pitch', '--', '/usr/bin/node', cli, 'mcp', '--pitch'],
+            ['mcp', 'remove', 'planroom-annotate', '--scope', 'user'],
+            ['mcp', 'add', '--scope', 'user', 'planroom-annotate', '--', '/usr/bin/node', cli, 'mcp', '--annotate']
         ]);
     });
 
@@ -65,7 +69,7 @@ describe('planroom install', () => {
         expect(() => install(target, claude)).toThrow('claude mcp add planroom failed: spawnSync claude ENOENT');
     });
 
-    it('uninstall removes the links and the four servers, and leaves the package, unrelated skills and ~/Planroom alone', async () => {
+    it('uninstall removes the links and the five servers, and leaves the package, unrelated skills and ~/Planroom alone', async () => {
         const { target, calls, claude } = await setup();
         const library = join(target.configDir, '..', 'home', 'Planroom');
         await mkdir(library, { recursive: true });
@@ -77,15 +81,17 @@ describe('planroom install', () => {
         await expect(readlink(join(target.configDir, 'skills', 'planroom-ask'))).rejects.toThrow();
         await expect(readlink(join(target.configDir, 'skills', 'planroom-review'))).rejects.toThrow();
         await expect(readlink(join(target.configDir, 'skills', 'planroom-pitch'))).rejects.toThrow();
+        await expect(readlink(join(target.configDir, 'skills', 'planroom-annotate'))).rejects.toThrow();
         expect(await readFile(join(library, '2026-12-14 planroom split-app-css.png'), 'utf8')).toBe('PNG');
         expect(await readFile(join(target.configDir, 'skills', 'unrelated', 'SKILL.md'), 'utf8')).toBe('not ours');
         await expect(readlink(join(target.configDir, 'agents', 'planroom-a.md'))).rejects.toThrow();
         expect(await readFile(join(target.pkgRoot, 'skills', 'planroom', 'SKILL.md'), 'utf8')).toBe('new skill');
-        expect(calls.slice(-4)).toEqual([
+        expect(calls.slice(-5)).toEqual([
             ['mcp', 'remove', 'planroom', '--scope', 'user'],
             ['mcp', 'remove', 'planroom-ask', '--scope', 'user'],
             ['mcp', 'remove', 'planroom-review', '--scope', 'user'],
-            ['mcp', 'remove', 'planroom-pitch', '--scope', 'user']
+            ['mcp', 'remove', 'planroom-pitch', '--scope', 'user'],
+            ['mcp', 'remove', 'planroom-annotate', '--scope', 'user']
         ]);
     });
 

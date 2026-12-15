@@ -507,6 +507,8 @@ export const postRecord = z.object({
     error: z.string().optional(),
     /** The reviewer dropped it when the author changed its lines, so it is never sent. */
     dropped: z.boolean().optional(),
+    /** Resolved on the host once created, for comments that post resolved. */
+    resolved: z.boolean().optional(),
     at: z.string()
 });
 export type PostRecord = z.infer<typeof postRecord>;
@@ -824,9 +826,15 @@ function signOff(
 }
 
 /** The position order comments read and post in: by file, then by line, the summary last. */
-function position(comment: DerivedComment): [number, string, number, string] {
+function position(comment: Pick<DerivedComment, 'anchor' | 'key'>): [number, string, number, string] {
     if (!comment.anchor) return [1, '', 0, comment.key];
     return [0, comment.anchor.file, comment.anchor.start ?? 0, comment.key];
+}
+
+/** Sort comments into the order they read and post in: by file, then by line, then by key; one on no lines last. */
+export function byPosition(a: Pick<DerivedComment, 'anchor' | 'key'>, b: Pick<DerivedComment, 'anchor' | 'key'>): number {
+    const [x, y] = [position(a), position(b)];
+    return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2] || x[3].localeCompare(y[3]);
 }
 
 /** A fenced code block of `lines`, fenced longer than any run of backticks inside it. */
@@ -860,6 +868,28 @@ export function placement(
         };
     }
     return { placed: anchor, opening: end === anchor.start ? '' : `Lines ${range}:\n\n` };
+}
+
+/** A comment placed for its host: where it lands, and the body Post sends there. */
+export interface PlacedComment {
+    placed?: CodeAnchor;
+    body: string;
+}
+
+/**
+ * Place `content` written on `anchor` by the rules of `placement` and build the body Post sends: the opening those
+ * rules call for, the content, and the sign-off while `signed`. Pure, so the preview and Post agree byte for byte. A
+ * review places its comments with it, and so does an annotation.
+ */
+export function placeComment(
+    index: LineIndex | undefined,
+    anchor: CodeAnchor | undefined,
+    code: readonly string[] | undefined,
+    content: string,
+    options: { signed: boolean; anyLine?: boolean }
+): PlacedComment {
+    const { placed, opening } = placement(index, anchor, code, options.anyLine);
+    return { ...(placed ? { placed } : {}), body: commentBody(`${opening}${content}`, options.signed) };
 }
 
 /**
@@ -908,14 +938,12 @@ export function deriveComments(parts: ReviewParts, roundNumber: number): Derived
     for (const item of roundItems(parts, roundNumber)) {
         const reaction = parts.reactions[item.id];
         if (!reaction || reaction.verdict === 'reject') continue;
-        const { placed, opening } = placement(round.index, item.anchor, item.code, anyLine);
         const base = {
             key: `item:${item.id}`,
             itemId: item.id,
             title: item.title,
             createdAt: itemCreated(item),
             ...(item.anchor ? { anchor: item.anchor } : {}),
-            ...(placed ? { placed } : {}),
             ...(item.replyTo ? { replyTo: item.replyTo } : {}),
             ...(item.code ? { code: item.code } : {}),
             task: reaction.task ?? item.severity === 'blocker'
@@ -923,10 +951,10 @@ export function deriveComments(parts: ReviewParts, roundNumber: number): Derived
         if (reaction.verdict === 'agree') {
             comments.push({
                 ...base,
+                ...placeComment(round.index, item.anchor, item.code, item.draft, { signed: true, anyLine }),
                 source: 'agree',
                 text: item.draft,
                 content: item.draft,
-                body: commentBody(`${opening}${item.draft}`, true),
                 yours: 0,
                 signed: true,
                 locked: true
@@ -936,38 +964,33 @@ export function deriveComments(parts: ReviewParts, roundNumber: number): Derived
             const sign = signOff(item.draft, text, reaction.unsigned);
             comments.push({
                 ...base,
+                ...placeComment(round.index, item.anchor, item.code, text, { signed: sign.signed, anyLine }),
                 source: 'reword',
                 text,
                 content: text,
-                body: commentBody(`${opening}${text}`, sign.signed),
                 ...sign
             });
         }
     }
     for (const note of Object.values(parts.notes).filter((candidate) => candidate.round === roundNumber)) {
-        const { placed, opening } = placement(round.index, note.anchor, note.code, anyLine);
         const content = `${note.text}${repeatList(round.index, note)}`;
         comments.push({
             key: `note:${note.id}`,
             source: 'note',
             createdAt: note.createdAt ?? note.at,
             anchor: note.anchor,
-            ...(placed ? { placed } : {}),
+            ...placeComment(round.index, note.anchor, note.code, content, { signed: false, anyLine }),
             ...(note.code ? { code: note.code } : {}),
             ...(note.page ? { page: note.page } : {}),
             text: note.text,
             content,
-            body: commentBody(`${opening}${content}`, false),
             yours: null,
             signed: false,
             locked: false,
             task: note.task ?? false
         });
     }
-    comments.sort((a, b) => {
-        const [x, y] = [position(a), position(b)];
-        return x[0] - y[0] || x[1].localeCompare(y[1]) || x[2] - y[2] || x[3].localeCompare(y[3]);
-    });
+    comments.sort(byPosition);
     const { summary } = round;
     const summaryText = summary.text ?? summary.draft;
     if (!summary.deleted && summaryText?.trim()) {

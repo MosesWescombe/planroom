@@ -22,15 +22,16 @@ export function claudeConfigDir(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * The four Planrooms install sets up, each its skill from `skills/<name>` plus a user-scope MCP server of the same name
- * running `planroom <args>`, so a user can turn planning, asking, reviewing or pitch cards off on its own in `/skills`
- * and `/mcp`.
+ * The five Planrooms install sets up, each its skill from `skills/<name>` plus a user-scope MCP server of the same name
+ * running `planroom <args>`, so a user can turn planning, asking, reviewing, pitch cards or annotating off on its own in
+ * `/skills` and `/mcp`.
  */
 const PLANROOMS = [
     { name: SERVER_NAMES.plan, args: ['mcp'] },
     { name: SERVER_NAMES.ask, args: ['mcp', '--ask'] },
     { name: SERVER_NAMES.review, args: ['mcp', '--review'] },
-    { name: SERVER_NAMES.pitch, args: ['mcp', '--pitch'] }
+    { name: SERVER_NAMES.pitch, args: ['mcp', '--pitch'] },
+    { name: SERVER_NAMES.annotate, args: ['mcp', '--annotate'] }
 ];
 
 /** Every link install makes, as `[link, what it points at]`: each skill folder and each agent file. */

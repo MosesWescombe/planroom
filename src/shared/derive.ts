@@ -452,11 +452,14 @@ const TAB_SCOPES: Partial<Record<string, ThreadScope>> = {
  * `question:Q-1`, `qblock:Q-1:0` and `understanding` are Phase 1,
  * `section:s1` and `block:b1` are the write-up, `file:<path>` is the proposal, a review's `slide:`, `page:`, `item:`
  * and `comment:`, and its blocks, are the review, `card` is a pin on a pitch card, and `tab:<name>` goes with its tab.
+ * Every comment in an annotation is pushback on its comments, filed with them.
  */
 export function threadScope(thread: Pick<ThreadRecord, 'kind' | 'anchor'>, kind: SessionKind = 'plan'): ThreadScope {
     if (thread.kind === 'message' || !thread.anchor) return 'message';
     const target = thread.anchor.target;
     if (target === 'card') return 'card';
+    // An annotation's pushback, on a comment, lines, a file or the PR, all sits beside its comments.
+    if (kind === 'annotate') return 'review';
     if (target.startsWith('tab:')) return TAB_SCOPES[target.slice(4)] ?? 'interrogate';
     if (
         target.startsWith('slide:') ||
@@ -575,7 +578,9 @@ export function checkCommand(state: Pick<SessionState, 'changeId' | 'format' | '
 
 /** How ending the session now reads: Cancel until the proposal has validated, Finish from then on. */
 export function endHow(state: Pick<SessionState, 'phases'> & { kind?: SessionKind }): 'cancelled' | 'finished' {
-    return state.kind === 'review' || state.kind === 'pitch' || state.phases.proposalUnlocked ? 'finished' : 'cancelled';
+    return state.kind === 'review' || state.kind === 'pitch' || state.kind === 'annotate' || state.phases.proposalUnlocked
+        ? 'finished'
+        : 'cancelled';
 }
 
 /** True once the proposal is accepted or the user ended the session: it then takes no more edits. */

@@ -34,7 +34,8 @@ const QUIET: ReadonlySet<LoggedEventType> = new Set<LoggedEventType>([
     'checklist.tick',
     'assumption.confirm',
     'layout.pick',
-    'card.export'
+    'card.export',
+    'annotation.mark'
 ]);
 
 /**

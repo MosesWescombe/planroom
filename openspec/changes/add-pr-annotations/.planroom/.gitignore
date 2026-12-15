@@ -1,0 +1,6 @@
+events.jsonl*
+activity.jsonl*
+revisions/
+lock
+.*.tmp
+write-up.html

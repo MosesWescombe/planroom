@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { annotationContent, density, scopeContent } from './annotate.js';
 import { blockEnvelope, codeWalkConfig, recordId, TAKE_KINDS } from './blocks.js';
 import { layout, pitchCard } from './pitch.js';
 import { answer, contextBlock, questionContent, questionId } from './questions.js';
@@ -175,7 +176,26 @@ export const agentEvent = z.discriminatedUnion('type', [
      * Send a pitch's card whole, replacing the one shown: after a pin's comment, or answering a `layout.fill` with what
      * the layout needs. The card's `layout` is the one drawn.
      */
-    z.object({ type: z.literal('card.upsert'), card: pitchCard })
+    z.object({ type: z.literal('card.upsert'), card: pitchCard }),
+    /**
+     * Set an annotation's scope from its ticket: the key, link, title and what the ticket asks for, or with no ticket
+     * found, no key and no bullets, so the scope card asks the author. Refused once the author has edited the scope.
+     */
+    z.object({ type: z.literal('scope.set'), scope: scopeContent }),
+    /**
+     * Draft an annotation, or re-draft one by its id: a comment saying why changed lines exist, or a suggestion, your
+     * opinion on lines with no comment. A re-draft never changes the author's drop or reword of it.
+     */
+    z.object({ type: z.literal('annotation.upsert'), annotation: annotationContent }),
+    /** Withdraw an annotation that no longer qualifies, saying why. A dropped one stays dropped if it comes back. */
+    z.object({ type: z.literal('annotation.withdraw'), id: recordId, reason: z.string().trim().min(1).max(1000) }),
+    /**
+     * Snapshot the working copy after a rework, so the page shows the new code: every comment follows its lines, and
+     * the result lists the comments that moved, those whose lines changed and those whose lines are gone. Taken
+     * before the rest of its batch, so re-drafts in the same batch sit on the new code. No change since the last
+     * snapshot takes none, but still checks the PR's head again.
+     */
+    z.object({ type: z.literal('snapshot.take'), reason: z.string().trim().min(1).max(300) })
 ]);
 export type AgentEvent = z.infer<typeof agentEvent>;
 export type AgentEventType = AgentEvent['type'];
@@ -200,6 +220,14 @@ const REVIEW_ONLY_AGENT_EVENTS: readonly AgentEventType[] = [
 
 /** The agent events only a pitch takes. */
 const PITCH_ONLY_AGENT_EVENTS: readonly AgentEventType[] = ['card.upsert'];
+
+/** The agent events only an annotation takes. */
+const ANNOTATE_ONLY_AGENT_EVENTS: readonly AgentEventType[] = [
+    'scope.set',
+    'annotation.upsert',
+    'annotation.withdraw',
+    'snapshot.take'
+];
 
 /** The agent events an ask takes: its question and info cards, and replies. The rest belong to a plan's phases. */
 export const ASK_AGENT_EVENTS: ReadonlySet<AgentEventType> = new Set<AgentEventType>([
@@ -227,20 +255,34 @@ export const PITCH_AGENT_EVENTS: ReadonlySet<AgentEventType> = new Set<AgentEven
     ...PITCH_ONLY_AGENT_EVENTS
 ]);
 
+/** The agent events an annotation takes: its scope, annotations and snapshots, and replies to the author. */
+export const ANNOTATE_AGENT_EVENTS: ReadonlySet<AgentEventType> = new Set<AgentEventType>([
+    'comment.reply',
+    'comment.edit',
+    ...ANNOTATE_ONLY_AGENT_EVENTS
+]);
+
 /** The agent events each session kind takes. */
 export const AGENT_EVENTS: Record<SessionKind, ReadonlySet<AgentEventType>> = {
     plan: new Set(
-        agentEventTypes.filter((type) => !REVIEW_ONLY_AGENT_EVENTS.includes(type) && !PITCH_ONLY_AGENT_EVENTS.includes(type))
+        agentEventTypes.filter(
+            (type) =>
+                !REVIEW_ONLY_AGENT_EVENTS.includes(type) &&
+                !PITCH_ONLY_AGENT_EVENTS.includes(type) &&
+                !ANNOTATE_ONLY_AGENT_EVENTS.includes(type)
+        )
     ),
     ask: ASK_AGENT_EVENTS,
     review: REVIEW_AGENT_EVENTS,
-    pitch: PITCH_AGENT_EVENTS
+    pitch: PITCH_AGENT_EVENTS,
+    annotate: ANNOTATE_AGENT_EVENTS
 };
 
 /** The session kind an agent event belongs to when another kind refuses it. */
 export function agentEventOwner(type: AgentEventType): SessionKind {
     if (REVIEW_ONLY_AGENT_EVENTS.includes(type)) return 'review';
     if (PITCH_ONLY_AGENT_EVENTS.includes(type)) return 'pitch';
+    if (ANNOTATE_ONLY_AGENT_EVENTS.includes(type)) return 'annotate';
     return 'plan';
 }
 
@@ -420,7 +462,35 @@ export const pageRequest = z.discriminatedUnion('type', [
     z.object({ type: z.literal('earlier.confirm'), key: z.string().min(1).max(200), confirmed: z.boolean() }),
     z.object({ type: z.literal('preferences.set'), preferences: reviewPreferences }),
     /** Ask the agent for quiz questions on what has been on screen in this browser, by its refs (see `quiz.ts`). */
-    z.object({ type: z.literal('quiz.request'), seen: z.array(z.string().min(1).max(200)).max(5000) })
+    z.object({ type: z.literal('quiz.request'), seen: z.array(z.string().min(1).max(200)).max(5000) }),
+    /** Correct an annotation's scope: the agent adds and withdraws out-of-scope comments to match. */
+    z.object({ type: z.literal('scope.edit'), scope: scopeContent }),
+    /**
+     * Drop an annotation's comment or bring it back, or reword it in place; `text: null` goes back to the agent's
+     * words. Saved at once; the agent reads it with the next event that wakes it.
+     */
+    z
+        .object({
+            type: z.literal('annotation.mark'),
+            id: recordId,
+            dropped: z.boolean().optional(),
+            text: z.string().trim().min(1).max(8000).nullable().optional()
+        })
+        .refine((mark) => mark.dropped !== undefined || mark.text !== undefined, {
+            message: 'send `dropped` or `text`',
+            path: ['dropped']
+        }),
+    /** Set how many not-obvious comments the agent writes, remembered for the next annotation. */
+    z.object({ type: z.literal('density.set'), density }),
+    /** Ask the agent to commit the working copy as one commit and push it. */
+    z.object({ type: z.literal('push.request') }),
+    /** Check the PR's head against the last snapshot again, as after a push the author made themselves. */
+    z.object({ type: z.literal('head.check') }),
+    /** Post the kept comments live, choosing for each on lines the PR changed since whether to move, drop or post it. */
+    z.object({
+        type: z.literal('annotations.post'),
+        choices: z.record(z.string(), z.enum(['reanchor', 'drop', 'anyway'])).optional()
+    })
 ]);
 export type PageRequest = z.infer<typeof pageRequest>;
 export type PageRequestType = PageRequest['type'];
@@ -450,6 +520,16 @@ const REVIEW_ONLY_PAGE_REQUESTS: readonly PageRequestType[] = [
 
 /** The page requests only a pitch takes. */
 const PITCH_ONLY_PAGE_REQUESTS: readonly PageRequestType[] = ['layout.pick', 'layout.fill', 'card.export'];
+
+/** The page requests only an annotation takes. */
+const ANNOTATE_ONLY_PAGE_REQUESTS: readonly PageRequestType[] = [
+    'scope.edit',
+    'annotation.mark',
+    'density.set',
+    'push.request',
+    'head.check',
+    'annotations.post'
+];
 
 /** The page requests an ask takes: answers, suggestions, comments, messages and sending the answers. */
 export const ASK_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<PageRequestType>([
@@ -487,6 +567,22 @@ export const PITCH_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<PageReq
     ...PITCH_ONLY_PAGE_REQUESTS
 ]);
 
+/**
+ * The page requests an annotation takes: its own, the author's own comments, pushback as comments and messages, the
+ * switch from a branch to its PR, and ending it.
+ */
+export const ANNOTATE_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<PageRequestType>([
+    'comment.create',
+    'thread.reply',
+    'comment.resolve',
+    'message.send',
+    'note.save',
+    'note.delete',
+    'review.retarget',
+    'session.end',
+    ...ANNOTATE_ONLY_PAGE_REQUESTS
+]);
+
 /** The page requests each session kind takes. */
 export const PAGE_REQUESTS: Record<SessionKind, ReadonlySet<PageRequestType>> = {
     plan: new Set(
@@ -494,12 +590,16 @@ export const PAGE_REQUESTS: Record<SessionKind, ReadonlySet<PageRequestType>> = 
             .map((option) => option.shape.type.value)
             .filter(
                 (type) =>
-                    type !== 'ask.done' && !REVIEW_ONLY_PAGE_REQUESTS.includes(type) && !PITCH_ONLY_PAGE_REQUESTS.includes(type)
+                    type !== 'ask.done' &&
+                    !REVIEW_ONLY_PAGE_REQUESTS.includes(type) &&
+                    !PITCH_ONLY_PAGE_REQUESTS.includes(type) &&
+                    !ANNOTATE_ONLY_PAGE_REQUESTS.includes(type)
             )
     ),
     ask: ASK_PAGE_REQUESTS,
     review: REVIEW_PAGE_REQUESTS,
-    pitch: PITCH_PAGE_REQUESTS
+    pitch: PITCH_PAGE_REQUESTS,
+    annotate: ANNOTATE_PAGE_REQUESTS
 };
 
 /** The session kind a page request belongs to when another kind refuses it. */
@@ -507,6 +607,7 @@ export function pageRequestOwner(type: PageRequestType): SessionKind {
     if (type === 'ask.done') return 'ask';
     if (REVIEW_ONLY_PAGE_REQUESTS.includes(type)) return 'review';
     if (PITCH_ONLY_PAGE_REQUESTS.includes(type)) return 'pitch';
+    if (ANNOTATE_ONLY_PAGE_REQUESTS.includes(type)) return 'annotate';
     return 'plan';
 }
 
@@ -723,6 +824,33 @@ export const loggedEvent = z.discriminatedUnion('type', [
         type: z.literal('quiz.request'),
         seen: z.array(z.object({ ref: z.string(), what: z.string() })),
         asked: z.array(z.string())
+    }),
+    /**
+     * The author corrected the scope: add out-of-scope comments it now calls for and withdraw those it no longer does,
+     * leaving every comment they kept or reworded as it is.
+     */
+    logged.extend({ type: z.literal('scope.edit'), scope: scopeContent }),
+    /** The author dropped, restored or reworded a comment. Leave their choice alone: do not re-draft a reworded one. */
+    logged.extend({
+        type: z.literal('annotation.mark'),
+        id: z.string(),
+        dropped: z.boolean(),
+        reworded: z.boolean(),
+        text: z.string().optional()
+    }),
+    /**
+     * The author changed the density: add or withdraw not-obvious (`why`) comments to match. Keep every moved and
+     * out-of-scope comment, and every comment they kept or reworded.
+     */
+    logged.extend({ type: z.literal('density.set'), density, from: density }),
+    /** The author asked you to commit the working copy as one commit and push it, then `snapshot.take`. */
+    logged.extend({ type: z.literal('push.request'), branch: z.string().optional() }),
+    /** Post ended: how many of the kept comments are on the PR's host, and which failed. */
+    logged.extend({
+        type: z.literal('annotate.posted'),
+        posted: z.number().int(),
+        total: z.number().int(),
+        failed: z.array(z.string())
     })
 ]);
 export type LoggedEvent = z.infer<typeof loggedEvent>;
@@ -733,7 +861,8 @@ export const serverEventTypes: readonly LoggedEventType[] = [
     'validation.result',
     'streaming.check',
     'edit.undone',
-    'review.posted'
+    'review.posted',
+    'annotate.posted'
 ];
 
 /** A logged event before the log assigns its sequence number and time. */

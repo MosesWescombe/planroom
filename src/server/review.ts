@@ -16,7 +16,7 @@ import { RejectedError } from './draft.js';
 import { readIfExists } from './fsutil.js';
 import type { HostAccess, PullRequestInfo, PullRequestRef, RepoRef } from './hosts.js';
 import { buildLineIndex } from './lineIndex.js';
-import { reviewDir } from './store.js';
+import { annotateDir, reviewDir } from './store.js';
 import {
     changedFiles,
     changedLines,
@@ -217,17 +217,21 @@ export async function resolveTarget(repoRoot: string, raw: string, access: HostA
 }
 
 /**
- * The review `resolved` opens: its own, or for a PR with no review of its own, the review of its source branch that
- * the reviewer switched to it from the page.
+ * The review or annotation `resolved` opens: its own, or for a PR with none of its own, the one of its source branch
+ * that was switched to it from the page.
  */
-export async function reviewIdFor(repoRoot: string, resolved: ResolvedTarget): Promise<string> {
-    const stateOf = (id: string) => join(reviewDir(repoRoot, id), 'state.json');
+export async function reviewIdFor(
+    repoRoot: string,
+    resolved: ResolvedTarget,
+    kind: 'review' | 'annotate' = 'review'
+): Promise<string> {
+    const stateOf = (id: string) => join((kind === 'annotate' ? annotateDir : reviewDir)(repoRoot, id), 'state.json');
     if (resolved.target.kind !== 'pr' || !resolved.source || existsSync(stateOf(resolved.id))) return resolved.id;
     const switched = `branch-${branchSlug(resolved.source)}`;
     const raw = await readIfExists(stateOf(switched));
     if (raw === undefined) return resolved.id;
     try {
-        return isEqual(parseStateFile(raw, stateOf(switched)).review?.target, resolved.target) ? switched : resolved.id;
+        return isEqual(parseStateFile(raw, stateOf(switched))[kind]?.target, resolved.target) ? switched : resolved.id;
     } catch (error) {
         console.error(`planroom: could not read the review of ${resolved.source}; opening the PR's own`, error);
         return resolved.id;

@@ -1,0 +1,2228 @@
+{
+  "schemaVersion": 1,
+  "changeId": "add-pr-annotations",
+  "title": "Annotate PR: why-comments on your own pull request",
+  "kind": "plan",
+  "format": "openspec",
+  "createdAt": "2026-12-15T01:23:17.441Z",
+  "questions": {
+    "Q-1": {
+      "id": "Q-1",
+      "group": "align/purpose",
+      "title": "You run it as the PR's author, after the code is done and before reviewers start reading.",
+      "context": {
+        "why": "The comments are posted from your account and speak for your change, so only the author runs it. A reviewer uses Planroom Review instead.",
+        "findings": [
+          "Planroom Review already posts comments from the person running it, on Bitbucket as drafts and on Azure DevOps as threads."
+        ]
+      },
+      "input": "assumption",
+      "topic": "Who runs it",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-15T01:28:53.873Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:28:53.873Z"
+    },
+    "Q-2": {
+      "id": "Q-2",
+      "group": "align/purpose",
+      "title": "When in the PR's life do you want to run it?",
+      "context": {
+        "why": "Comments can only be posted once the PR exists and the lines are pushed. Running earlier means keeping the comments until then."
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "open-pr",
+          "label": "On an open PR only",
+          "detail": "You open the PR (draft or ready), then annotate it. Simplest: there is always somewhere to post."
+        },
+        {
+          "id": "either",
+          "label": "On a branch or an open PR",
+          "detail": "On a branch with no PR yet, the comments wait on the page. Once you open the PR, the page posts them to it. Review already switches a branch review to its PR the same way.",
+          "tradeoff": "A little more work, but it fits running it right after the pr-description skill opens the draft PR, or just before.",
+          "recommended": true
+        },
+        {
+          "id": "again",
+          "label": "Also again after review feedback",
+          "detail": "As well as the first run, run it again after you push fixes, so new changes get comments too and old ones that no longer fit are flagged."
+        }
+      ],
+      "allowOther": true,
+      "topic": "When it runs",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "either",
+        "version": 1,
+        "at": "2026-12-15T01:29:09.111Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:29:09.111Z"
+    },
+    "Q-3": {
+      "id": "Q-3",
+      "group": "align/ticket",
+      "title": "Where should the agent learn what the ticket covers?",
+      "context": {
+        "why": "Every change outside the ticket's scope must get a comment, so the agent needs the ticket's scope before it can judge. The Planroom server never talks to Jira; the agent would read the ticket with its own tools."
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "key-then-ask",
+          "label": "Find the ticket from the branch or PR, ask you if it can't",
+          "detail": "The agent takes the ticket key from the branch name, PR title or description, reads it with its Jira or Azure DevOps tools, and shows the scope it took on the page for you to correct. With no ticket found, it asks you.",
+          "recommended": true
+        },
+        {
+          "id": "pr-description",
+          "label": "Use the PR description's Why section",
+          "detail": "The pr-description skill already writes why the PR exists. The agent treats that as the scope. No ticket lookup."
+        },
+        {
+          "id": "ask",
+          "label": "Always ask you",
+          "detail": "You paste the ticket link or describe the scope at the start."
+        }
+      ],
+      "allowOther": true,
+      "topic": "Ticket scope source",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "key-then-ask",
+        "version": 1,
+        "at": "2026-12-15T01:29:41.880Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:29:41.880Z"
+    },
+    "Q-4": {
+      "id": "Q-4",
+      "group": "align/ticket",
+      "title": "The page shows the scope the agent took from the ticket, and you can correct it before it judges what is out of scope.",
+      "context": {
+        "why": "If the agent misreads the ticket, every out-of-scope call is wrong. Showing the scope first lets you fix it once, instead of arguing comment by comment."
+      },
+      "input": "assumption",
+      "topic": "Scope shown on page",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-15T01:30:16.629Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:30:16.629Z"
+    },
+    "Q-5": {
+      "id": "Q-5",
+      "group": "align/comments",
+      "title": "How should the number of comments stay low?",
+      "context": {
+        "why": "You asked for a relatively minimal number. Review has a density setting (light, normal, heavy) for its your-take cards; annotate could copy it or rely on the rules alone."
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "rules",
+          "label": "The three rules only",
+          "detail": "A comment only where the reason is not obvious, where code moved, or where the change is out of scope. Nothing else, however big the PR.",
+          "tradeoff": "Predictable, and a reviewer learns that every comment matters. A large PR can still get many.",
+          "recommended": true
+        },
+        {
+          "id": "rules-density",
+          "label": "The rules plus a density setting",
+          "detail": "The rules decide what qualifies. A light, normal or heavy setting decides how far down the \"not obvious\" list the agent goes. Out of scope and moved code always get one."
+        },
+        {
+          "id": "cap",
+          "label": "A hard cap per PR",
+          "detail": "For example at most 10 comments. The agent ranks what qualifies and keeps the top ones. Out of scope always counts first."
+        }
+      ],
+      "allowOther": true,
+      "topic": "How few comments",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "rules-density",
+        "note": "It should be easy to reject a comment from being added",
+        "version": 1,
+        "at": "2026-12-15T01:31:36.059Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:31:36.059Z"
+    },
+    "Q-6": {
+      "id": "Q-6",
+      "group": "align/comments",
+      "title": "Each comment is one or two sentences that say why the change exists, not what it does.",
+      "context": {
+        "why": "The reviewer can read what the code does. The comment adds what the code cannot say: the reason, the ticket it serves, or where the code came from."
+      },
+      "input": "assumption",
+      "topic": "Comment length",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-15T01:31:46.132Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:31:46.132Z"
+    },
+    "Q-7": {
+      "id": "Q-7",
+      "group": "align/comments",
+      "title": "Should a posted comment say what kind of note it is?",
+      "input": "single",
+      "options": [
+        {
+          "id": "tag",
+          "label": "A short tag first",
+          "detail": "For example \"**Out of scope:** fixes the flaky retry test we kept hitting.\" or \"**Moved** from `sync.ts`, unchanged.\" A plain why-comment has no tag.",
+          "tradeoff": "A reviewer can scan for out-of-scope changes at a glance.",
+          "recommended": true
+        },
+        {
+          "id": "plain",
+          "label": "No tags, just the sentence",
+          "detail": "Reads more like a person wrote it, but out-of-scope notes are harder to spot."
+        }
+      ],
+      "allowOther": true,
+      "topic": "Comment labels",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "tag",
+        "version": 1,
+        "at": "2026-12-15T01:32:11.248Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:32:11.248Z"
+    },
+    "Q-8": {
+      "id": "Q-8",
+      "group": "align/comments",
+      "title": "Comments carry Review's sign-off rule: \"- Claude\" is locked on until you rewrite more than half of a comment.",
+      "context": {
+        "why": "The comments are posted from your account, and your instructions say anything AI-written that is posted from it must be marked. Review already has this rule and the percent-yours meter."
+      },
+      "input": "assumption",
+      "topic": "AI sign-off",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "text": "Just drop it here, to keep concise",
+        "version": 1,
+        "at": "2026-12-15T01:32:33.744Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:32:33.744Z"
+    },
+    "Q-9": {
+      "id": "Q-9",
+      "group": "align/rework",
+      "title": "When you push back on a change, the agent changes the code on your branch during the session, and the page shows the new diff with the comments still on the right lines.",
+      "context": {
+        "why": "You asked that it can handle the agent reworking things live. How the diff refreshes is the main design choice, and comes next as directions."
+      },
+      "input": "assumption",
+      "topic": "Live rework",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-15T01:32:42.722Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:32:42.722Z"
+    },
+    "Q-10": {
+      "id": "Q-10",
+      "group": "align/rework",
+      "title": "Should the agent also suggest reworks on its own, or only act when you push back?",
+      "context": {
+        "why": "While it reads the change to write comments, the agent will notice things: an out-of-scope fix that could be its own PR, a leftover debug line, a function that could be simpler."
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "suggest",
+          "label": "Yes, a few, kept apart from the comments",
+          "detail": "The agent lists a handful of rework suggestions on their own cards. You accept, which makes it do the rework, or dismiss. They are never posted.",
+          "recommended": true
+        },
+        {
+          "id": "only-pushback",
+          "label": "Only when you push back",
+          "detail": "The agent writes comments and nothing else. Rework only happens when you ask on a comment or a line."
+        }
+      ],
+      "allowOther": true,
+      "topic": "Agent suggestions",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "suggest",
+        "note": "On its own comments it should render an opinion section that can be opened",
+        "version": 1,
+        "at": "2026-12-15T01:33:09.324Z"
+      },
+      "createdAt": "2026-12-15T01:24:52.874Z",
+      "updatedAt": "2026-12-15T01:33:09.324Z"
+    },
+    "Q-11": {
+      "id": "Q-11",
+      "group": "align/posting",
+      "title": "On Bitbucket, should the comments go up live, or as drafts you publish yourself?",
+      "context": {
+        "why": "Review posts Bitbucket comments as drafts, and the reviewer presses Finish review so the author gets one notification. We could not confirm that Bitbucket lets a PR's author do that on their own PR. Azure DevOps has no drafts, so there every comment is live at once either way.",
+        "findings": [
+          "Review sends every Bitbucket comment with `pending: true` and tells the reviewer to finish the review in Bitbucket.",
+          "Bitbucket's API accepts `pending` on a new comment, but its docs say nothing about the PR's author, and there is no API call to publish drafts. Community reports say only the person who started the review session sees them.",
+          "Nothing in Review compares the PR's author with the account that posts."
+        ],
+        "refs": [
+          "src/server/bitbucket.ts",
+          "src/server/posting.ts",
+          "src/shared/review.ts"
+        ]
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "live",
+          "label": "Live at once",
+          "detail": "Each comment is visible as soon as you press Post. Sure to work for an author. Best run before you add reviewers, or while the PR is a draft, so nobody gets an email per comment.",
+          "recommended": true
+        },
+        {
+          "id": "drafts",
+          "label": "Drafts you publish in Bitbucket",
+          "detail": "Like Review: you press Finish review in Bitbucket to send them all with one notification. We would test it on a scratch PR first, and fall back to live if an author cannot publish drafts.",
+          "tradeoff": "One notification instead of many, but it may simply not work for an author."
+        }
+      ],
+      "allowOther": true,
+      "topic": "Bitbucket drafts or live",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "live",
+        "version": 1,
+        "at": "2026-12-15T01:33:26.896Z"
+      },
+      "createdAt": "2026-12-15T01:26:44.183Z",
+      "updatedAt": "2026-12-15T01:33:26.896Z"
+    },
+    "Q-12": {
+      "id": "Q-12",
+      "group": "align/posting",
+      "title": "Besides the comments on lines, should anything go on the PR as a whole?",
+      "context": {
+        "why": "Review posts a summary comment last. Annotations are notes on lines, so a summary may add nothing. But a reviewer may want the out-of-scope changes listed in one place."
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "none",
+          "label": "Nothing, only the line comments",
+          "detail": "Keeps the PR quiet. Out-of-scope changes are still tagged where they are.",
+          "recommended": true
+        },
+        {
+          "id": "overview",
+          "label": "A short overview comment",
+          "detail": "One comment on the PR listing each out-of-scope change and each move, linking to its line comment. You edit or delete it before posting."
+        },
+        {
+          "id": "description",
+          "label": "A line in the PR description instead",
+          "detail": "Add an out-of-scope list to the description the pr-description skill writes, instead of a comment."
+        }
+      ],
+      "allowOther": true,
+      "topic": "Overview comment",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "none",
+        "version": 1,
+        "at": "2026-12-15T01:33:38.411Z"
+      },
+      "createdAt": "2026-12-15T01:26:44.183Z",
+      "updatedAt": "2026-12-15T01:33:38.411Z"
+    },
+    "Q-13": {
+      "id": "Q-13",
+      "group": "align/comments",
+      "title": "With no \"- Claude\" sign-off, should the comments carry any mark that they were AI-drafted?",
+      "context": {
+        "why": "You asked to drop the sign-off to keep comments short. Your global instructions also say anything posted from your account must be clearly marked as AI-written, and never passed off as yours. These options keep the comment short and still follow that rule, or knowingly set it aside for this feature."
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "emoji",
+          "label": "A robot emoji at the start",
+          "detail": "For example \"🤖 **Out of scope:** fixes the flaky retry test.\" or \"🤖 Keeps the old name so the mobile app still parses it.\" One character, and a reviewer sees at a glance who drafted it.",
+          "recommended": true
+        },
+        {
+          "id": "none",
+          "label": "No mark at all",
+          "detail": "You approve every comment, so you stand behind it. This sets your global rule aside for annotations only."
+        },
+        {
+          "id": "reworded",
+          "label": "Mark only comments you did not reword",
+          "detail": "A comment you rewrote is yours and goes up plain. One you kept as drafted gets the robot emoji."
+        }
+      ],
+      "allowOther": true,
+      "links": {
+        "dependsOn": [
+          "Q-8"
+        ]
+      },
+      "topic": "AI marking",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "none",
+        "version": 1,
+        "at": "2026-12-15T01:41:28.064Z"
+      },
+      "createdAt": "2026-12-15T01:34:28.031Z",
+      "updatedAt": "2026-12-15T01:41:28.064Z"
+    },
+    "Q-14": {
+      "id": "Q-14",
+      "group": "align/rework",
+      "title": "A comment card can hold the agent's opinion in a folded section, such as \"this could be its own PR\", with a button to have it reworked. The opinion is never posted. A suggestion about lines with no comment gets a card of its own.",
+      "context": {
+        "why": "From your note on Q-10: the agent's opinion sits on its own comment, opened when you want it, and stays apart from what gets posted."
+      },
+      "input": "assumption",
+      "links": {
+        "dependsOn": [
+          "Q-10"
+        ]
+      },
+      "topic": "Opinion on cards",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-15T01:42:03.030Z"
+      },
+      "createdAt": "2026-12-15T01:34:28.031Z",
+      "updatedAt": "2026-12-15T01:42:03.030Z"
+    },
+    "Q-15": {
+      "id": "Q-15",
+      "group": "align/comments",
+      "title": "Dropping a comment is one click on its card, or one key. A dropped comment stays on the page greyed out, so you can bring it back, and is never posted.",
+      "context": {
+        "why": "From your note on Q-5: rejecting a comment must be easy."
+      },
+      "input": "assumption",
+      "links": {
+        "dependsOn": [
+          "Q-5"
+        ]
+      },
+      "topic": "Dropping a comment",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-15T01:41:37.031Z"
+      },
+      "createdAt": "2026-12-15T01:34:28.031Z",
+      "updatedAt": "2026-12-15T01:41:37.031Z"
+    },
+    "Q-16": {
+      "id": "Q-16",
+      "group": "align/comments",
+      "title": "Which density should a new annotation start at? The page remembers your last choice after that.",
+      "input": "chips",
+      "options": [
+        {
+          "id": "light",
+          "label": "Light",
+          "detail": "Only reasons a reviewer would very likely ask about, plus every move and out-of-scope change.",
+          "recommended": true
+        },
+        {
+          "id": "normal",
+          "label": "Normal",
+          "detail": "Also reasons a reviewer might ask about."
+        },
+        {
+          "id": "heavy",
+          "label": "Heavy",
+          "detail": "Anything a newcomer to the code might not get."
+        }
+      ],
+      "links": {
+        "dependsOn": [
+          "Q-5"
+        ]
+      },
+      "topic": "Default density",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "normal",
+        "version": 1,
+        "at": "2026-12-15T01:41:44.981Z"
+      },
+      "createdAt": "2026-12-15T01:34:28.031Z",
+      "updatedAt": "2026-12-15T01:41:44.981Z"
+    },
+    "Q-17": {
+      "id": "Q-17",
+      "group": "explore/rework",
+      "title": "How should the page keep up while the agent reworks your code?",
+      "context": {
+        "why": "Comments must stay on the right lines while the code under them changes, and whatever is posted must land on lines that exist on the PR. Planroom today only diffs commits, never unsaved files, and has a tool that moves a comment to where its first line now sits.",
+        "findings": [
+          "Every diff helper runs `git diff <base> <head>` on commits; nothing reads unsaved changes or new untracked files.",
+          "Git can save the working copy as a commit object that no branch points at, using a throwaway index, without touching your branch, staging area or files. Every existing diff helper then works on it unchanged.",
+          "`reanchor` finds a comment's first line's text in the new version, nearest its old place, and falls back to a comment on the whole file.",
+          "Post already checks the PR's head commit and offers re-anchor, drop or post anyway for comments on lines that changed.",
+          "The only file watcher watches a plan's own folder, not the repo."
+        ],
+        "refs": [
+          "src/server/worktree.ts",
+          "src/server/lineIndex.ts",
+          "src/server/review.ts",
+          "src/server/posting.ts",
+          "src/server/changeFolder.ts"
+        ],
+        "blocks": [
+          {
+            "type": "optionMatrix",
+            "config": {
+              "options": [
+                "Agent signals, page snapshots your files",
+                "Each rework is a commit",
+                "Watch your working copy",
+                "Rework after, annotate again"
+              ],
+              "rows": [
+                {
+                  "criterion": "Feels live",
+                  "cells": [
+                    {
+                      "text": "Updates after each rework",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "Updates after each rework",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "Updates as files are saved",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "No live loop",
+                      "verdict": "bad"
+                    }
+                  ]
+                },
+                {
+                  "criterion": "Needs a commit",
+                  "cells": [
+                    {
+                      "text": "No: only before posting",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "One per rework",
+                      "verdict": "bad"
+                    },
+                    {
+                      "text": "No: only before posting",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "One per batch",
+                      "verdict": "mixed"
+                    }
+                  ]
+                },
+                {
+                  "criterion": "Mid-edit noise",
+                  "cells": [
+                    {
+                      "text": "None: the agent says when it is done",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "None",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "Page can flicker mid-edit",
+                      "verdict": "bad"
+                    },
+                    {
+                      "text": "None",
+                      "verdict": "good"
+                    }
+                  ]
+                },
+                {
+                  "criterion": "Posted lines match the PR",
+                  "cells": [
+                    {
+                      "text": "Checked at Post against the last snapshot",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "Yes, once pushed",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "Only after you commit and push",
+                      "verdict": "mixed"
+                    },
+                    {
+                      "text": "Yes",
+                      "verdict": "good"
+                    }
+                  ]
+                },
+                {
+                  "criterion": "Reuses what exists",
+                  "cells": [
+                    3,
+                    3,
+                    1,
+                    3
+                  ]
+                }
+              ],
+              "recommended": 0
+            }
+          }
+        ]
+      },
+      "input": "directions",
+      "options": [
+        {
+          "id": "snapshot",
+          "label": "Agent signals, page snapshots your files",
+          "detail": "After each rework the agent tells the server it changed code. The server saves your working copy, saved edits and new files included, as a snapshot that no branch points at, then rebuilds the diff from the branch's base to it. Your branch, staging area and files are never touched. Each comment moves with its lines; one whose lines changed is flagged **code changed** and the agent re-drafts it. You commit and push when you are ready. At Post, the page checks the PR has the same code as the last snapshot; if not, Review's re-anchor, drop or post anyway choice applies.",
+          "tradeoff": "No commits during the session, and no file watcher, since the agent says when a rework is whole. The snapshot trick means every diff and re-anchor tool Review has works unchanged.",
+          "recommended": true,
+          "blocks": [
+            {
+              "type": "intuition",
+              "config": {
+                "concept": "Comments that follow a rework",
+                "gist": "After each rework the page takes a photo of your files and swaps to it. Every comment moves to the same code in the new photo. A comment whose code was rewritten is flagged for a second look.",
+                "like": {
+                  "title": "Sticky notes on photos of a whiteboard",
+                  "pairs": [
+                    {
+                      "real": "Agent says it changed code",
+                      "like": "\"Take a new photo\""
+                    },
+                    {
+                      "real": "Snapshot",
+                      "like": "The photo: the board itself is left alone"
+                    },
+                    {
+                      "real": "Comment",
+                      "like": "A sticky note on part of the photo"
+                    },
+                    {
+                      "real": "Re-anchor",
+                      "like": "Moving the note to the same writing in the new photo"
+                    },
+                    {
+                      "real": "Code changed flag",
+                      "like": "\"This bit was rewritten: check your note\""
+                    }
+                  ]
+                },
+                "example": "A comment sits on lines 40 to 44 of `sync.ts`. The agent reverts an out-of-scope fix above it, removing 6 lines, and tells the server. The server snapshots your files, finds line 40's text at line 34, and moves the comment to 34 to 38. Its lines are unchanged, so no flag.",
+                "breaks": "A note on writing that was wiped has nowhere to go: a comment whose lines were removed drops to the whole file and is flagged."
+              }
+            },
+            {
+              "type": "flow",
+              "config": {
+                "direction": "LR",
+                "nodes": [
+                  {
+                    "id": "push",
+                    "label": "You push back"
+                  },
+                  {
+                    "id": "edit",
+                    "label": "Agent edits your files"
+                  },
+                  {
+                    "id": "signal",
+                    "label": "Agent tells the server",
+                    "emphasis": "new"
+                  },
+                  {
+                    "id": "snap",
+                    "label": "Server snapshots the working copy",
+                    "emphasis": "new"
+                  },
+                  {
+                    "id": "move",
+                    "label": "Comments move with their lines"
+                  },
+                  {
+                    "id": "flag",
+                    "label": "Lines changed?",
+                    "shape": "decision"
+                  },
+                  {
+                    "id": "redraft",
+                    "label": "Agent re-drafts"
+                  }
+                ],
+                "edges": [
+                  {
+                    "from": "push",
+                    "to": "edit"
+                  },
+                  {
+                    "from": "edit",
+                    "to": "signal"
+                  },
+                  {
+                    "from": "signal",
+                    "to": "snap"
+                  },
+                  {
+                    "from": "snap",
+                    "to": "move"
+                  },
+                  {
+                    "from": "move",
+                    "to": "flag"
+                  },
+                  {
+                    "from": "flag",
+                    "to": "redraft",
+                    "label": "yes"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "commits",
+          "label": "Each rework is a commit",
+          "detail": "The agent makes each rework as a small commit on your branch, then tells the page. The server rebuilds the diff from the branch's base to the new commit, and comments move with their lines as above.",
+          "tradeoff": "Simplest to reason about, but you get a commit per rework to squash later."
+        },
+        {
+          "id": "working-copy",
+          "label": "Watch your working copy",
+          "detail": "The server watches your files and refreshes the page each time one changes, with no signal from the agent.",
+          "tradeoff": "Needs a watcher on the whole repo, and the page can flicker while the agent is mid-edit. Superseded by the snapshot direction if the agent signals."
+        },
+        {
+          "id": "after",
+          "label": "Rework after, then annotate again",
+          "detail": "Pushbacks go on a rework list. When you finish, the agent makes the changes, and you run annotate again on the new code, like Review's next round.",
+          "tradeoff": "Least new code, but no live loop: you never see the rework and its comments together."
+        }
+      ],
+      "topic": "Live rework approach",
+      "status": "answered",
+      "version": 3,
+      "contentVersion": 2,
+      "answer": {
+        "choices": [
+          "snapshot"
+        ],
+        "version": 2,
+        "at": "2026-12-15T01:44:21.082Z"
+      },
+      "createdAt": "2026-12-15T01:34:28.031Z",
+      "updatedAt": "2026-12-15T01:44:21.082Z"
+    }
+  },
+  "suggestions": {},
+  "understanding": {
+    "text": "**Annotate PR** is a new Planroom, beside Plan, Ask, Review and Pitch. You run it as the author, on a branch or an open PR. The agent finds the ticket from the branch or PR, shows you the scope it took so you can correct it, then drafts short comments on changed lines.\n\nEach comment says **why** a change exists in one or two sentences. Only three kinds qualify: a reason that is not obvious, moved code, and any change outside the ticket's scope. Moved and out-of-scope comments open with a short tag. A density setting decides how far down the not-obvious list the agent goes; moves and out-of-scope changes always get one.\n\nYou drop, reword or keep each comment on the page, and nothing is posted until you press Post. On Bitbucket and Azure DevOps the comments go up live. There is no summary comment.\n\nThe agent can also give its own opinion on a change, folded away on the card and never posted. You can push back on any change, and the agent then reworks the code during the session. The page shows the new diff with each comment still on its lines.",
+    "version": 2,
+    "updatedAt": "2026-12-15T01:34:28.031Z"
+  },
+  "sections": {
+    "eli5": {
+      "reviewed": true,
+      "id": "eli5",
+      "title": "ELI5",
+      "order": 1,
+      "blocks": [
+        "eli5-text",
+        "eli5-intuition"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:48:27.814Z"
+    },
+    "comments": {
+      "reviewed": true,
+      "id": "comments",
+      "title": "Few comments, each saying why",
+      "order": 2,
+      "blocks": [
+        "comments-plain",
+        "comments-kinds",
+        "comments-rules",
+        "comments-density-change"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:48:30.470Z"
+    },
+    "flow": {
+      "reviewed": true,
+      "id": "flow",
+      "title": "How a session runs",
+      "order": 3,
+      "blocks": [
+        "flow-plain",
+        "flow-seq",
+        [
+          "flow-branch",
+          "flow-again"
+        ]
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:48:34.753Z"
+    },
+    "scope": {
+      "reviewed": true,
+      "id": "scope",
+      "title": "The ticket sets the scope",
+      "order": 4,
+      "blocks": [
+        "scope-plain",
+        "scope-steps",
+        "scope-rejudge"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:48:42.211Z"
+    },
+    "rework": {
+      "reviewed": true,
+      "id": "rework",
+      "title": "Push back, and the code changes live",
+      "order": 5,
+      "blocks": [
+        "rework-plain",
+        "rework-intuition",
+        "rework-after",
+        "rework-opinions",
+        [
+          "rework-where",
+          "rework-checkout"
+        ],
+        [
+          "rework-own-edits",
+          "rework-out-of-scope"
+        ],
+        "rework-technical"
+      ],
+      "version": 3,
+      "updatedAt": "2026-12-15T01:50:30.280Z"
+    },
+    "page": {
+      "reviewed": true,
+      "id": "page",
+      "title": "What you see on the page",
+      "order": 6,
+      "blocks": [
+        "page-plain",
+        "page-regions",
+        [
+          "page-layout",
+          "page-own"
+        ]
+      ],
+      "version": 3,
+      "updatedAt": "2026-12-15T01:50:45.247Z"
+    },
+    "posting": {
+      "reviewed": true,
+      "id": "posting",
+      "title": "Posting to the PR",
+      "order": 7,
+      "blocks": [
+        "post-plain",
+        "post-steps",
+        [
+          "post-push",
+          "post-when"
+        ]
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:50:00.859Z"
+    },
+    "build": {
+      "reviewed": false,
+      "id": "build",
+      "title": "How it is built",
+      "order": 8,
+      "blocks": [
+        "build-plain",
+        "build-arch",
+        "build-tech",
+        "build-split"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:50:13.711Z",
+      "unreviewedBy": "agent",
+      "unreviewedAt": "2026-12-15T01:51:07.104Z"
+    },
+    "out": {
+      "reviewed": true,
+      "id": "out",
+      "title": "Not in this change",
+      "order": 9,
+      "blocks": [
+        "out-list"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:50:19.711Z"
+    },
+    "done": {
+      "reviewed": true,
+      "id": "done",
+      "title": "Done when",
+      "order": 10,
+      "blocks": [
+        "done-list"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:50:21.282Z"
+    }
+  },
+  "blocks": {
+    "eli5-text": {
+      "id": "eli5-text",
+      "type": "text",
+      "config": {
+        "body": "When you open a PR, reviewers often wonder why a line changed. Annotate PR has Claude read your change and your ticket, then write a few short notes on the lines that need a reason. You read the notes on a page, throw out the ones you don't want, and get the code fixed if a note shows something that shouldn't be there. Then one button puts the notes on the PR."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:11.398Z"
+    },
+    "eli5-intuition": {
+      "id": "eli5-intuition",
+      "type": "intuition",
+      "config": {
+        "concept": "Annotate PR",
+        "gist": "Before reviewers read your PR, Claude puts a short note in the margin wherever a reviewer would ask \"why is this here?\". You check every note first, and you can still change the code.",
+        "like": {
+          "title": "Margin notes on an essay before you hand it in",
+          "pairs": [
+            {
+              "real": "Your PR",
+              "like": "The essay you hand in"
+            },
+            {
+              "real": "Reviewer",
+              "like": "The teacher marking it"
+            },
+            {
+              "real": "Annotation",
+              "like": "A note in the margin saying why you wrote that bit"
+            },
+            {
+              "real": "Out of scope tag",
+              "like": "\"This paragraph answers a different question, and here is why it is here\""
+            },
+            {
+              "real": "Pushing back",
+              "like": "Crossing out a paragraph before you hand it in"
+            }
+          ]
+        },
+        "example": "A PR for a ticket that adds retry limits also moves a helper and fixes a typo in another module. Claude drafts 3 notes: why the limit is 2, \"**Moved** from `sync.ts`, unchanged\", and \"**Out of scope:** fixes the typo that broke the nightly export\". You drop the typo note and ask Claude to undo the typo fix instead. The page shows the new diff, and the other two notes still sit on their lines.",
+        "breaks": "A teacher reads the notes once. Here the code can change under the notes while you are still reading them, so the page has to move each note to follow its lines."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:11.398Z"
+    },
+    "comments-plain": {
+      "id": "comments-plain",
+      "type": "text",
+      "config": {
+        "body": "Claude comments only where a reviewer would otherwise have to ask. Each comment is one or two sentences that say **why**, never what the code does (Q-6)."
+      },
+      "refs": [
+        "Q-5",
+        "Q-6",
+        "Q-7"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:11.398Z"
+    },
+    "comments-kinds": {
+      "id": "comments-kinds",
+      "type": "table",
+      "config": {
+        "columns": [
+          "Kind",
+          "When",
+          "Opens with",
+          "Example"
+        ],
+        "rows": [
+          [
+            "Not obvious",
+            "The reason cannot be read from the code or the ticket",
+            "Nothing",
+            "Keeps the old field name so the mobile app still parses it."
+          ],
+          [
+            "Moved",
+            "Code moved, with or without small edits",
+            {
+              "text": "Moved from <file>",
+              "tone": "accent"
+            },
+            "Moved from sync.ts, unchanged: the retry loop now lives beside the policy it reads."
+          ],
+          [
+            "Out of scope",
+            "Any change the ticket does not ask for",
+            {
+              "text": "Out of scope:",
+              "tone": "attention"
+            },
+            "Out of scope: fixes the typo that broke the nightly export; too small for its own PR."
+          ]
+        ]
+      },
+      "caption": "The tag is bold on the PR.",
+      "refs": [
+        "Q-5",
+        "Q-7"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:47:36.733Z"
+    },
+    "comments-rules": {
+      "id": "comments-rules",
+      "type": "text",
+      "config": {
+        "body": "- **Moved** and **out of scope** changes always get a comment, however few comments the density allows.\n- A **density** setting decides how far down the not-obvious list Claude goes (Q-5): *light* is only reasons a reviewer would very likely ask about, *normal* adds those they might ask about, *heavy* adds anything a newcomer to the code might not get. It starts at normal (Q-16), and the page remembers your last choice.\n- Comments carry **no sign-off and no AI mark** (Q-8, Q-13). You approve every one before it is posted, so it goes up as yours. This sets your global marking rule aside for annotations only.\n- There is no summary comment on the PR, only line comments (Q-12)."
+      },
+      "refs": [
+        "Q-5",
+        "Q-8",
+        "Q-13",
+        "Q-16"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:11.398Z"
+    },
+    "comments-density-change": {
+      "id": "comments-density-change",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Changing the density mid-session",
+        "body": "Moving the density setting on the page asks Claude to add or withdraw comments to match. Comments you already kept or reworded stay whatever the setting."
+      },
+      "refs": [
+        "Q-5"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:11.398Z"
+    },
+    "flow-plain": {
+      "id": "flow-plain",
+      "type": "text",
+      "config": {
+        "body": "You start it on a branch or a PR. Claude finds the ticket, shows you the scope it took, reads the change and drafts the comments. You keep, reword or drop each one, and push back where the code itself should change. When you are happy, you press Post."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:36.733Z"
+    },
+    "flow-seq": {
+      "id": "flow-seq",
+      "type": "sequence",
+      "config": {
+        "actors": [
+          "You",
+          "Page",
+          "Planroom server",
+          "Claude",
+          "Git",
+          "PR host"
+        ],
+        "messages": [
+          {
+            "from": 0,
+            "to": 3,
+            "text": "\"annotate PR 412\""
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "text": "open the annotation"
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "text": "snapshot your files, diff from the base"
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "text": "page opens"
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "text": "scope from the ticket"
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "text": "correct the scope"
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "text": "draft comments and opinions"
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "text": "comments under their lines"
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "text": "keep, reword, drop, push back"
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "text": "push back on lines 40-44"
+          },
+          {
+            "from": 3,
+            "to": 4,
+            "text": "edit your files"
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "text": "code changed"
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "text": "new snapshot and diff"
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "text": "new diff, comments moved, changed ones flagged"
+          },
+          {
+            "from": 0,
+            "to": 1,
+            "text": "Post"
+          },
+          {
+            "from": 2,
+            "to": 5,
+            "text": "check the PR has the snapshot's code"
+          },
+          {
+            "from": 2,
+            "to": 5,
+            "text": "create each comment, live"
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "text": "posted",
+            "reply": true
+          }
+        ]
+      },
+      "caption": "One session, from start to Post",
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:36.733Z"
+    },
+    "flow-branch": {
+      "id": "flow-branch",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "A branch with no PR yet",
+        "body": "The comments wait on the page. Once a PR from the branch is open, the page offers to switch to it, as Review does, and Post works. Until then you can copy the comments as Markdown."
+      },
+      "refs": [
+        "Q-2"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:36.733Z"
+    },
+    "flow-again": {
+      "id": "flow-again",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Running it again",
+        "body": "Running annotate again on the same PR or branch resumes its session until it is posted. After Post the session is read-only. A second round after review feedback is not part of this change."
+      },
+      "refs": [
+        "Q-2"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:36.733Z"
+    },
+    "scope-plain": {
+      "id": "scope-plain",
+      "type": "text",
+      "config": {
+        "body": "Every out-of-scope comment depends on knowing what the ticket asks for. So the scope comes first, and you can correct it before Claude judges anything against it."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:36.733Z"
+    },
+    "scope-steps": {
+      "id": "scope-steps",
+      "type": "text",
+      "config": {
+        "body": "1. Claude takes the ticket key from the branch name, the PR title or the PR description (Q-3). It reads the ticket with its own Jira or Azure DevOps tools; the Planroom server never talks to the ticket system.\n2. Claude shows a **scope card** at the top of the page: the ticket link, its title, and a few bullets of what is in scope (Q-4).\n3. You can edit the bullets. An edit goes back to Claude, which re-checks its out-of-scope comments against the new scope.\n4. With no ticket found, or no tool that can read it, the scope card asks you to paste the ticket link or write the scope."
+      },
+      "refs": [
+        "Q-3",
+        "Q-4"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:36.733Z"
+    },
+    "scope-rejudge": {
+      "id": "scope-rejudge",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "A scope edit re-judges, but never overwrites you",
+        "body": "After you edit the scope, Claude adds out-of-scope comments that now apply and withdraws ones that no longer do. A comment you already kept or reworded is flagged for you instead of changed."
+      },
+      "refs": [
+        "Q-4"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:47:36.733Z"
+    },
+    "rework-plain": {
+      "id": "rework-plain",
+      "type": "text",
+      "config": {
+        "body": "You can push back on any change, and Claude reworks the code while the page is open. When a rework is whole, Claude tells the server. The server takes a snapshot of your files and moves every comment to follow its code (Q-17)."
+      },
+      "refs": [
+        "Q-9",
+        "Q-17"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:26.489Z"
+    },
+    "rework-intuition": {
+      "id": "rework-intuition",
+      "type": "intuition",
+      "config": {
+        "concept": "Comments that follow a rework",
+        "gist": "After each rework the page takes a photo of your files and swaps to it. Every comment moves to the same code in the new photo. A comment whose code was rewritten is flagged for a second look.",
+        "like": {
+          "title": "Sticky notes on photos of a whiteboard",
+          "pairs": [
+            {
+              "real": "Claude says it changed code",
+              "like": "\"Take a new photo\""
+            },
+            {
+              "real": "Snapshot",
+              "like": "The photo: the board itself is left alone"
+            },
+            {
+              "real": "Comment",
+              "like": "A sticky note on part of the photo"
+            },
+            {
+              "real": "Re-anchor",
+              "like": "Moving the note to the same writing in the new photo"
+            },
+            {
+              "real": "Code changed flag",
+              "like": "\"This bit was rewritten: check your note\""
+            }
+          ]
+        },
+        "example": "A comment sits on lines 40 to 44 of `sync.ts`. Claude undoes an out-of-scope fix above it, removing 6 lines, and tells the server. The server snapshots your files, finds line 40's text at line 34, and moves the comment to 34 to 38. Its lines are unchanged, so no flag.",
+        "breaks": "A note on writing that was wiped has nowhere to go: a comment whose lines were removed drops to the whole file and is flagged."
+      },
+      "refs": [
+        "Q-17"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:26.489Z"
+    },
+    "rework-after": {
+      "id": "rework-after",
+      "type": "table",
+      "config": {
+        "columns": [
+          "The comment's lines",
+          "What happens"
+        ],
+        "rows": [
+          [
+            "Unchanged, maybe moved up or down",
+            "The comment moves with them, with no flag."
+          ],
+          [
+            {
+              "text": "Changed",
+              "tone": "attention"
+            },
+            "Flagged code changed. A draft you have not touched: Claude re-drafts or withdraws it. One you kept or reworded keeps your words, and Claude may offer a new draft beside it."
+          ],
+          [
+            {
+              "text": "Removed",
+              "tone": "attention"
+            },
+            "Dropped to the whole file and flagged. Claude moves it or withdraws it."
+          ],
+          [
+            "New lines from the rework",
+            "Claude drafts comments for them by the same rules."
+          ]
+        ]
+      },
+      "caption": "What a snapshot does to each comment",
+      "refs": [
+        "Q-17"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:26.489Z"
+    },
+    "rework-opinions": {
+      "id": "rework-opinions",
+      "type": "text",
+      "config": {
+        "body": "**Claude's own opinions.** While it reads the change, Claude notes what it would rework: an out-of-scope fix that could be its own PR, a leftover debug line, a function that could be simpler (Q-10). An opinion about a commented change sits on that comment's card in a folded section, with a **Rework** button (Q-14). One about lines with no comment gets a card of its own, listed apart. Opinions are never posted, and Claude keeps them to a handful."
+      },
+      "refs": [
+        "Q-10",
+        "Q-14"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:26.489Z"
+    },
+    "rework-where": {
+      "id": "rework-where",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Where you can push back",
+        "body": "On a comment's card, on lines in a card's code, on a whole file from the list of files with no comment, or in a thread about the PR as a whole. Claude replies in the thread, and reworks when the ask is clear or asks first when it is not."
+      },
+      "refs": [
+        "Q-9"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:50:11.608Z"
+    },
+    "rework-checkout": {
+      "id": "rework-checkout",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Rework happens in your checkout",
+        "body": "Claude edits the files in the checkout the session started in, which must have the PR's branch checked out. On any other branch the session annotates read-only from the branch's last commit, and the page says rework needs the branch checked out."
+      },
+      "refs": [
+        "Q-17"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:26.489Z"
+    },
+    "rework-own-edits": {
+      "id": "rework-own-edits",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Your own unsaved edits are annotated too",
+        "body": "The first snapshot is taken when annotate starts, so edits you have not committed yet are part of what gets annotated, as part of what you will push."
+      },
+      "refs": [
+        "Q-17"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:26.489Z"
+    },
+    "rework-out-of-scope": {
+      "id": "rework-out-of-scope",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Pushing back on an out-of-scope change",
+        "body": "Claude undoes it on this branch. If you ask, it also puts the change on a new local branch from the destination branch, ready for its own PR. It never pushes that branch."
+      },
+      "refs": [
+        "Q-10"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:26.489Z"
+    },
+    "rework-technical": {
+      "id": "rework-technical",
+      "type": "text",
+      "config": {
+        "body": "1. Claude sends a `snapshot.take { reason }` event once a rework is whole. No file watcher.\n2. The server builds a commit from the working copy without touching the branch, the index or any file: `GIT_INDEX_FILE=<tmp> git read-tree HEAD`, `git add -A` (honours `.gitignore`), `git write-tree`, then `git commit-tree <tree> -p HEAD`. `worktree.ts` already makes round merge commits this way with a fixed identity.\n3. A ref under `refs/planroom/annotate/<id>/` keeps the snapshot from garbage collection; the session deletes its refs when it ends.\n4. The server rebuilds `files` and `index` with `changedFiles` and `buildLineIndex(base, snapshot)`, moves each comment with `reanchor(previous, snapshot)`, and flags one whose lines `changedLines(previous, snapshot)` touched.\n5. The emit result lists the moved, flagged and orphaned comments, so Claude re-drafts in its next batch.\n6. An empty diff since the last snapshot makes no new snapshot."
+      },
+      "caption": "How a snapshot is taken",
+      "refs": [
+        "Q-17"
+      ],
+      "technical": true,
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:26.489Z"
+    },
+    "page-plain": {
+      "id": "page-plain",
+      "type": "text",
+      "config": {
+        "body": "The page works like Review's comments: each comment is a card showing only the changed code it is about. Changes with no comment are not shown. Everything you do to a comment, and every pushback, happens there."
+      },
+      "version": 2,
+      "updatedAt": "2026-12-15T01:50:11.608Z"
+    },
+    "page-regions": {
+      "id": "page-regions",
+      "type": "text",
+      "config": {
+        "body": "- **Top:** the scope card, the density setting, a count of the comments by kind, and a **Not pushed yet** note while the last snapshot is ahead of the PR.\n- **Main:** the comment cards in file and line order. Each card shows the changed lines it sits on with a few lines either side, and can be widened to the whole change around it.\n- **Side:** the comments as a list, out of scope first, to jump to each one. Dropped comments are greyed at the bottom.\n- **Each card:** the tag and text as the PR's host will show them, **Edit** to reword in place, **Drop** in one click or one key (Q-15), **Push back**, the code changed flag, and Claude's opinion folded away (Q-14).\n- **Lines in a card's code** can be selected to push back on them or to write a comment of your own.\n- **Files with no comment** are listed by name only at the end, so you can push back on a whole file."
+      },
+      "refs": [
+        "Q-14",
+        "Q-15"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-15T01:50:11.608Z"
+    },
+    "page-layout": {
+      "id": "page-layout",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Only commented changes are shown",
+        "body": "As on Review's comments, a card shows only the changes it is about; changes with no comment stay off the page. Annotate reuses Review's comment preview and its code excerpt, widened to the whole change around the comment when you ask."
+      },
+      "version": 2,
+      "updatedAt": "2026-12-15T01:50:11.608Z"
+    },
+    "page-own": {
+      "id": "page-own",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Your own comments",
+        "body": "A comment you write on a line is posted exactly as you wrote it, beside Claude's."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:39.289Z"
+    },
+    "post-plain": {
+      "id": "post-plain",
+      "type": "text",
+      "config": {
+        "body": "Nothing leaves your machine until you press Post, and then only the comments you kept and your own."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:39.289Z"
+    },
+    "post-steps": {
+      "id": "post-steps",
+      "type": "text",
+      "config": {
+        "body": "1. Post needs the PR to have the same code as the last snapshot. Until it does, the page says **Not pushed yet** and offers **Commit and push**, which asks Claude to commit the reworks as one commit and push. You can commit and push yourself instead.\n2. Post fetches the PR's head. When its code matches the last snapshot, every comment lands where the page shows it. When it does not, Review's choice applies to comments on lines that changed since: re-anchor, drop or post anyway.\n3. Each comment is created **live**, on Bitbucket as a published comment, not a draft (Q-11), and on Azure DevOps as an active thread. No tasks and no summary comment (Q-12).\n4. Placement follows Review's rules. On Bitbucket a range goes on its last line and opens with \"Lines 12-18\", and a line its diff hides becomes a comment on the file.\n5. Each comment's id on the host is recorded as soon as it is created, so a retry after a failure never posts one twice."
+      },
+      "refs": [
+        "Q-11",
+        "Q-12"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:39.289Z"
+    },
+    "post-push": {
+      "id": "post-push",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Commit and push is your ask",
+        "body": "Pressing Commit and push is what lets Claude commit and push. Claude never commits or pushes in an annotate session otherwise."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:39.289Z"
+    },
+    "post-when": {
+      "id": "post-when",
+      "type": "callout",
+      "config": {
+        "tone": "note",
+        "title": "Best before reviewers are added",
+        "body": "Live comments notify the PR's reviewers one by one. Run it on a draft PR, or before you add reviewers, to keep their inbox quiet."
+      },
+      "refs": [
+        "Q-11"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:48:39.289Z"
+    },
+    "build-plain": {
+      "id": "build-plain",
+      "type": "text",
+      "config": {
+        "body": "Annotate is a fifth Planroom, installed beside Plan, Ask, Review and Pitch, so you can turn it off on its own. It reuses Review's PR lookup, diff, comment preview and posting code. Where that code only works for a review today, it is lifted out so both can call it."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:49:14.484Z"
+    },
+    "build-arch": {
+      "id": "build-arch",
+      "type": "architecture",
+      "config": {
+        "groups": [
+          {
+            "label": "New for annotate",
+            "nodes": [
+              "skill",
+              "server",
+              "session",
+              "snap",
+              "page"
+            ]
+          },
+          {
+            "label": "Shared with Review",
+            "nodes": [
+              "target",
+              "index",
+              "reanchor",
+              "place",
+              "post",
+              "preview",
+              "viewer"
+            ]
+          },
+          {
+            "label": "PR hosts",
+            "nodes": [
+              "bb",
+              "az"
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "id": "skill",
+            "label": "planroom-annotate skill",
+            "emphasis": "new"
+          },
+          {
+            "id": "server",
+            "label": "planroom-annotate server",
+            "emphasis": "new"
+          },
+          {
+            "id": "session",
+            "label": "Annotate session: scope, comments, opinions",
+            "emphasis": "new"
+          },
+          {
+            "id": "snap",
+            "label": "Snapshot of your files",
+            "emphasis": "new"
+          },
+          {
+            "id": "page",
+            "label": "Whole-diff page",
+            "emphasis": "new"
+          },
+          {
+            "id": "target",
+            "label": "PR and branch lookup"
+          },
+          {
+            "id": "index",
+            "label": "Diff and line index"
+          },
+          {
+            "id": "reanchor",
+            "label": "Re-anchor"
+          },
+          {
+            "id": "place",
+            "label": "Comment placement",
+            "emphasis": "changed"
+          },
+          {
+            "id": "post",
+            "label": "Posting loop",
+            "emphasis": "changed"
+          },
+          {
+            "id": "preview",
+            "label": "Comment preview card"
+          },
+          {
+            "id": "viewer",
+            "label": "Code viewer"
+          },
+          {
+            "id": "bb",
+            "label": "Bitbucket"
+          },
+          {
+            "id": "az",
+            "label": "Azure DevOps"
+          },
+          {
+            "id": "review",
+            "label": "Planroom Review"
+          }
+        ],
+        "links": [
+          {
+            "from": "skill",
+            "to": "server",
+            "label": "tools"
+          },
+          {
+            "from": "server",
+            "to": "session"
+          },
+          {
+            "from": "session",
+            "to": "target"
+          },
+          {
+            "from": "session",
+            "to": "snap",
+            "label": "code changed"
+          },
+          {
+            "from": "snap",
+            "to": "index"
+          },
+          {
+            "from": "index",
+            "to": "reanchor"
+          },
+          {
+            "from": "session",
+            "to": "post",
+            "label": "Post"
+          },
+          {
+            "from": "post",
+            "to": "place"
+          },
+          {
+            "from": "post",
+            "to": "bb"
+          },
+          {
+            "from": "post",
+            "to": "az"
+          },
+          {
+            "from": "page",
+            "to": "viewer"
+          },
+          {
+            "from": "page",
+            "to": "preview"
+          },
+          {
+            "from": "review",
+            "to": "post",
+            "style": "dashed",
+            "label": "also uses"
+          },
+          {
+            "from": "review",
+            "to": "place",
+            "style": "dashed"
+          }
+        ]
+      },
+      "caption": "New parts, and the Review parts they share",
+      "version": 1,
+      "updatedAt": "2026-12-15T01:49:14.484Z"
+    },
+    "build-tech": {
+      "id": "build-tech",
+      "type": "text",
+      "config": {
+        "body": "**Kind and install.** `sessionKind` gains `annotate`, with `SERVER_NAMES.annotate = 'planroom-annotate'`, `planroom mcp --annotate`, an entry in `PLANROOMS` (install.ts) and `skills/planroom-annotate/SKILL.md`. Records live under `.planroom/annotations/<id>/`. The opener tool is `planroom_annotate({ target, local?, newPage? })`, resolving the target with Review's `resolveTarget`. Every `Record<SessionKind, ...>` map and the per-kind messages in `agentApply.ts`, `pageApply.ts`, `mcp.ts`, `Shell.tsx`, `TopBar.tsx` and `EndSession.tsx` gain the fifth kind.\n\n**Records.** Following Review's split of agent records (`items`) from page records (`reactions`), so each side writes only its own:\n- `state.annotate`: target, title, description, link, source, destination, `scope { ticket?, link?, bullets, editedAt? }`, `density`, `snapshots[] { n, commit, base, files, index, reason, at }`, `posts`, `postedAt`, `posting`.\n- `state.annotations` (Claude's): `id`, `kind` (`why`, `moved`, `outOfScope`), `anchor`, `text`, `from?` for a move, `opinion?`, `snapshot`, `flag?` (`changed`, `orphaned`), `withdrawn?`. A suggestion with no comment is `kind: 'suggestion'` and is never posted.\n- `state.annotationMarks` (yours): `keep`, `reword` with `text`, or `drop`, plus your own comments as `notes`.\n\n**Events.** Claude sends `scope.set`, `annotation.upsert`, `annotation.withdraw`, `snapshot.take` and `comment.reply`. The page sends `scope.edit`, `annotation.mark`, `pushback { anchor | annotation | file, text }`, `density.set`, `push.request`, `annotations.post` and a branch-to-PR switch like `review.retarget`. Logged for Claude: `annotate.posted`.\n\n**Shared code.**\n- The placement half of `deriveComments` (`placement`, `looseOpening`, `commentBody` without a sign-off) becomes a function over an anchor and a text, called by both kinds.\n- `postRound` becomes a posting loop over `DerivedComment[]`, a `posts` record and the diff's ends, with the head check as a strategy: Review compares commits, annotate compares the snapshot's tree with the PR head's tree. Review's own behaviour and tests stay as they are.\n- The `api/review/diff`, `search` and `folder` routes read the current diff's ends from a small interface both kinds implement, instead of `state.review` alone.\n- The page lives in `src/ui/annotate/`: comment cards on `BitbucketComment` with its `DiffContext` excerpt, widened to the whole hunk on request, and `CommentEditor` for rewording.\n\n**Moves.** `index.moves` finds blocks of 3 or more distinct lines that moved between hunks. It is a hint: Claude confirms each move by reading, and finds smaller moves itself."
+      },
+      "caption": "Kind, records, events and shared code",
+      "technical": true,
+      "version": 2,
+      "updatedAt": "2026-12-15T01:51:07.104Z"
+    },
+    "build-split": {
+      "id": "build-split",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Its own records, shared code",
+        "body": "Annotate keeps its own records rather than posing as a review, and the Review code it needs is lifted into shared functions. The cost is a careful refactor of Review's comment and posting code, covered by Review's existing tests."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:49:14.484Z"
+    },
+    "out-list": {
+      "id": "out-list",
+      "type": "text",
+      "config": {
+        "body": "- A second round after review feedback, with earlier annotations carried over.\n- Bitbucket draft comments, and any check of whether an author can publish them.\n- Any AI mark or sign-off on annotation comments.\n- Editing the PR's description, or a summary comment.\n- Pushing a branch made for an out-of-scope change.\n- Offering annotate from the pr-description skill, which lives outside this repo."
+      },
+      "refs": [
+        "Q-2",
+        "Q-11",
+        "Q-12",
+        "Q-13"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-15T01:49:14.484Z"
+    },
+    "done-list": {
+      "id": "done-list",
+      "type": "checklist",
+      "config": {
+        "interactive": true,
+        "items": [
+          {
+            "id": "d1",
+            "text": "planroom install registers planroom-annotate and links its skill beside the other four; uninstall removes both.",
+            "done": true
+          },
+          {
+            "id": "d2",
+            "text": "Asking Claude to annotate a PR link, a PR number or a branch opens the annotate page and prints its URL.",
+            "done": true
+          },
+          {
+            "id": "d3",
+            "text": "Claude finds the ticket from the branch, PR title or description and shows a scope card you can edit; with none found, the card asks you for it.",
+            "done": true
+          },
+          {
+            "id": "d4",
+            "text": "Every move and every out-of-scope change has a comment; other comments follow the density setting, which starts at normal.",
+            "done": true
+          },
+          {
+            "id": "d5",
+            "text": "Each comment is one or two sentences of why; moved and out-of-scope comments open with their tag; none has a sign-off or AI mark.",
+            "done": true
+          },
+          {
+            "id": "d6",
+            "text": "A comment can be kept, reworded or dropped in one click; a dropped comment stays greyed and can be restored.",
+            "done": true
+          },
+          {
+            "id": "d7",
+            "text": "Claude's opinions show folded on cards or on cards of their own, and are never posted.",
+            "done": true
+          },
+          {
+            "id": "d8",
+            "text": "After a pushback, Claude reworks your files and signals, and the page shows the new diff with every comment on its lines and changed ones flagged.",
+            "done": true
+          },
+          {
+            "id": "d9",
+            "text": "A snapshot never changes your branch, staging area or files, and makes no commit on the branch.",
+            "done": true
+          },
+          {
+            "id": "d10",
+            "text": "On another branch than the PR's, annotate works read-only and says why rework is off.",
+            "done": true
+          },
+          {
+            "id": "d11",
+            "text": "Post is blocked until the PR has the last snapshot's code, and Commit and push asks Claude to make it so.",
+            "done": true
+          },
+          {
+            "id": "d12",
+            "text": "Post creates each kept comment live on Bitbucket or Azure DevOps, with no summary and no tasks, and a retry never posts one twice.",
+            "done": true
+          },
+          {
+            "id": "d13",
+            "text": "A branch with no PR keeps its comments, and can copy them as Markdown, until a PR is open.",
+            "done": true
+          },
+          {
+            "id": "d14",
+            "text": "Review behaves as before and passes all its tests after its comment and posting code is shared.",
+            "done": true
+          },
+          {
+            "id": "d15",
+            "text": "pnpm lint, pnpm typecheck and pnpm test pass.",
+            "done": true
+          }
+        ]
+      },
+      "version": 1,
+      "updatedAt": "2026-12-15T01:49:14.484Z"
+    }
+  },
+  "threads": {
+    "C-1": {
+      "id": "C-1",
+      "kind": "comment",
+      "status": "resolved",
+      "messages": [
+        {
+          "id": "C-1.1",
+          "author": "user",
+          "text": "The agent should be responsible for notifying hte server that there is a change. It can be from local files, doesn't require a commit",
+          "at": "2026-12-15T01:43:01.591Z"
+        },
+        {
+          "id": "C-1.2",
+          "author": "agent",
+          "text": "Agreed, and that makes it simpler. I've added it as a new direction and made it my pick: **Agent signals, page snapshots your files**.\n\n- After a rework the agent tells the server. No file watcher, so the page never shows a half-done edit.\n- The server saves your working copy as a snapshot that no branch points at, using a throwaway git index. Your branch, staging area and files stay as they are, and no commit is made.\n- Review's diff, re-anchor and head-check code all work on that snapshot unchanged.\n- You commit and push when you are ready. At Post the page checks the PR has the same code as the last snapshot.",
+          "at": "2026-12-15T01:43:28.938Z",
+          "touched": [
+            {
+              "ref": "Q-17",
+              "note": "Q-17 updated"
+            }
+          ]
+        }
+      ],
+      "version": 3,
+      "createdAt": "2026-12-15T01:43:01.591Z",
+      "updatedAt": "2026-12-15T01:44:14.847Z",
+      "anchor": {
+        "target": "question:Q-17"
+      },
+      "intent": "question"
+    },
+    "C-2": {
+      "id": "C-2",
+      "kind": "comment",
+      "status": "resolved",
+      "messages": [
+        {
+          "id": "C-2.1",
+          "author": "user",
+          "text": "It should have a similar feature to the review page, where changes are shown only if they are relivant to the comment. Changes not commented on aren't shown",
+          "at": "2026-12-15T01:49:53.952Z"
+        },
+        {
+          "id": "C-2.2",
+          "author": "agent",
+          "text": "Done. The page now works like Review's comments: each card shows only the changed lines it sits on, with a few lines either side and a way to widen it to the whole change around it. Changes with no comment stay off the page.\n\nThat left one gap: pushing back on a change nobody commented on. So files with no comment are listed **by name only** at the end, and you can push back on a whole file there, or in a thread about the PR. I reworded **Where you can push back** to match, so it needs your tick again.",
+          "at": "2026-12-15T01:50:11.608Z",
+          "touched": [
+            {
+              "ref": "block:page-plain",
+              "note": "Cards show only commented changes"
+            },
+            {
+              "ref": "block:page-regions",
+              "note": "Card-based layout, files with no comment by name"
+            },
+            {
+              "ref": "block:page-layout",
+              "note": "Only commented changes are shown"
+            },
+            {
+              "ref": "block:rework-where",
+              "note": "Push back on card lines, a file, or the PR"
+            }
+          ]
+        }
+      ],
+      "version": 3,
+      "createdAt": "2026-12-15T01:49:53.952Z",
+      "updatedAt": "2026-12-15T01:50:56.767Z",
+      "anchor": {
+        "target": "block:page-layout"
+      },
+      "intent": "change"
+    }
+  },
+  "checklistTicks": {},
+  "confirmedAssumptions": {
+    "comments-density-change": 1,
+    "flow-again": 1,
+    "flow-branch": 1,
+    "scope-rejudge": 1,
+    "rework-checkout": 1,
+    "rework-where": 2,
+    "rework-own-edits": 1,
+    "rework-out-of-scope": 1,
+    "page-layout": 2,
+    "page-own": 1,
+    "post-push": 1,
+    "build-split": 1
+  },
+  "traces": [
+    {
+      "requirement": "Annotate has its own server, skill and session kind",
+      "questions": [
+        "Q-1"
+      ],
+      "spec": "annotation-sessions"
+    },
+    {
+      "requirement": "An annotation opens on a branch or an open PR",
+      "questions": [
+        "Q-2"
+      ],
+      "spec": "annotation-sessions"
+    },
+    {
+      "requirement": "An annotation resumes until it is posted",
+      "questions": [
+        "Q-2"
+      ],
+      "spec": "annotation-sessions"
+    },
+    {
+      "requirement": "A branch with no PR can switch to its PR",
+      "questions": [
+        "Q-2"
+      ],
+      "spec": "annotation-sessions"
+    },
+    {
+      "requirement": "The ticket sets the scope",
+      "questions": [
+        "Q-3"
+      ],
+      "spec": "annotation-sessions"
+    },
+    {
+      "requirement": "The scope card is shown and the author can correct it",
+      "questions": [
+        "Q-4"
+      ],
+      "spec": "annotation-sessions"
+    },
+    {
+      "requirement": "The agent's records and the page's records are kept apart",
+      "questions": [
+        "Q-10",
+        "Q-14",
+        "Q-15"
+      ],
+      "spec": "annotation-sessions"
+    },
+    {
+      "requirement": "A comment says why in one or two sentences",
+      "questions": [
+        "Q-6"
+      ],
+      "spec": "annotation-comments"
+    },
+    {
+      "requirement": "Only three kinds of change get a comment",
+      "questions": [
+        "Q-5",
+        "Q-7"
+      ],
+      "spec": "annotation-comments"
+    },
+    {
+      "requirement": "A hint finds moves and the agent confirms them",
+      "questions": [
+        "Q-5",
+        "Q-7"
+      ],
+      "spec": "annotation-comments"
+    },
+    {
+      "requirement": "A density setting decides how many not-obvious comments there are",
+      "questions": [
+        "Q-5",
+        "Q-16"
+      ],
+      "spec": "annotation-comments"
+    },
+    {
+      "requirement": "Comments carry no sign-off and no AI mark",
+      "questions": [
+        "Q-8",
+        "Q-13"
+      ],
+      "spec": "annotation-comments"
+    },
+    {
+      "requirement": "Dropping a comment is one click or one key and can be undone",
+      "questions": [
+        "Q-5",
+        "Q-15"
+      ],
+      "spec": "annotation-comments"
+    },
+    {
+      "requirement": "The author can write comments of their own",
+      "questions": [],
+      "spec": "annotation-comments"
+    },
+    {
+      "requirement": "The agent's opinion stays on the card and is never posted",
+      "questions": [
+        "Q-10",
+        "Q-14"
+      ],
+      "spec": "annotation-comments"
+    },
+    {
+      "requirement": "The page shows only the changes that have a comment",
+      "questions": [
+        "Q-14"
+      ],
+      "spec": "annotation-comments"
+    },
+    {
+      "requirement": "The author can push back and the agent reworks the code",
+      "questions": [
+        "Q-9"
+      ],
+      "spec": "annotation-rework"
+    },
+    {
+      "requirement": "Rework needs the PR's branch checked out",
+      "questions": [
+        "Q-9",
+        "Q-17"
+      ],
+      "spec": "annotation-rework"
+    },
+    {
+      "requirement": "The agent signals a rework and the server snapshots the working copy",
+      "questions": [
+        "Q-17"
+      ],
+      "spec": "annotation-rework"
+    },
+    {
+      "requirement": "Snapshots are kept until the session ends",
+      "questions": [
+        "Q-17"
+      ],
+      "spec": "annotation-rework"
+    },
+    {
+      "requirement": "Comments follow their lines through a rework",
+      "questions": [
+        "Q-9",
+        "Q-17"
+      ],
+      "spec": "annotation-rework"
+    },
+    {
+      "requirement": "Pushing back on an out-of-scope change undoes it",
+      "questions": [
+        "Q-10"
+      ],
+      "spec": "annotation-rework"
+    },
+    {
+      "requirement": "Only kept comments and the author's own go to the PR",
+      "questions": [
+        "Q-14",
+        "Q-15"
+      ],
+      "spec": "annotation-posting"
+    },
+    {
+      "requirement": "Post waits until the PR has the last snapshot's code",
+      "questions": [
+        "Q-17"
+      ],
+      "spec": "annotation-posting"
+    },
+    {
+      "requirement": "Commit and push is the author's ask",
+      "questions": [
+        "Q-17"
+      ],
+      "spec": "annotation-posting"
+    },
+    {
+      "requirement": "Comments go up live with no summary and no tasks",
+      "questions": [
+        "Q-11",
+        "Q-12"
+      ],
+      "spec": "annotation-posting"
+    },
+    {
+      "requirement": "Placement and bodies follow Review's rules",
+      "questions": [
+        "Q-12"
+      ],
+      "spec": "annotation-posting"
+    },
+    {
+      "requirement": "Posting never double-posts",
+      "questions": [],
+      "spec": "annotation-posting"
+    },
+    {
+      "requirement": "A branch with no PR copies the comments instead of posting",
+      "questions": [
+        "Q-2"
+      ],
+      "spec": "annotation-posting"
+    },
+    {
+      "requirement": "Sharing code with Review leaves Review unchanged",
+      "questions": [],
+      "spec": "annotation-posting"
+    },
+    {
+      "requirement": "Install registers one MCP server per tool",
+      "questions": [
+        "Q-1"
+      ],
+      "spec": "tool-installation"
+    },
+    {
+      "requirement": "Install links each tool's skill and agents",
+      "questions": [
+        "Q-1"
+      ],
+      "spec": "tool-installation"
+    },
+    {
+      "requirement": "Uninstall removes what install added",
+      "questions": [
+        "Q-1"
+      ],
+      "spec": "tool-installation"
+    }
+  ],
+  "validation": {
+    "passed": true,
+    "issues": [],
+    "trigger": "proposal.ready",
+    "at": "2026-12-15T01:56:00.355Z"
+  },
+  "phases": {
+    "phase1": {
+      "completed": true,
+      "aligned": {
+        "by": "agent",
+        "at": "2026-12-15T01:34:28.031Z"
+      },
+      "path": "finished",
+      "at": "2026-12-15T01:45:55.776Z",
+      "direction": "snapshot"
+    },
+    "submission": {
+      "revision": 6,
+      "validate": true,
+      "outstanding": [],
+      "at": "2026-12-15T01:50:58.616Z"
+    },
+    "proposalReadyAt": "2026-12-15T01:56:00.114Z",
+    "proposalUnlocked": true,
+    "acceptedAt": "2026-12-15T02:29:00.691Z"
+  },
+  "review": null,
+  "slides": {},
+  "items": {},
+  "reactions": {},
+  "takes": {},
+  "notes": {},
+  "pages": {},
+  "ticks": {},
+  "pitch": null,
+  "filedOn": "2026-12-15",
+  "quiz": {
+    "seen": [],
+    "questions": []
+  },
+  "revision": 7,
+  "counters": {
+    "thread": 2,
+    "message": 0,
+    "suggestion": 0,
+    "note": 0
+  },
+  "agentCursor": 39,
+  "lastEvent": {
+    "type": "proposal.accept",
+    "changeId": "add-pr-annotations",
+    "pitchCard": false,
+    "copy": "/Users/moses.wescombe/Planroom/2026-12-15 planroom add-pr-annotations",
+    "seq": 39,
+    "at": "2026-12-15T02:29:00.691Z"
+  }
+}

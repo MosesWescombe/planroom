@@ -3,6 +3,7 @@ import { NOW } from '../test/fixtures.js';
 import { lineIndex } from './readthrough.js';
 import {
     byCreation,
+    byPosition,
     commentsMarkdown,
     comparePoints,
     DEFAULT_PREFERENCES,
@@ -11,6 +12,7 @@ import {
     hasDeck,
     hasReadthrough,
     type ItemRecord,
+    placeComment,
     placement,
     type ReviewParts,
     type RoundRecord,
@@ -159,6 +161,36 @@ describe('the comments a round posts', () => {
         });
         expect(placement(index, range, undefined, true)).toEqual({ placed: range, opening: '' });
         expect(placement(index, off, ['x'], true)).toEqual({ placed: off, opening: '' });
+    });
+
+    it('places a comment and builds its body the way Review posts it, signed or not', () => {
+        const hunk = { oldStart: 9, oldCount: 3, newStart: 9, newCount: 3 };
+        const index = lineIndex.parse({
+            files: [{ path: 'src/retry.ts', hunks: [hunk], shown: [hunk] }],
+            repeats: [],
+            moves: []
+        });
+        const range = { file: 'src/retry.ts', side: 'new' as const, start: 9, end: 11 };
+        expect(placeComment(index, range, undefined, 'Why.', { signed: true })).toEqual({
+            placed: range,
+            body: `Lines 9-11:\n\nWhy.\n\n${SIGN_OFF_MARKDOWN}`
+        });
+        expect(placeComment(index, range, undefined, 'Why.', { signed: false, anyLine: true })).toEqual({
+            placed: range,
+            body: 'Why.'
+        });
+        expect(placeComment(index, undefined, undefined, 'On the PR.', { signed: false })).toEqual({ body: 'On the PR.' });
+    });
+
+    it('orders comments by file, then line, then key, with one on no lines last', () => {
+        const at = (key: string, file?: string, start?: number) => ({
+            key,
+            ...(file ? { anchor: { file, side: 'new' as const, ...(start ? { start } : {}) } } : {})
+        });
+        const sorted = [at('z'), at('b', 'src/b.ts', 2), at('a2', 'src/a.ts', 9), at('a1', 'src/a.ts', 9), at('f', 'src/a.ts')]
+            .sort(byPosition)
+            .map((comment) => comment.key);
+        expect(sorted).toEqual(['f', 'a1', 'a2', 'b', 'z']);
     });
 
     it('copies as Markdown under where each comment sits', () => {

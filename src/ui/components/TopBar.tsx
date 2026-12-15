@@ -95,7 +95,7 @@ function ExportButton() {
 /**
  * The top row, beside the rail: the phase tabs, the status pill, export, settings, End session, and the drawer toggles on
  * narrow screens, where the phase tabs wrap onto a row of their own. The change id heads the rail, under the brand. An
- * ask has no phases to show or session to end: it ends by sending its answers.
+ * ask has no phases to show or session to end: it ends by sending its answers. A pitch and an annotation have no phases.
  */
 export function TopBar() {
     const { drawer } = useUiState();
@@ -103,6 +103,7 @@ export function TopBar() {
     const ask = useSelector((view) => view.kind === 'ask');
     const review = useSelector((view) => view.kind === 'review');
     const pitch = useSelector((view) => view.kind === 'pitch');
+    const annotate = useSelector((view) => view.kind === 'annotate');
     return (
         <header className="topbar">
             <button
@@ -114,7 +115,7 @@ export function TopBar() {
             >
                 <MenuIcon />
             </button>
-            {review ? <ReviewTabs /> : !ask && !pitch && <PhaseTabs />}
+            {review ? <ReviewTabs /> : !ask && !pitch && !annotate && <PhaseTabs />}
             <div className="topbar-end">
                 <ConnectionPill />
                 {!pitch && <ExportButton />}

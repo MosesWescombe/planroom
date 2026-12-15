@@ -13,6 +13,7 @@ export function EndSessionButton({ className = 'button-secondary button-small' }
     const how = useSelector((view) => endHow(view));
     const review = useSelector((view) => view.kind === 'review');
     const pitch = useSelector((view) => view.kind === 'pitch');
+    const annotate = useSelector((view) => view.kind === 'annotate');
     const readOnly = useReadOnly();
     const { send } = useActions();
     const [confirming, setConfirming] = useState(false);
@@ -32,9 +33,11 @@ export function EndSessionButton({ className = 'button-secondary button-small' }
                             ? 'The agent stops, the review becomes read-only and its worktree is removed. Ask Claude to review it again to pick it up.'
                             : pitch
                               ? 'The agent stops and the card becomes read-only. A card you copied or downloaded stays in ~/Planroom.'
-                              : how === 'finished'
-                                ? 'The agent stops and this session becomes read-only. The change folder stays as it is.'
-                                : 'The agent stops planning and this session becomes read-only. Nothing is proposed.'}
+                              : annotate
+                                ? 'The agent stops, the annotation becomes read-only and its snapshots are deleted. Comments you have not posted are never sent.'
+                                : how === 'finished'
+                                  ? 'The agent stops and this session becomes read-only. The change folder stays as it is.'
+                                  : 'The agent stops planning and this session becomes read-only. Nothing is proposed.'}
                     </p>
                     <div className="dialog-actions">
                         <button type="button" className="button-secondary" onClick={() => setConfirming(false)}>

@@ -1,4 +1,5 @@
 import { describeAnchor } from '../shared/anchors.js';
+import type { Density } from '../shared/annotate.js';
 import { askTranscript } from '../shared/ask.js';
 import { checkBlockConfig, checklistItemKey, yourTakeConfig } from '../shared/blocks.js';
 import {
@@ -61,6 +62,7 @@ import {
 import { type Revision, type RevisionChange, revisionMeta, undoBlocker } from '../shared/revisions.js';
 import { recordsDir } from '../shared/state.js';
 import type { ActivityEntry } from '../shared/view.js';
+import { applyAnnotateRequest } from './annotate.js';
 import { type Draft, RejectedError, reject } from './draft.js';
 import type { ResolvedTarget } from './review.js';
 
@@ -76,6 +78,10 @@ export interface PageOutcome {
     preferences?: Partial<ReviewPreferences>;
     /** Write this round's task file for Hand to agent after committing. */
     handoff?: number;
+    /** Check an annotation's pull request head against its last snapshot after committing. */
+    headCheck?: true;
+    /** Save this density to this machine's `annotate.json`, for the next annotation to start at. */
+    density?: Density;
 }
 
 /**
@@ -728,7 +734,13 @@ export function applyPageRequest(
         if (request.type === 'ask.done') reject('Only an ask has answers to send', 'type', 400);
         if (state.kind === 'review') reject(`A review has no ${request.type}`, 'type', 400);
         if (state.kind === 'pitch') reject(`A pitch has no ${request.type}`, 'type', 400);
-        reject(`Only ${pageRequestOwner(request.type) === 'pitch' ? 'a pitch' : 'a review'} takes ${request.type}`, 'type', 400);
+        if (state.kind === 'annotate') reject(`An annotation has no ${request.type}`, 'type', 400);
+        const owner = pageRequestOwner(request.type);
+        reject(
+            `Only ${owner === 'pitch' ? 'a pitch' : owner === 'annotate' ? 'an annotation' : 'a review'} takes ${request.type}`,
+            'type',
+            400
+        );
     }
     if (request.type === 'session.reopen') return reopenSession(draft);
     if (state.phases.acceptedAt) reject('The proposal was accepted; this session is read-only.');
@@ -738,11 +750,18 @@ export function applyPageRequest(
                 ? 'You sent your answers; this ask is read-only.'
                 : state.kind === 'review'
                   ? 'You ended this review; it is read-only.'
-                  : `You ${state.phases.ended.how} this session; it is read-only.`
+                  : state.kind === 'annotate'
+                    ? 'You ended this annotation; it is read-only.'
+                    : `You ${state.phases.ended.how} this session; it is read-only.`
         );
     if (request.type === 'quiz.request') return requestQuiz(draft, request.seen);
     if (state.kind === 'review' && request.type !== 'session.end' && !THREAD_REQUESTS.has(request.type))
         return applyReviewRequest(draft, request, context);
+    if (state.kind === 'annotate') {
+        if (state.annotate?.postedAt) reject('The comments are posted; this annotation is read-only.');
+        if (request.type !== 'session.end' && !THREAD_REQUESTS.has(request.type))
+            return applyAnnotateRequest(draft, request, context);
+    }
 
     switch (request.type) {
         case 'answer.submit': {

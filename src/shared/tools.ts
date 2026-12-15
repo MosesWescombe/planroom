@@ -106,6 +106,22 @@ export const reviewInput = z.object({
     newPage
 });
 
+/** `planroom_annotate`'s input. */
+export const annotateInput = z.object({
+    target: z
+        .string()
+        .trim()
+        .min(1)
+        .max(400)
+        .describe(
+            'What to annotate: your own Bitbucket Cloud or Azure DevOps PR (a link, or a bare number of the origin repo), or a ' +
+                'branch name. A branch with an open PR in the origin repo annotates that PR; otherwise, or with `local`, the ' +
+                'local branch against its merge base with the default branch, whose comments wait on the page until its PR opens'
+        ),
+    local: z.boolean().optional().describe('Annotate a branch target as the local branch even when it has an open PR'),
+    newPage
+});
+
 /** `planroom_pitch`'s input. */
 export const pitchInput = z
     .object({

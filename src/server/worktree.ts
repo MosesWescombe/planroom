@@ -1,5 +1,7 @@
 import { execFile } from 'node:child_process';
 import { promises as fs } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import type { ChangedFile } from '../shared/review.js';
 
 /**
@@ -17,10 +19,10 @@ export class GitError extends Error {
     }
 }
 
-/** Run git in `cwd` and resolve with its stdout. */
-export function git(cwd: string, args: readonly string[]): Promise<string> {
+/** Run git in `cwd` and resolve with its stdout. `env`, when given, replaces the environment git runs with. */
+export function git(cwd: string, args: readonly string[], env?: NodeJS.ProcessEnv): Promise<string> {
     return new Promise((resolve, reject) => {
-        execFile('git', args, { cwd, maxBuffer: 64 * 1024 * 1024 }, (error, stdout, stderr) => {
+        execFile('git', args, { cwd, maxBuffer: 64 * 1024 * 1024, ...(env ? { env } : {}) }, (error, stdout, stderr) => {
             if (error)
                 reject(
                     new GitError(
@@ -73,6 +75,9 @@ export async function isAncestor(repoRoot: string, ancestor: string, of: string)
     }
 }
 
+/** A fixed identity for the commits Planroom makes, so they work in a repo with none configured. */
+const IDENTITY = ['-c', 'user.name=Planroom', '-c', 'user.email=planroom@localhost'];
+
 /**
  * A commit merging `theirs` into `ours`, made without a checkout and kept by a ref under `refs/planroom/`, or undefined
  * when the two conflict.
@@ -85,12 +90,61 @@ export async function mergeCommit(repoRoot: string, ours: string, theirs: string
         if (error instanceof GitError && error.exitCode === 1) return undefined;
         throw error;
     }
-    // A fixed identity, so it works in a repo with none configured.
-    const identity = ['-c', 'user.name=Planroom', '-c', 'user.email=planroom@localhost'];
-    const commit = (await git(repoRoot, [...identity, 'commit-tree', tree, '-p', ours, '-p', theirs, '-m', message])).trim();
+    const commit = (await git(repoRoot, [...IDENTITY, 'commit-tree', tree, '-p', ours, '-p', theirs, '-m', message])).trim();
     // Referenced, so garbage collection keeps it while a review diffs from it.
     await git(repoRoot, ['update-ref', `refs/planroom/merges/${commit}`, commit]);
     return commit;
+}
+
+/** The branch checked out in `repoRoot`, or undefined on a detached HEAD. */
+export async function currentBranch(repoRoot: string): Promise<string | undefined> {
+    try {
+        return (await git(repoRoot, ['symbolic-ref', '--quiet', '--short', 'HEAD'])).trim() || undefined;
+    } catch {
+        return undefined;
+    }
+}
+
+/** The tree a commit holds: two commits with the same tree have the same code. */
+export async function treeOf(repoRoot: string, commit: string): Promise<string> {
+    return (await git(repoRoot, ['rev-parse', '--verify', `${commit}^{tree}`])).trim();
+}
+
+/**
+ * A commit of the working copy as it is now, saved and new files alike and ignored files left out, on top of HEAD. It
+ * is built in a throwaway index, so the branch, the real index (what is staged) and every file stay exactly as they
+ * were, and no branch points at it. The throwaway index starts as a copy of the real one, which keeps its stat cache
+ * and its sparse-checkout bits, then `add -A` makes it match the working copy.
+ */
+export async function snapshotWorkingCopy(repoRoot: string, message: string): Promise<string> {
+    const dir = await fs.mkdtemp(join(tmpdir(), 'planroom-snapshot-'));
+    const index = join(dir, 'index');
+    const env = { ...process.env, GIT_INDEX_FILE: index };
+    try {
+        const real = (await git(repoRoot, ['rev-parse', '--path-format=absolute', '--git-path', 'index'])).trim();
+        try {
+            await fs.copyFile(real, index);
+        } catch {
+            // No index yet: start from HEAD's tree.
+            await git(repoRoot, ['read-tree', 'HEAD'], env);
+        }
+        await git(repoRoot, ['add', '-A', '--', ':/'], env);
+        const tree = (await git(repoRoot, ['write-tree'], env)).trim();
+        return (await git(repoRoot, [...IDENTITY, 'commit-tree', tree, '-p', 'HEAD', '-m', message])).trim();
+    } finally {
+        await fs.rm(dir, { recursive: true, force: true });
+    }
+}
+
+/** Keep `commit` from garbage collection with the ref `ref`, under `refs/planroom/`. */
+export async function keepRef(repoRoot: string, ref: string, commit: string): Promise<void> {
+    await git(repoRoot, ['update-ref', ref, commit]);
+}
+
+/** Delete every ref under `prefix`, e.g. `refs/planroom/annotate/pr-12/`. */
+export async function deleteRefs(repoRoot: string, prefix: string): Promise<void> {
+    const refs = (await git(repoRoot, ['for-each-ref', '--format=%(refname)', prefix])).split('\n').filter(Boolean);
+    for (const ref of refs) await git(repoRoot, ['update-ref', '-d', ref]);
 }
 
 /** The `origin` remote's URL as configured, before any `insteadOf` rewrite, or undefined when there is none. */
@@ -209,6 +263,31 @@ export async function changedLines(
         }
     }
     return { removed, touched };
+}
+
+/** One hunk of a `-U0` diff: the old lines it replaces, from `oldStart`, and the new lines in their place. */
+export interface Hunk {
+    oldStart: number;
+    oldCount: number;
+    newStart: number;
+    newCount: number;
+}
+
+/** The hunks of `file` from `from` to `to`, in order; undefined when the file is gone at `to`. */
+export async function diffHunks(repoRoot: string, from: string, to: string, file: string): Promise<Hunk[] | undefined> {
+    if (!(await fileAt(repoRoot, to, file))) return undefined;
+    const hunks: Hunk[] = [];
+    for (const line of (await git(repoRoot, ['diff', '-U0', '--no-color', from, to, '--', file])).split('\n')) {
+        const hunk = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
+        if (hunk)
+            hunks.push({
+                oldStart: Number(hunk[1]),
+                oldCount: hunk[2] === undefined ? 1 : Number(hunk[2]),
+                newStart: Number(hunk[3]),
+                newCount: hunk[4] === undefined ? 1 : Number(hunk[4])
+            });
+    }
+    return hunks;
 }
 
 /**

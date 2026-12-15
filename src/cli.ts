@@ -20,16 +20,17 @@ import { PlanViewer } from './server/viewer.js';
 /**
  * The `planroom` command, bundled with the server into `dist/cli.js` beside the built page in `dist/ui`. `mcp` is
  * what Claude Code starts over stdio, as the planning server, with `--ask` the question server, with `--review` the
- * review server or with `--pitch` the pitch card server; there nothing may write to stdout except the MCP transport. The repo is the nearest directory up from
+ * review server, with `--pitch` the pitch card server or with `--annotate` the annotation server; there nothing may write
+ * to stdout except the MCP transport. The repo is the nearest directory up from
  * `--dir <path>` (default: the launch directory) with an `openspec/`.
  */
 
 const USAGE = `Usage: planroom <command> [--dir <path>]
 
 Commands:
-  mcp [--ask|--review|--pitch]
+  mcp [--ask|--review|--pitch|--annotate]
                     Run the MCP server that Claude Code starts over stdio: planning, with --ask questions, with
-                    --review reviews, or with --pitch pitch cards
+                    --review reviews, with --pitch pitch cards, or with --annotate PR annotations
   open [change-id]  Open this repo's plans read-only in the browser, or one plan
   list              List the plans in every repo Planroom has run in
   install           Link the skills and agents into ~/.claude and register the MCP servers
@@ -56,6 +57,7 @@ const { values, positionals } = parseArgs({
         ask: { type: 'boolean' },
         review: { type: 'boolean' },
         pitch: { type: 'boolean' },
+        annotate: { type: 'boolean' },
         version: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' }
     }
@@ -89,16 +91,19 @@ function repo(): { repoRoot: string } {
 }
 
 /**
- * Serve the planning server, with `--ask` the question server, with `--review` the review server or with `--pitch` the
- * pitch card server, over stdio until Claude Code closes it. A review reads its PR host's credentials from the
- * environment, git or the Azure CLI, on the server only. Cards and accepted plans are filed in ~/Planroom.
+ * Serve the planning server, with `--ask` the question server, with `--review` the review server, with `--pitch` the
+ * pitch card server or with `--annotate` the annotation server, over stdio until Claude Code closes it. A review or an
+ * annotation reads its PR host's credentials from the environment, git or the Azure CLI, on the server only. Cards and
+ * accepted plans are filed in ~/Planroom.
  */
 async function mcp(): Promise<void> {
     const { repoRoot } = repo();
-    const kinds = [values.ask && 'ask', values.review && 'review', values.pitch && 'pitch'].filter(Boolean);
-    if (kinds.length > 1) fail('choose one of --ask, --review and --pitch');
+    const kinds = [values.ask && 'ask', values.review && 'review', values.pitch && 'pitch', values.annotate && 'annotate'].filter(
+        Boolean
+    );
+    if (kinds.length > 1) fail('choose one of --ask, --review, --pitch and --annotate');
     const planroom = createPlanroom({
-        kind: values.ask ? 'ask' : values.review ? 'review' : values.pitch ? 'pitch' : 'plan',
+        kind: values.ask ? 'ask' : values.review ? 'review' : values.pitch ? 'pitch' : values.annotate ? 'annotate' : 'plan',
         home: homedir(),
         cardAssets,
         copyImage,
@@ -192,19 +197,21 @@ if (values.version) {
 } else if (command === 'install') {
     install(target, claude);
     console.log(
-        `Planroom installed: skills and agents linked into ${target.configDir} from ${pkgRoot}, planroom, planroom-ask, planroom-review and planroom-pitch MCP servers registered.`
+        `Planroom installed: skills and agents linked into ${target.configDir} from ${pkgRoot}, planroom, planroom-ask, planroom-review, planroom-pitch and planroom-annotate MCP servers registered.`
     );
     if (spawnSync('openspec', ['--version']).error)
         console.log(
             'openspec is not on PATH. OpenSpec-format plans need it, pinned in the repo or from npm i -g @fission-ai/openspec.'
         );
     console.log(
-        'Running Claude Code sessions keep their old servers: reconnect planroom, planroom-ask, planroom-review and planroom-pitch in /mcp.'
+        'Running Claude Code sessions keep their old servers: reconnect planroom, planroom-ask, planroom-review, planroom-pitch and planroom-annotate in /mcp.'
     );
-    console.log('To turn planning, asking, reviewing or pitch cards off, disable its server in /mcp and its skill in /skills.');
+    console.log(
+        'To turn planning, asking, reviewing, pitch cards or annotating off, disable its server in /mcp and its skill in /skills.'
+    );
     if (!process.env.BITBUCKET_API_TOKEN && !process.env.AZURE_DEVOPS_EXT_PAT)
         console.log(
-            'To post reviews, set BITBUCKET_API_TOKEN (scopes read:pullrequest:bitbucket and write:pullrequest:bitbucket) for Bitbucket, or sign in with az login (or set AZURE_DEVOPS_EXT_PAT, scope Code read & write) for Azure DevOps; local branches need none.'
+            'To post reviews and annotations, set BITBUCKET_API_TOKEN (scopes read:pullrequest:bitbucket and write:pullrequest:bitbucket) for Bitbucket, or sign in with az login (or set AZURE_DEVOPS_EXT_PAT, scope Code read & write) for Azure DevOps; local branches need none.'
         );
 } else if (command === 'uninstall') {
     uninstall(target, claude);

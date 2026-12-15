@@ -4,6 +4,7 @@ import isEqual from 'lodash/isEqual.js';
 import { type LoggedEvent, loggedEvent } from '../shared/events.js';
 import { type Revision, revision as revisionSchema } from '../shared/revisions.js';
 import {
+    ANNOTATE_ROOT,
     ASK_ROOT,
     PITCH_ROOT,
     type PlanFormat,
@@ -31,6 +32,11 @@ export function askDir(repoRoot: string, askId: string): string {
 /** A pitch's records folder, under `.planroom/pitches/`: its card, its comments and the pictures pins were made on. */
 export function pitchDir(repoRoot: string, pitchId: string): string {
     return join(repoRoot, PITCH_ROOT, pitchId);
+}
+
+/** An annotation's records folder, under `.planroom/annotations/`: its comments, marks and event log. */
+export function annotateDir(repoRoot: string, annotateId: string): string {
+    return join(repoRoot, ANNOTATE_ROOT, annotateId);
 }
 
 /** A review's folder, under `.planroom/reviews/`: its records, its assets and its worktree. */

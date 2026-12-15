@@ -96,6 +96,9 @@ export interface View
         | 'pages'
         | 'ticks'
         | 'pitch'
+        | 'annotate'
+        | 'annotations'
+        | 'annotationMarks'
         | 'filedOn'
         | 'quiz'
     > {
@@ -156,7 +159,9 @@ export type MapField =
     | 'takes'
     | 'notes'
     | 'pages'
-    | 'ticks';
+    | 'ticks'
+    | 'annotations'
+    | 'annotationMarks';
 
 /** View fields replaced whole. */
 export type ScalarField = Exclude<
@@ -183,7 +188,9 @@ export const MAP_FIELDS: readonly MapField[] = [
     'takes',
     'notes',
     'pages',
-    'ticks'
+    'ticks',
+    'annotations',
+    'annotationMarks'
 ];
 
 /** Whether a patch replaces one record of a map field rather than a whole field. */

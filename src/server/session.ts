@@ -2,6 +2,7 @@ import { existsSync, promises as fs } from 'node:fs';
 import { dirname, join } from 'node:path';
 import isEqual from 'lodash/isEqual.js';
 import sortBy from 'lodash/sortBy.js';
+import { currentSnapshot, type DiffEnds, diffEndsOf } from '../shared/annotate.js';
 import { checkCommand, currentPhase, isReadOnly, orderedQuestions } from '../shared/derive.js';
 import { type LoggedEvent, type NewLoggedEvent, pageRequest } from '../shared/events.js';
 import { toIssues } from '../shared/issues.js';
@@ -27,6 +28,16 @@ import { type Revision, revisionMeta } from '../shared/revisions.js';
 import { emptyState, PLAN_ROOTS, type PlanFormat, planDir, planFormat, type SessionState } from '../shared/state.js';
 import type { ActivityEntry, AgentStatus, Patch, ProposalView, View } from '../shared/view.js';
 import { applyAgentBatch, type BatchResult, parseBatch } from './agentApply.js';
+import {
+    checkHead,
+    dropSnapshots,
+    freshAnnotate,
+    postAnnotations,
+    quotedAt,
+    reworkOff,
+    type SnapshotResult,
+    takeSnapshot
+} from './annotate.js';
 import { checkMarkdownPlan, scanChangeFolder, watchChangeFolder } from './changeFolder.js';
 import { declares } from './declarations.js';
 import { type ChannelNotifier, EventDelivery, type WaitResult } from './delivery.js';
@@ -38,10 +49,26 @@ import { acquireLock, releaseLock, releaseLockSync, updateLock } from './lock.js
 import type { OpenSpecRunner } from './openspec.js';
 import { applyPageRequest } from './pageApply.js';
 import { type CardDrawer, type DrawnCard, partAt } from './pitch/draw.js';
-import { postRound } from './posting.js';
-import { readPreferences, writePreferences } from './preferences.js';
+import { type PostChoice, postRound } from './posting.js';
+import {
+    annotatePreferencesFile,
+    readAnnotatePreferences,
+    readPreferences,
+    writeAnnotatePreferences,
+    writePreferences
+} from './preferences.js';
 import { freshReview, nextRound, type ResolvedTarget, type ReviewHost, resolveTarget } from './review.js';
-import { askDir, ignoreInGit, LOCAL_FILES, pitchDir, planroomDir, reviewDir, SessionStore, WRITE_UP_FILE } from './store.js';
+import {
+    annotateDir,
+    askDir,
+    ignoreInGit,
+    LOCAL_FILES,
+    pitchDir,
+    planroomDir,
+    reviewDir,
+    SessionStore,
+    WRITE_UP_FILE
+} from './store.js';
 import { describeWork, followsAgent, PHASE_WORK, REVIEW_WORK, type Work } from './work.js';
 import { ensureWorktree, fileAt, filePatch, GitError, git, removeWorktree } from './worktree.js';
 
@@ -102,6 +129,15 @@ export interface PitchOptions {
 
 /** What `Session.openReview` needs: the repo, the resolved target, and access to its host and the preferences file. */
 export interface ReviewOptions {
+    repoRoot: string;
+    resolved: ResolvedTarget;
+    host: ReviewHost;
+    cli: OpenSpecRunner;
+    now?: () => Date;
+}
+
+/** What `Session.openAnnotate` needs: the repo, the resolved target, and access to its host and the preferences file. */
+export interface AnnotateOptions {
     repoRoot: string;
     resolved: ResolvedTarget;
     host: ReviewHost;
@@ -233,6 +269,9 @@ export function viewOf(state: SessionState, live: LiveFields): View {
         pages,
         ticks,
         pitch,
+        annotate,
+        annotations,
+        annotationMarks,
         filedOn,
         quiz
     } = state;
@@ -265,6 +304,9 @@ export function viewOf(state: SessionState, live: LiveFields): View {
         pages,
         ticks,
         pitch,
+        annotate,
+        annotations,
+        annotationMarks,
         filedOn,
         quiz,
         ...live
@@ -305,6 +347,8 @@ export class Session {
     private preferences: ReviewPreferences | undefined;
     /** The Post in flight, if any. */
     private posting: Promise<void> | undefined;
+    /** An annotation's head check in flight, if any. */
+    private checking: Promise<void> | undefined;
     /** ~/Planroom: a pitch files its card there on export, and a plan its copy on accept. Unset: nothing is filed. */
     library: Library | undefined;
     /** Draws a pitch's card. */
@@ -430,6 +474,26 @@ export class Session {
         }));
         opened.session.host = host;
         opened.session.preferences = await readPreferences(host.preferencesFile);
+        return opened;
+    }
+
+    /**
+     * Open or resume an annotation in `.planroom/annotations/<id>/`, whose `.planroom/` ignores itself in git. A new one
+     * takes its first snapshot of the working copy, at the density the author chose last. `syncAnnotate` then checks
+     * the branch and the PR's head.
+     */
+    static async openAnnotate(options: AnnotateOptions): Promise<{ session: Session; resumed: boolean }> {
+        const { repoRoot, resolved, host } = options;
+        checkId(resolved.id, 'target', 'pr-412');
+        const dir = annotateDir(repoRoot, resolved.id);
+        await ignoreInGit(join(repoRoot, '.planroom'));
+        const { density } = await readAnnotatePreferences(annotatePreferencesFile(host.preferencesFile));
+        const opened = await Session.start(options, dir, new SessionStore(dir), async (now) => ({
+            ...emptyState(resolved.id, resolved.title, now),
+            kind: 'annotate',
+            annotate: await freshAnnotate(repoRoot, resolved, density, now)
+        }));
+        opened.session.host = host;
         return opened;
     }
 
@@ -700,6 +764,34 @@ export class Session {
         await ensureWorktree(this.repoRoot, this.worktreeDir!, currentRound(this.state.review!).head);
     }
 
+    /**
+     * Bring a resumed annotation up to date: whether its branch is still checked out here, which decides whether rework
+     * is on, and a Post that a closed session cut short, marked partial so a retry sends what is left. Then check the
+     * PR's head against the last snapshot in the background.
+     */
+    async syncAnnotate(): Promise<void> {
+        if (!this.state.annotate) throw new Error('syncAnnotate outside an annotation');
+        await this.exclusive(async () => {
+            const annotate = this.state.annotate!;
+            const branch = annotate.source ?? (annotate.target.kind === 'branch' ? annotate.target.branch : undefined);
+            const off = annotate.postedAt ? annotate.reworkOff : await reworkOff(this.repoRoot, branch);
+            const { reworkOff: _off, posting, ...rest } = annotate;
+            const next = {
+                ...rest,
+                ...(off ? { reworkOff: off } : {}),
+                ...(posting
+                    ? { posting: posting.state === 'posting' ? { state: 'partial' as const, at: this.nowIso() } : posting }
+                    : {})
+            };
+            if (isEqual(next, annotate)) return;
+            const draft = new Draft(this.state, this.nowIso());
+            draft.setAnnotate(next);
+            await this.store.saveState(draft.state);
+            this.commit(draft);
+        });
+        this.startHeadCheck();
+    }
+
     /** A review's preferences: this machine's `review.json`, as last read or saved. */
     get reviewPreferences(): ReviewPreferences | undefined {
         return this.preferences;
@@ -712,12 +804,14 @@ export class Session {
         return { ready, ...(problem ? { problem } : {}) };
     }
 
-    /** The round `n` names, or the current one, refused when there is none. */
-    private reviewRound(n: number | undefined) {
-        const review = this.state.review;
-        const round = n === undefined ? review && currentRound(review) : review?.rounds.find((candidate) => candidate.n === n);
-        if (!round) throw new RejectedError([{ path: 'round', message: 'There is no such round' }], 404);
-        return round;
+    /**
+     * The ends of the diff `n` names, or of the current one, refused when there is none: a review's round, or an
+     * annotation's snapshot. The diff, search and folder routes read through it, so both kinds serve them.
+     */
+    private reviewRound(n: number | undefined): DiffEnds {
+        const ends = diffEndsOf(this.state, n);
+        if (!ends) throw new RejectedError([{ path: 'round', message: 'There is no such round' }], 404);
+        return ends;
     }
 
     /**
@@ -802,6 +896,8 @@ export class Session {
 
     /** The code `anchor` names in the current round, from its head or, on the old side, its base; cut to what a comment quotes. */
     private async codeAt(anchor: CodeAnchor | undefined): Promise<string[] | undefined> {
+        const annotate = this.state.annotate;
+        if (annotate && anchor) return quotedAt(this.repoRoot, currentSnapshot(annotate), anchor);
         const review = this.state.review;
         if (!review || anchor?.start === undefined) return undefined;
         const round = currentRound(review);
@@ -840,16 +936,36 @@ export class Session {
         this.delivery.touch();
         return this.exclusive(async () => {
             const { events, summary, doing, subagents } = parseBatch(input);
+            const draft = new Draft(this.state, this.nowIso());
+            // An annotation's snapshot comes first, so the rest of the batch sits on the new code.
+            const take = this.state.kind === 'annotate' ? events.find((event) => event.type === 'snapshot.take') : undefined;
+            const snapshot: SnapshotResult | undefined =
+                take?.type === 'snapshot.take' ? await takeSnapshot(this.repoRoot, this.changeId, draft, take.reason) : undefined;
             const quoted = new Map<string, string[]>();
+            const annotate = draft.state.annotate;
             await Promise.all(
                 events.map(async (event) => {
-                    if (event.type !== 'item.upsert') return;
-                    const code = await this.codeAt(event.item.anchor).catch(() => undefined);
-                    if (code) quoted.set(event.item.id, code);
+                    if (event.type === 'item.upsert') {
+                        const code = await this.codeAt(event.item.anchor).catch(() => undefined);
+                        if (code) quoted.set(event.item.id, code);
+                    }
+                    if (event.type === 'annotation.upsert' && annotate) {
+                        const { annotation } = event;
+                        const code = await quotedAt(this.repoRoot, currentSnapshot(annotate), annotation.anchor).catch(
+                            () => undefined
+                        );
+                        if (code) quoted.set(annotation.id, code);
+                    }
                 })
             );
-            const draft = new Draft(this.state, this.nowIso());
-            const { result, revision, editing, validate } = applyAgentBatch(draft, events, summary, this.preferences, quoted);
+            const { result, revision, editing, validate } = applyAgentBatch(
+                draft,
+                events,
+                summary,
+                this.preferences,
+                quoted,
+                snapshot
+            );
             if (revision) await this.store.saveRevision(revision);
             await this.store.saveState(draft.state);
             this.commit(draft, revision);
@@ -863,6 +979,7 @@ export class Session {
             if (editing) this.markEditing(editing);
             else if (doing || subagents) this.agentChanged();
             if (validate) this.startValidation('proposal.ready');
+            if (snapshot) this.startHeadCheck();
             return result;
         });
     }
@@ -952,7 +1069,11 @@ export class Session {
         return this.exclusive(async () => {
             const parsed = pageRequest.safeParse(input);
             if (!parsed.success) throw new RejectedError(toIssues(parsed.error), 400);
-            if (parsed.data.type === 'comments.post' && this.host && !this.host.access.ready)
+            if (
+                (parsed.data.type === 'comments.post' || parsed.data.type === 'annotations.post') &&
+                this.host &&
+                !this.host.access.ready
+            )
                 throw new RejectedError([{ path: 'type', message: this.host.access.problem ?? 'Posting is not set up' }], 409);
             const code = parsed.data.type === 'note.save' ? await this.codeAt(parsed.data.anchor) : undefined;
             const retarget = parsed.data.type === 'review.retarget' ? await this.pullRequestFor(parsed.data.pr) : undefined;
@@ -970,6 +1091,8 @@ export class Session {
                 this.preferences = preferences;
                 this.broadcast([{ field: 'preferences', value: preferences }]);
             }
+            if (outcome.density && this.host)
+                await writeAnnotatePreferences(annotatePreferencesFile(this.host.preferencesFile), { density: outcome.density });
             let sent = outcome.event;
             if (sent?.type === 'ask.done') sent = { ...sent, ...(await this.writeOutput(draft.state.output, sent.context)) };
             if (sent?.type === 'card.export') sent = { ...sent, ...(await this.fileCard(draft)) };
@@ -983,6 +1106,11 @@ export class Session {
             if (event) this.delivery.publish(event);
             if (outcome.validate) this.startValidation('rerun');
             if (outcome.post) this.startPosting(outcome.post);
+            if (outcome.headCheck) this.startHeadCheck();
+            if (event?.type === 'session.end' && draft.state.kind === 'annotate')
+                await dropSnapshots(this.repoRoot, this.changeId).catch((error: unknown) =>
+                    console.error(`planroom: could not delete the snapshots of ${this.changeId}`, error)
+                );
             const handoff = outcome.handoff === undefined ? undefined : await this.writeHandoff(outcome.handoff);
             return { ...(event ? { seq: event.seq } : {}), ...(handoff ? { handoff } : {}) };
         });
@@ -997,9 +1125,9 @@ export class Session {
         const refuse = (message: string, status: 404 | 409): never => {
             throw new RejectedError([{ path: 'pr', message }], status);
         };
-        const target = this.state.review?.target;
+        const target = (this.state.review ?? this.state.annotate)?.target;
         if (!this.host || target?.kind !== 'branch')
-            return refuse('Only a review of a local branch can switch to a pull request', 409);
+            return refuse('Only a review or annotation of a local branch can switch to a pull request', 409);
         if (!this.host.access.ready) return refuse(this.host.access.problem ?? 'The pull request host is not set up', 409);
         const resolved = await resolveTarget(this.repoRoot, pr || target.branch, this.host.access);
         if (resolved.target.kind !== 'pr')
@@ -1007,9 +1135,12 @@ export class Session {
         const { number } = resolved.target;
         if (resolved.source !== target.branch)
             return refuse(`Pull request ${number} is from ${resolved.source}, not from ${target.branch}`, 409);
-        if (existsSync(join(reviewDir(this.repoRoot, resolved.id), 'state.json')))
+        const annotating = this.state.kind === 'annotate';
+        if (existsSync(join((annotating ? annotateDir : reviewDir)(this.repoRoot, resolved.id), 'state.json')))
             return refuse(
-                `Pull request ${number} already has its own review in .planroom/reviews/${resolved.id}: open that one instead`,
+                annotating
+                    ? `Pull request ${number} already has its own annotation in .planroom/annotations/${resolved.id}: open that one instead`
+                    : `Pull request ${number} already has its own review in .planroom/reviews/${resolved.id}: open that one instead`,
                 409
             );
         return resolved;
@@ -1061,19 +1192,37 @@ export class Session {
     }
 
     /** Post the review's comments outside the queue, each outcome recorded inside it as it lands. */
-    private startPosting(choices: Record<string, 'reanchor' | 'drop' | 'anyway'>): void {
+    private startPosting(choices: Record<string, PostChoice>): void {
         const host = this.host;
         if (!host) return;
-        this.posting = postRound(
-            {
-                repoRoot: this.repoRoot,
-                client: host.access.client,
-                state: () => this.state,
-                change: (fn) => this.change(fn),
-                closed: () => this.closed
-            },
-            choices
-        ).catch((error: unknown) => console.error(`planroom: posting ${this.changeId} failed`, error));
+        const context = {
+            repoRoot: this.repoRoot,
+            client: host.access.client,
+            state: () => this.state,
+            change: (fn: Parameters<Session['change']>[0]) => this.change(fn),
+            closed: () => this.closed
+        };
+        this.posting = (this.state.kind === 'annotate' ? postAnnotations(context, choices) : postRound(context, choices)).catch(
+            (error: unknown) => console.error(`planroom: posting ${this.changeId} failed`, error)
+        );
+    }
+
+    /** Check an annotation's PR head against its last snapshot outside the queue, storing where it stands. */
+    private startHeadCheck(): void {
+        const host = this.host;
+        if (!host?.access.ready || this.state.annotate?.target.kind !== 'pr') return;
+        const previous = this.checking ?? Promise.resolve();
+        this.checking = previous.then(() =>
+            this.closed
+                ? undefined
+                : checkHead({
+                      repoRoot: this.repoRoot,
+                      client: host.access.client,
+                      state: () => this.state,
+                      change: (fn) => this.change(fn),
+                      closed: () => this.closed
+                  })
+        );
     }
 
     // ---------------------------------------------------------------- OpenSpec
@@ -1262,6 +1411,7 @@ export class Session {
         clearTimeout(this.streamingTimer);
         await this.queue.catch(() => undefined);
         await this.posting;
+        await this.checking;
         await this.activityLog;
         const worktree = this.worktreeDir;
         if (worktree)

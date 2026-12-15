@@ -200,7 +200,7 @@ const DIALOG_TITLES: Record<ThreadScope, string> = {
 };
 
 /** A thread in the Comments tab: a row naming what it is on, opening the whole thread in a dialog. */
-const PanelThread = memo(function PanelThread({ id, scope }: { id: string; scope: ThreadScope }) {
+const PanelThread = memo(function PanelThread({ id, dialogTitle }: { id: string; dialogTitle: string }) {
     const { goTo } = useActions();
     const [open, setOpen] = useState(false);
     const on = useSelector((view) => {
@@ -225,7 +225,7 @@ const PanelThread = memo(function PanelThread({ id, scope }: { id: string; scope
             {open && (
                 <ThreadDialog
                     id={id}
-                    title={on.question ?? DIALOG_TITLES[scope]}
+                    title={on.question ?? dialogTitle}
                     onClose={() => setOpen(false)}
                     onShow={target ? () => goTo(target) : undefined}
                 />
@@ -251,6 +251,11 @@ const Comments = memo(function Comments() {
             }))
             .filter((group) => group.open.length + group.resolved.length > 0);
     }, deepEqual);
+    // An annotation's comments are pushback on its comments and code, filed as the review's.
+    const annotate = useSelector((view) => view.kind === 'annotate');
+    const pushback = (scope: ThreadScope) => annotate && scope === 'review';
+    const titleOf = (scope: ThreadScope) => (pushback(scope) ? 'Pushback' : SCOPE_TITLES[scope]);
+    const dialogTitleOf = (scope: ThreadScope) => (pushback(scope) ? 'Pushback' : DIALOG_TITLES[scope]);
     if (groups.length === 0) {
         return (
             <p className="empty">No comments yet. Select any text on the page to comment on it, or press C with text selected.</p>
@@ -259,16 +264,16 @@ const Comments = memo(function Comments() {
     return (
         <div className="comments">
             {groups.map((group) => (
-                <section key={group.scope} className="comment-group" aria-label={SCOPE_TITLES[group.scope]}>
-                    <h3 className="eyebrow">{SCOPE_TITLES[group.scope]}</h3>
+                <section key={group.scope} className="comment-group" aria-label={titleOf(group.scope)}>
+                    <h3 className="eyebrow">{titleOf(group.scope)}</h3>
                     {group.open.map((id) => (
-                        <PanelThread key={id} id={id} scope={group.scope} />
+                        <PanelThread key={id} id={id} dialogTitle={dialogTitleOf(group.scope)} />
                     ))}
                     {group.resolved.length > 0 && (
                         <details className="resolved-threads">
                             <summary>{group.resolved.length} resolved</summary>
                             {group.resolved.map((id) => (
-                                <PanelThread key={id} id={id} scope={group.scope} />
+                                <PanelThread key={id} id={id} dialogTitle={dialogTitleOf(group.scope)} />
                             ))}
                         </details>
                     )}

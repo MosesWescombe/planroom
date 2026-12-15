@@ -94,7 +94,7 @@ export function CommentEditor({
 /**
  * A comment as Bitbucket shows it: the file and the lines it sits under, then the comment by the reviewer, its body
  * rendered as Bitbucket renders Markdown, or `editor` in its place while it is edited. `tag` sits beside the file;
- * `target` makes the body commentable; `children` go under the comment.
+ * `excerpt` replaces the code it sits on; `target` makes the body commentable; `children` go under the comment.
  */
 export function BitbucketComment({
     round,
@@ -104,6 +104,7 @@ export function BitbucketComment({
     id,
     summary,
     editor,
+    excerpt,
     target,
     children
 }: {
@@ -114,6 +115,8 @@ export function BitbucketComment({
     id?: string;
     summary?: boolean;
     editor?: ReactNode;
+    /** The code the comment sits on, in place of the two lines either side of it; null shows none. */
+    excerpt?: ReactNode;
     /** The anchor target that makes the rendered body commentable. */
     target?: string;
     children?: ReactNode;
@@ -124,7 +127,7 @@ export function BitbucketComment({
                 <span className="mono truncate">{anchor ? describeCodeAnchor(anchor) : 'On the pull request'}</span>
                 {tag}
             </header>
-            {anchor && <DiffContext round={round} anchor={anchor} />}
+            {excerpt !== undefined ? excerpt : anchor && <DiffContext round={round} anchor={anchor} />}
             <div className="bb-comment">
                 <span className="bb-avatar" aria-hidden="true">
                     Y

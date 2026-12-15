@@ -106,7 +106,23 @@ const agentSamples: Record<AgentEventType, unknown> = {
             }
         ]
     },
-    'card.upsert': { type: 'card.upsert', card: exampleCard }
+    'card.upsert': { type: 'card.upsert', card: exampleCard },
+    'scope.set': {
+        type: 'scope.set',
+        scope: { ticket: 'PLAT-412', title: 'Retry failed syncs', bullets: ['Retry a failed device sync three times'] }
+    },
+    'annotation.upsert': {
+        type: 'annotation.upsert',
+        annotation: {
+            id: 'a1',
+            kind: 'outOfScope',
+            anchor: { file: 'src/sync.ts', start: 40, end: 44 },
+            text: 'Fixes a typo the retry log showed.',
+            opinion: 'This could be its own PR.'
+        }
+    },
+    'annotation.withdraw': { type: 'annotation.withdraw', id: 'a1', reason: 'The rework removed the change' },
+    'snapshot.take': { type: 'snapshot.take', reason: 'split the retry loop' }
 };
 
 const pageSamples: Record<PageRequestType, unknown> = {
@@ -165,7 +181,13 @@ const pageSamples: Record<PageRequestType, unknown> = {
             views: { pins: true, diff: true, charts: false, heatmap: true, matrix: true }
         }
     },
-    'quiz.request': { type: 'quiz.request', seen: ['block:how-flow', 'item:I-1', 'piece:1:send'] }
+    'quiz.request': { type: 'quiz.request', seen: ['block:how-flow', 'item:I-1', 'piece:1:send'] },
+    'scope.edit': { type: 'scope.edit', scope: { ticket: 'PLAT-412', bullets: ['Retry failed syncs', 'Log each retry'] } },
+    'annotation.mark': { type: 'annotation.mark', id: 'a1', dropped: true },
+    'density.set': { type: 'density.set', density: 'light' },
+    'push.request': { type: 'push.request' },
+    'head.check': { type: 'head.check' },
+    'annotations.post': { type: 'annotations.post', choices: { 'annotation:a1': 'reanchor' } }
 };
 
 const at = { seq: 1, at: '2026-09-29T00:00:00.000Z' };
@@ -269,7 +291,12 @@ const loggedSamples: Record<LoggedEventType, unknown> = {
         type: 'quiz.request',
         seen: [{ ref: 'block:how-flow', what: 'flow block in §3 "How it works"' }],
         asked: []
-    }
+    },
+    'scope.edit': { ...at, type: 'scope.edit', scope: { bullets: ['Retry failed syncs'] } },
+    'annotation.mark': { ...at, type: 'annotation.mark', id: 'a1', dropped: false, reworded: true, text: 'Keeps retries short.' },
+    'density.set': { ...at, type: 'density.set', density: 'heavy', from: 'normal' },
+    'push.request': { ...at, type: 'push.request', branch: 'feature/retry' },
+    'annotate.posted': { ...at, type: 'annotate.posted', posted: 6, total: 7, failed: ['annotation:a3'] }
 };
 
 describe('agent events', () => {
@@ -366,5 +393,75 @@ describe('the "Also make a pitch card" flag', () => {
         expect(loggedEvent.parse(loggedSamples['proposal.accept'])).toMatchObject({ pitchCard: false });
         expect(loggedEvent.parse(loggedSamples['ask.done'])).toMatchObject({ pitchCard: false });
         expect(loggedEvent.parse({ ...at, type: 'ask.done', context: '', pitchCard: true })).toMatchObject({ pitchCard: true });
+    });
+});
+
+describe('annotate events', () => {
+    const own = ['scope.set', 'annotation.upsert', 'annotation.withdraw', 'snapshot.take'] as const;
+    const ownRequests = [
+        'scope.edit',
+        'annotation.mark',
+        'density.set',
+        'push.request',
+        'head.check',
+        'annotations.post'
+    ] as const;
+
+    it('takes its own events and replies in an annotation, and nothing of a review or a plan', () => {
+        expect([...AGENT_EVENTS.annotate].sort()).toEqual(['comment.edit', 'comment.reply', ...own].sort());
+        for (const type of ['item.upsert', 'slide.upsert', 'question.upsert', 'card.upsert'] as const)
+            expect(AGENT_EVENTS.annotate.has(type)).toBe(false);
+        for (const type of ['comments.post', 'item.react', 'answer.submit', 'layout.pick'] as const)
+            expect(PAGE_REQUESTS.annotate.has(type)).toBe(false);
+    });
+
+    it.each(['plan', 'ask', 'review', 'pitch'] as const)(
+        'refuses an annotate event in %s, naming the annotation as its owner',
+        (kind) => {
+            for (const type of own) {
+                expect(AGENT_EVENTS[kind].has(type)).toBe(false);
+                expect(agentEventOwner(type)).toBe('annotate');
+            }
+            for (const type of ownRequests) {
+                expect(PAGE_REQUESTS[kind].has(type)).toBe(false);
+                expect(pageRequestOwner(type)).toBe('annotate');
+            }
+        }
+    );
+
+    it("takes the author's own comments, pushback, the switch to a PR and ending in an annotation", () => {
+        for (const type of [
+            ...ownRequests,
+            'note.save',
+            'note.delete',
+            'comment.create',
+            'message.send',
+            'review.retarget',
+            'session.end'
+        ] as const)
+            expect(PAGE_REQUESTS.annotate.has(type)).toBe(true);
+    });
+
+    it('refuses a comment with no lines and a suggestion with an opinion', () => {
+        const annotation = { id: 'a1', kind: 'why', anchor: { file: 'src/sync.ts' }, text: 'Why.' };
+        expect(agentEvent.safeParse({ type: 'annotation.upsert', annotation }).success).toBe(false);
+        expect(
+            agentEvent.safeParse({ type: 'annotation.upsert', annotation: { ...annotation, kind: 'suggestion' } }).success
+        ).toBe(true);
+        expect(
+            agentEvent.safeParse({
+                type: 'annotation.upsert',
+                annotation: { ...annotation, kind: 'suggestion', opinion: 'Split it' }
+            }).success
+        ).toBe(false);
+    });
+
+    it('needs a drop or a text on a mark', () => {
+        expect(pageRequest.safeParse({ type: 'annotation.mark', id: 'a1' }).success).toBe(false);
+        expect(pageRequest.parse({ type: 'annotation.mark', id: 'a1', text: null })).toEqual({
+            type: 'annotation.mark',
+            id: 'a1',
+            text: null
+        });
     });
 });

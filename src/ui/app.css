@@ -8607,3 +8607,138 @@ button.nav-item {
     border-radius: 8px;
     background: var(--agent-wash);
 }
+
+/* annotate: the author's comments on their own PR, each on the code it sits on */
+
+.annotate-main section {
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+}
+
+.annotate-scope {
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+}
+
+.annotate-scope .row {
+    align-items: center;
+    gap: 10px;
+}
+
+.annotate-scope-list {
+    margin: 0;
+    padding-left: 20px;
+}
+
+.annotate-scope-form {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+}
+
+.annotate-density {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+.annotation-card {
+    border-radius: 6px;
+    scroll-margin-top: 16px;
+}
+
+.annotation-card:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+}
+
+/* A dropped comment stays on the page, greyed, so it can be brought back. */
+.annotation-card.is-dropped .bb-card {
+    opacity: 0.55;
+}
+
+.annotation-card.is-dropped .bb-body {
+    text-decoration: line-through;
+}
+
+.annotation-tags {
+    gap: 6px;
+}
+
+.annotate-excerpt {
+    display: flex;
+    flex-direction: column;
+    border-bottom: 1px solid var(--line);
+}
+
+.annotate-widen {
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--line);
+}
+
+.picked-lines {
+    align-items: center;
+    gap: 8px;
+    padding: 8px 12px;
+    background: var(--sunken);
+}
+
+.annotation-offered,
+.annotation-opinion {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--line);
+    font-family: var(--font-ui);
+}
+
+.annotation-opinion {
+    background: var(--agent-wash);
+}
+
+.annotation-opinion > summary {
+    cursor: pointer;
+}
+
+.annotation-opinion[open] {
+    gap: 8px;
+}
+
+.annotate-file-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.annotate-file-list .row {
+    align-items: center;
+    gap: 12px;
+}
+
+.annotate-group {
+    display: block;
+    padding: 10px 12px 2px;
+    color: var(--muted);
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+}
+
+.annotate-side .is-dropped .nav-name {
+    color: var(--muted);
+    text-decoration: line-through;
+}
