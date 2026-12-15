@@ -1,10 +1,14 @@
-import { mkdir, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readdir, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { loggedEvent } from '../shared/events.js';
-import { connect } from '../test/serverHelpers.js';
+import type { CardPart } from '../shared/pitch.js';
+import { exampleCard } from '../shared/pitchCatalog.js';
+import { pngWidth } from '../test/pitchCards.js';
+import { connect, defined, tempRepo } from '../test/serverHelpers.js';
+import { localDate } from './library.js';
 import { openSpecCli } from './openspec.js';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -150,5 +154,78 @@ describe('Planroom end to end', () => {
         expect(state.state.questions['Q-12'].status).toBe('answered');
         expect(state.state.threads['C-1'].status).toBe('resolved');
         expect((await call('planroom_emit', { events: [{ type: 'understanding.update', text: 'x' }] })).isError).toBe(true);
+    });
+});
+
+/**
+ * One pitch card end to end: the agent drives the planroom-pitch tools, the page posts to the real HTTP server and
+ * fetches the drawn card, and the card is filed in a library under an injected home folder.
+ */
+describe('Pitch cards end to end', () => {
+    it('opens a pitch, pins a comment, switches layout, exports, ends, and reopens from ~/Planroom', async () => {
+        const home = await tempRepo();
+        const { call, repo } = await connect({ kind: 'pitch', cards: true, home });
+        // Two blocks, a stats row and a before and after, so the card fits the brief and the before and after.
+        const card = { ...exampleCard, blocks: (exampleCard.blocks ?? []).slice(0, 2) };
+
+        // Open: the page is served and the card is drawn at twice its size.
+        const opened = (await call('planroom_pitch', { pitchId: 'split-app-css', card })).body;
+        expect(opened).toMatchObject({ resumed: false, cursor: 0, layouts: { brief: { ok: true }, beforeAfter: { ok: true } } });
+        const png = await fetch(`${opened.url}api/card.png`);
+        expect(pngWidth(new Uint8Array(await png.arrayBuffer()))).toBe(1920);
+        const drawing: { version: number; parts: CardPart[] } = await (await fetch(`${opened.url}api/card`)).json();
+        const page = async (event: Record<string, unknown>) => {
+            const res = await fetch(`${opened.url}api/events`, {
+                method: 'POST',
+                headers: { 'content-type': 'application/json' },
+                body: JSON.stringify(event)
+            });
+            expect(res.status, JSON.stringify(await res.clone().json())).toBe(200);
+        };
+        let cursor = 0;
+        const next = async () => {
+            const { body } = await call('planroom_wait', { after: cursor, timeoutSec: 5 });
+            cursor = body.cursor;
+            return z.array(loggedEvent).parse(body.events);
+        };
+
+        // A pin on the ask reaches the agent with the part under it and the picture the user pinned.
+        const { box } = defined(drawing.parts.find((part) => part.id === 'ask'));
+        await page({
+            type: 'comment.create',
+            anchor: { target: 'card', pin: { x: box.x + box.width / 2, y: box.y + box.height / 2 } },
+            intent: 'change',
+            text: 'Name who runs the spike.'
+        });
+        const [pin] = await next();
+        expect(pin).toMatchObject({ type: 'comment.create', threadId: 'C-1', pin: 1, part: 'the ask' });
+        expect(pin?.type === 'comment.create' && pin.attachments?.at(-1)).toMatchObject({ kind: 'image', asset: 'card-v1.png' });
+        await call('planroom_emit', {
+            events: [
+                {
+                    type: 'card.upsert',
+                    card: { ...card, ask: { ...card.ask, text: 'Approve a 1-day spike, run by the UI team.' } }
+                },
+                { type: 'comment.reply', threadId: 'C-1', text: 'Named the UI team.', resolve: true }
+            ]
+        });
+
+        // A layout switch and an export are quiet: both arrive with the next event.
+        await page({ type: 'layout.pick', layout: 'beforeAfter' });
+        await page({ type: 'card.export', how: 'copy' });
+        await page({ type: 'session.end' });
+        const filed = `${localDate(new Date())} ${basename(repo)} split-app-css`;
+        expect(await next()).toMatchObject([
+            { type: 'layout.pick', layout: 'beforeAfter' },
+            { type: 'card.export', how: 'copy', file: join(home, 'Planroom', `${filed}.png`) },
+            { type: 'session.end', how: 'finished' }
+        ]);
+        expect((await readdir(join(home, 'Planroom'))).sort()).toEqual([`${filed}.pitch.json`, `${filed}.png`]);
+
+        // Reopening the filed card brings back the pitch with its comment, in the layout the user picked.
+        expect((await call('planroom_pitch', { saved: filed })).body).toMatchObject({ pitchId: 'split-app-css', resumed: true });
+        const state = (await call('planroom_state')).body;
+        expect(state.card).toMatchObject({ layout: 'beforeAfter', ask: { text: 'Approve a 1-day spike, run by the UI team.' } });
+        expect(state.state.threads['C-1'].status).toBe('resolved');
     });
 });

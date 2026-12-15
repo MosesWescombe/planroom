@@ -61,6 +61,7 @@ export type SectionRecord = z.infer<typeof sectionRecord>;
  * Without both selectors it anchors to the whole target, e.g. a question. A
  * question on a read-through page (`page:<id>`) carries the lines selected and
  * the code highlighted in them, which can start and end partway through a line.
+ * A comment on a pitch card (`card`) carries the spot its pin was dropped on.
  */
 export const anchor = z
     .object({
@@ -78,7 +79,9 @@ export const anchor = z
                 text: z.string().min(1).max(2000).optional()
             })
             .refine((lines) => lines.end >= lines.start, { message: 'ends before it starts', path: ['end'] })
-            .optional()
+            .optional(),
+        /** A pin dropped on a pitch card (target `card`): the spot, as fractions of the card's width and height. */
+        pin: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).optional()
     })
     .refine((value) => !value.position === !value.quote, {
         message: 'position and quote go together',

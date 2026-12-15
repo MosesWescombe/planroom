@@ -1,0 +1,250 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="card.css" />
+<style>
+    .brief {
+        height: 904px;
+        padding: 44px 56px 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .brief .title {
+        margin-top: 20px;
+        max-width: 820px;
+    }
+    .brief .pitch {
+        margin-top: 12px;
+        max-width: 790px;
+    }
+    .stats {
+        margin-top: 30px;
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        border-top: 1px solid var(--line);
+        border-bottom: 1px solid var(--line);
+    }
+    .stat {
+        padding: 18px 0 18px 22px;
+        border-left: 1px solid var(--line);
+    }
+    .stat:first-child {
+        padding-left: 0;
+        border-left: 0;
+    }
+    .stat .v {
+        font-family: var(--font-display);
+        font-size: 38px;
+        font-weight: 500;
+        line-height: 1;
+        letter-spacing: -0.01em;
+    }
+    .stat .l {
+        margin-top: 8px;
+        font-size: 13.5px;
+        color: var(--muted);
+    }
+    .cols {
+        margin-top: 28px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 36px;
+    }
+    .cols .label {
+        margin-bottom: 12px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    .cols .label::before {
+        content: "";
+        width: 8px;
+        height: 8px;
+        border-radius: 2px;
+        background: var(--line-strong);
+    }
+    .cols .to .label::before {
+        background: var(--k);
+    }
+    .assess {
+        margin-top: 30px;
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 0;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: var(--paper);
+    }
+    .assess > div {
+        padding: 14px 18px 15px;
+        border-left: 1px solid var(--line);
+    }
+    .assess > div:first-child {
+        border-left: 0;
+    }
+    .assess .row {
+        margin-top: 8px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 600;
+        font-size: 15px;
+    }
+    .assess .note {
+        margin-top: 3px;
+        font-size: 13px;
+        color: var(--muted);
+        line-height: 1.4;
+    }
+    .yes {
+        display: inline-flex;
+        width: 18px;
+        height: 18px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        align-items: center;
+        justify-content: center;
+    }
+    .ask {
+        margin: 30px -56px 0;
+        padding: 24px 56px 26px;
+        background: var(--accent-wash);
+        border-top: 1px solid var(--accent-soft);
+        display: grid;
+        grid-template-columns: 1.15fr 1fr;
+        gap: 40px;
+    }
+    .ask .do code {
+        background: none;
+        padding: 0;
+        font-size: 0.86em;
+    }
+    .ask .label {
+        color: var(--accent-text);
+    }
+    .ask .do {
+        margin-top: 8px;
+        font-family: var(--font-display);
+        font-size: 23px;
+        line-height: 1.25;
+        font-weight: 500;
+        color: var(--accent-text);
+    }
+    .ask ul.points {
+        margin-top: 10px;
+        gap: 5px;
+    }
+    .ask ul.points li {
+        font-size: 14.5px;
+        color: var(--ink-2);
+    }
+    .ask ul.points li::before {
+        content: "?";
+        width: auto;
+        height: auto;
+        background: none;
+        top: 0;
+        left: 0;
+        font-weight: 600;
+        color: var(--accent);
+    }
+    .brief .foot {
+        margin: 0 -56px;
+        padding: 16px 56px;
+        border-top: 1px solid var(--line);
+        margin-top: auto;
+    }
+    .foot .right {
+        margin-left: auto;
+        font-family: var(--font-mono);
+    }
+</style>
+</head>
+<body>
+<div class="card refactor brief edge">
+    <div class="top">
+        <span class="kind"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6.5A5 5 0 0 0 4 4.2L2.8 5.5"/><path d="M2.8 2.5v3h3"/><path d="M3 9.5a5 5 0 0 0 9 2.3l1.2-1.3"/><path d="M13.2 13.5v-3h-3"/></svg>Refactor</span>
+        <span class="meta">planroom · src/ui</span>
+    </div>
+
+    <h1 class="title">Split the 8,500-line app.css into per-component styles</h1>
+    <p class="pitch">Every screen's styles live in one global file. Moving each component's rules next to the component makes UI changes safer and reviews smaller.</p>
+
+    <div class="stats">
+        <div class="stat"><div class="v">8,506</div><div class="l">lines in one global stylesheet</div></div>
+        <div class="stat"><div class="v">56</div><div class="l">components share it</div></div>
+        <div class="stat"><div class="v">0</div><div class="l">new dependencies (Vite has CSS modules)</div></div>
+    </div>
+
+    <div class="cols">
+        <div class="from">
+            <div class="label">The problem today</div>
+            <ul class="points">
+                <li>A class rename in one screen can restyle another, and nothing flags it.</li>
+                <li>Nobody can tell which of the 1,297 rules are dead, so the file only grows.</li>
+                <li>Small UI fixes show up as noisy diffs in a file everyone touches.</li>
+            </ul>
+        </div>
+        <div class="to">
+            <div class="label">What we'd change</div>
+            <ul class="points">
+                <li>Give each component a colocated <code>*.module.css</code> file.</li>
+                <li>Keep theme tokens and resets global in <code>app.css</code>.</li>
+                <li>Move one folder per PR, starting with <code>review/</code>.</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="assess">
+        <div>
+            <div class="label">Impact</div>
+            <div class="row"><span class="pips impact"><i class="on"></i><i class="on"></i><i></i></span>Medium</div>
+            <div class="note">Faster, safer UI work</div>
+        </div>
+        <div>
+            <div class="label">Effort</div>
+            <div class="row"><span class="pips effort"><i class="on"></i><i class="on"></i><i></i></span>Medium</div>
+            <div class="note">About 6 small PRs</div>
+        </div>
+        <div>
+            <div class="label">Risk</div>
+            <div class="row"><span class="pips risk"><i class="on"></i><i></i><i></i></span>Low</div>
+            <div class="note">One folder at a time</div>
+        </div>
+        <div>
+            <div class="label">Reversible</div>
+            <div class="row"><span class="yes"><svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3 7-7"/></svg></span>Yes</div>
+            <div class="note">Each PR reverts on its own</div>
+        </div>
+    </div>
+
+    <div class="ask">
+        <div>
+            <div class="label">Decision needed</div>
+            <div class="do">Approve a 1-day spike that moves the <code>review/</code> folder, to size the rest of the work.</div>
+        </div>
+        <div>
+            <div class="label">The spike answers</div>
+            <ul class="points">
+                <li>How many rules are shared across folders?</li>
+                <li>Do any tests depend on global class names?</li>
+                <li>Does the exported HTML still inline every style?</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="foot">
+        <svg class="logo" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#1D1C1A"/><path d="M6 8h12M6 12h8" stroke="#F6F4EE" stroke-width="2" stroke-linecap="round"/><path d="M6 16h5" stroke="#E0A56F" stroke-width="2" stroke-linecap="round"/></svg>
+        <b>Planroom pitch card</b><span class="sep">·</span>Drafted by Claude<span class="sep">·</span>14 Dec 2026<span class="sep">·</span>Not yet investigated
+        <span class="right">refactor-css-modules</span>
+    </div>
+</div>
+</body>
+</html>

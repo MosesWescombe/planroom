@@ -1,14 +1,19 @@
 import { describe, expect, it } from 'vitest';
 import {
+    AGENT_EVENTS,
     type AgentEventType,
     agentEvent,
+    agentEventOwner,
     agentEventTypes,
     emitBatch,
     type LoggedEventType,
     loggedEvent,
+    PAGE_REQUESTS,
     type PageRequestType,
-    pageRequest
+    pageRequest,
+    pageRequestOwner
 } from './events.js';
+import { exampleCard } from './pitchCatalog.js';
 
 const anchor = { target: 'block:b1', position: { start: 0, end: 5 }, quote: { exact: 'hello', prefix: '', suffix: ' world' } };
 const question = { id: 'Q-1', group: 'scope', title: 'T', input: 'single', options: [{ id: 'a', label: 'A' }] };
@@ -100,7 +105,8 @@ const agentSamples: Record<AgentEventType, unknown> = {
                 explanation: 'The write-up keeps requests flowing and counts the misses.'
             }
         ]
-    }
+    },
+    'card.upsert': { type: 'card.upsert', card: exampleCard }
 };
 
 const pageSamples: Record<PageRequestType, unknown> = {
@@ -126,6 +132,9 @@ const pageSamples: Record<PageRequestType, unknown> = {
     'session.end': { type: 'session.end' },
     'session.reopen': { type: 'session.reopen' },
     'ask.done': { type: 'ask.done' },
+    'layout.pick': { type: 'layout.pick', layout: 'beforeAfter' },
+    'layout.fill': { type: 'layout.fill', layout: 'scorecard' },
+    'card.export': { type: 'card.export', how: 'copy' },
     'take.answer': { type: 'take.answer', blockId: 'take-1', answer: { kind: 'predict', guess: 'It fails open' } },
     'walkthrough.done': { type: 'walkthrough.done', how: 'skipped' },
     'impact.save': { type: 'impact.save', concerns: { billing: ['Does the export retry?'] }, added: [] },
@@ -194,6 +203,14 @@ const loggedSamples: Record<LoggedEventType, unknown> = {
     'session.end': { ...at, type: 'session.end', how: 'finished' },
     'session.reopen': { ...at, type: 'session.reopen', from: 'accepted' },
     'ask.done': { ...at, type: 'ask.done', context: '# Auth migration\n', file: 'docs/auth.md' },
+    'layout.pick': { ...at, type: 'layout.pick', layout: 'beforeAfter' },
+    'layout.fill': { ...at, type: 'layout.fill', layout: 'scorecard', needs: 'needs one evidence number' },
+    'card.export': {
+        ...at,
+        type: 'card.export',
+        how: 'download',
+        file: '/Users/me/Planroom/2026-12-14 planroom split-app-css.png'
+    },
     'validation.result': {
         ...at,
         type: 'validation.result',
@@ -297,5 +314,57 @@ describe('page requests and logged events', () => {
     it('trims page text and refuses blank text', () => {
         expect(pageRequest.parse({ type: 'message.send', text: '  hi  ' })).toEqual({ type: 'message.send', text: 'hi' });
         expect(pageRequest.safeParse({ type: 'message.send', text: '   ' }).success).toBe(false);
+    });
+});
+
+describe('pitch events', () => {
+    it('lets a pitch send its card and reply to pins, and nothing of a plan', () => {
+        expect([...AGENT_EVENTS.pitch].sort()).toEqual(['card.upsert', 'comment.edit', 'comment.reply']);
+        expect(AGENT_EVENTS.pitch.has('question.upsert')).toBe(false);
+    });
+
+    it.each(['plan', 'ask', 'review'] as const)('refuses a pitch event in %s, naming the pitch as its owner', (kind) => {
+        expect(AGENT_EVENTS[kind].has('card.upsert')).toBe(false);
+        expect(agentEventOwner('card.upsert')).toBe('pitch');
+        for (const type of ['layout.pick', 'layout.fill', 'card.export'] as const) {
+            expect(PAGE_REQUESTS[kind].has(type)).toBe(false);
+            expect(pageRequestOwner(type)).toBe('pitch');
+        }
+    });
+
+    it('takes pins, layouts, exports and ending in a pitch, and no answers', () => {
+        for (const type of ['comment.create', 'layout.pick', 'layout.fill', 'card.export', 'session.end'] as const)
+            expect(PAGE_REQUESTS.pitch.has(type)).toBe(true);
+        expect(PAGE_REQUESTS.pitch.has('answer.submit')).toBe(false);
+    });
+
+    it('refuses a card.upsert whose card breaks a limit', () => {
+        const parsed = agentEvent.safeParse({ type: 'card.upsert', card: { ...exampleCard, title: 'x'.repeat(71) } });
+        expect(parsed.success).toBe(false);
+        expect(parsed.error?.issues[0]?.path).toEqual(['card', 'title']);
+    });
+
+    it('takes a pin on the card as a comment anchor', () => {
+        const pin = {
+            type: 'comment.create',
+            anchor: { target: 'card', pin: { x: 0.4, y: 0.9 } },
+            intent: 'wrong',
+            text: 'The ask is wrong'
+        };
+        expect(pageRequest.parse(pin)).toMatchObject({ anchor: { target: 'card', pin: { x: 0.4, y: 0.9 } } });
+        expect(pageRequest.safeParse({ ...pin, anchor: { target: 'card', pin: { x: 1.2, y: 0 } } }).success).toBe(false);
+    });
+});
+
+describe('the "Also make a pitch card" flag', () => {
+    it.each(['proposal.accept', 'ask.done'] as const)('rides %s when ticked, and is off when left out', (type) => {
+        expect(pageRequest.parse({ type, pitchCard: true })).toEqual({ type, pitchCard: true });
+        expect(pageRequest.parse({ type })).toEqual({ type, pitchCard: false });
+    });
+
+    it('reads closing events logged before the flag existed as no card', () => {
+        expect(loggedEvent.parse(loggedSamples['proposal.accept'])).toMatchObject({ pitchCard: false });
+        expect(loggedEvent.parse(loggedSamples['ask.done'])).toMatchObject({ pitchCard: false });
+        expect(loggedEvent.parse({ ...at, type: 'ask.done', context: '', pitchCard: true })).toMatchObject({ pitchCard: true });
     });
 });

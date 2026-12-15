@@ -6,7 +6,7 @@
     "useIgnoreFile": true
   },
   "files": {
-    "includes": ["**", "!openspec"]
+    "includes": ["**", "!openspec", "!docs/pitch-cards/src"]
   },
   "formatter": {
     "indentStyle": "space",
@@ -69,6 +69,18 @@
       }
     }
   },
+  "overrides": [
+    {
+      "includes": ["src/server/pitch/**/*.tsx"],
+      "linter": {
+        "rules": {
+          "correctness": {
+            "useJsxKeyInIterable": "off"
+          }
+        }
+      }
+    }
+  ],
   "assist": {
     "actions": {
       "source": {

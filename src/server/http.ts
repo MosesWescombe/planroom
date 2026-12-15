@@ -12,6 +12,7 @@ import type { Patch, PlanListing, StreamMessage, View } from '../shared/view.js'
 import { RejectedError } from './draft.js';
 import { isErrno } from './fsutil.js';
 import { ChangeLockedError } from './lock.js';
+import type { DrawnCard } from './pitch/draw.js';
 import { listPlans, listPlansElsewhere, otherRepos } from './plans.js';
 import { plansDirOf } from './registry.js';
 import { PlanViewer } from './viewer.js';
@@ -46,6 +47,10 @@ export interface ServedPlan {
     reviewSearch?(round: number | undefined, query: string, definition?: boolean): Promise<unknown>;
     /** What one folder of a review round's commit holds. */
     reviewFolder?(round: number | undefined, folder: string): Promise<unknown>;
+    /** Keep a plan's write-up as the page drew it on submit, for its copy in ~/Planroom. */
+    saveWriteUp?(html: string): Promise<void>;
+    /** A pitch's card as it stands, drawn: the PNG the page previews and its marked parts. */
+    drawCard?(): Promise<{ version: number; drawn: DrawnCard }>;
 }
 
 export interface PageServer {
@@ -403,6 +408,55 @@ export async function startPageServer(options: PageServerOptions): Promise<PageS
             await fs.mkdir(assetsDir, { recursive: true });
             await fs.writeFile(join(assetsDir, name), req.body, { flag: 'wx' });
             res.json({ asset: name });
+        } catch (error) {
+            sendError(res, error);
+        }
+    });
+
+    // The write-up as the page drew it on submit; a read-only plan has no session to keep it.
+    router.post('/api/writeup', needsPlan, express.text({ type: 'text/html', limit: '50mb' }), async (req, res) => {
+        const plan = planOf(res);
+        if (!plan.saveWriteUp || plan instanceof PlanViewer) {
+            res.status(409).json({ error: 'this plan is open read-only' });
+            return;
+        }
+        if (typeof req.body !== 'string' || req.body.length === 0) {
+            res.status(415).json({ error: 'send the write-up as text/html' });
+            return;
+        }
+        try {
+            await plan.saveWriteUp(req.body);
+            res.json({ saved: true });
+        } catch (error) {
+            sendError(res, error);
+        }
+    });
+
+    /** The pitch's card drawing, or a 404 on a page that shows no card. */
+    const drawnCard = async (res: Response) => {
+        const plan = planOf(res);
+        if (!plan.drawCard) throw new RejectedError([{ path: '', message: 'this page shows no pitch card' }], 404);
+        return plan.drawCard();
+    };
+
+    // The card's PNG, exactly as Copy and Download file it.
+    router.get('/api/card.png', needsPlan, async (_req, res) => {
+        try {
+            const { version, drawn } = await drawnCard(res);
+            res.setHeader('Cache-Control', 'no-store');
+            res.setHeader('X-Card-Version', String(version));
+            res.type('image/png').send(Buffer.from(drawn.png));
+        } catch (error) {
+            sendError(res, error);
+        }
+    });
+
+    // The card's size and marked parts, so the page can name the part under a pin as it drops it.
+    router.get('/api/card', needsPlan, async (_req, res) => {
+        try {
+            const { version, drawn } = await drawnCard(res);
+            res.setHeader('Cache-Control', 'no-store');
+            res.json({ version, width: drawn.width, height: drawn.height, parts: drawn.parts });
         } catch (error) {
             sendError(res, error);
         }

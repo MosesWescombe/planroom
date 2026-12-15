@@ -185,6 +185,7 @@ const SCOPE_TITLES: Record<ThreadScope, string> = {
     writeup: 'On the write-up',
     proposal: 'On the proposal',
     review: 'On the review',
+    card: 'Pins on the card',
     message: 'Messages to the agent'
 };
 
@@ -194,6 +195,7 @@ const DIALOG_TITLES: Record<ThreadScope, string> = {
     writeup: 'Comment on the write-up',
     proposal: 'Comment on the proposal',
     review: 'Comment on the review',
+    card: 'Comment on the card',
     message: 'Message to the agent'
 };
 
@@ -236,7 +238,7 @@ const PanelThread = memo(function PanelThread({ id, scope }: { id: string; scope
 const Comments = memo(function Comments() {
     const groups = useSelector((view) => {
         const threads = Object.values(view.threads).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
-        const order: ThreadScope[] = ['interrogate', 'writeup', 'proposal', 'review', 'message'];
+        const order: ThreadScope[] = ['card', 'interrogate', 'writeup', 'proposal', 'review', 'message'];
         return order
             .map((scope) => ({
                 scope,

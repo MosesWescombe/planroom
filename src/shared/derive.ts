@@ -435,7 +435,7 @@ export function decisionRows(state: Pick<SessionState, 'questions' | 'phases'>):
 
 // ---------------------------------------------------------------- comments
 
-export type ThreadScope = 'interrogate' | 'writeup' | 'proposal' | 'review' | 'message';
+export type ThreadScope = 'interrogate' | 'writeup' | 'proposal' | 'review' | 'card' | 'message';
 
 /** Where a comment on text outside any card (`tab:<name>`) is filed, by its tab; any other tab is Phase 1. */
 const TAB_SCOPES: Partial<Record<string, ThreadScope>> = {
@@ -451,11 +451,12 @@ const TAB_SCOPES: Partial<Record<string, ThreadScope>> = {
  * Which phase a thread belongs to, from its anchor target:
  * `question:Q-1`, `qblock:Q-1:0` and `understanding` are Phase 1,
  * `section:s1` and `block:b1` are the write-up, `file:<path>` is the proposal, a review's `slide:`, `page:`, `item:`
- * and `comment:`, and its blocks, are the review, and `tab:<name>` goes with its tab.
+ * and `comment:`, and its blocks, are the review, `card` is a pin on a pitch card, and `tab:<name>` goes with its tab.
  */
 export function threadScope(thread: Pick<ThreadRecord, 'kind' | 'anchor'>, kind: SessionKind = 'plan'): ThreadScope {
     if (thread.kind === 'message' || !thread.anchor) return 'message';
     const target = thread.anchor.target;
+    if (target === 'card') return 'card';
     if (target.startsWith('tab:')) return TAB_SCOPES[target.slice(4)] ?? 'interrogate';
     if (
         target.startsWith('slide:') ||
@@ -574,7 +575,7 @@ export function checkCommand(state: Pick<SessionState, 'changeId' | 'format' | '
 
 /** How ending the session now reads: Cancel until the proposal has validated, Finish from then on. */
 export function endHow(state: Pick<SessionState, 'phases'> & { kind?: SessionKind }): 'cancelled' | 'finished' {
-    return state.kind === 'review' || state.phases.proposalUnlocked ? 'finished' : 'cancelled';
+    return state.kind === 'review' || state.kind === 'pitch' || state.phases.proposalUnlocked ? 'finished' : 'cancelled';
 }
 
 /** True once the proposal is accepted or the user ended the session: it then takes no more edits. */

@@ -1,0 +1,241 @@
+@import url("https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,500;6..72,600&display=swap");
+
+/* Planroom's light theme tokens, from src/ui/theme.ts. */
+:root {
+    --paper: #f6f4ee;
+    --surface: #fffefb;
+    --sunken: #efece4;
+    --raised: #e9e5db;
+    --line: #e2ddd2;
+    --line-strong: #cfc8ba;
+    --ink: #1d1c1a;
+    --ink-2: #4a4740;
+    --muted: #6b675e;
+    --accent: #2b5a8c;
+    --accent-soft: #e6edf5;
+    --accent-wash: #f2f6fa;
+    --accent-text: #1f4670;
+    --agent: #a5561a;
+    --agent-soft: #f8ebdd;
+    --agent-text: #8a4512;
+    --font-display: "Newsreader", Georgia, serif;
+    --font-ui: "IBM Plex Sans", system-ui, sans-serif;
+    --font-mono: "IBM Plex Mono", ui-monospace, monospace;
+
+    /* Kind colours: one per proposal kind. */
+    --feature: #1f4670;
+    --feature-bg: #e6edf5;
+    --refactor: #6a3279;
+    --refactor-bg: #f1e7f3;
+    --tooling: #0b5e5e;
+    --tooling-bg: #dff0ee;
+    --fix: #8a4512;
+    --fix-bg: #f8ebdd;
+    --process: #5e4800;
+    --process-bg: #f5eccf;
+}
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+html,
+body {
+    background: var(--paper);
+}
+
+body {
+    font-family: var(--font-ui);
+    color: var(--ink);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+}
+
+code {
+    font-family: var(--font-mono);
+    font-size: 0.86em;
+    padding: 0.08em 0.35em;
+    border-radius: 4px;
+    background: var(--sunken);
+}
+
+/* ---------- Card frame ---------- */
+
+.card {
+    width: 960px;
+    background: var(--surface);
+    position: relative;
+    overflow: hidden;
+}
+
+.card.edge::before {
+    content: "";
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 6px;
+    background: var(--k);
+}
+
+.feature {
+    --k: var(--feature);
+    --kbg: var(--feature-bg);
+}
+.refactor {
+    --k: var(--refactor);
+    --kbg: var(--refactor-bg);
+}
+.tooling {
+    --k: var(--tooling);
+    --kbg: var(--tooling-bg);
+}
+.fix {
+    --k: var(--fix);
+    --kbg: var(--fix-bg);
+}
+.process {
+    --k: var(--process);
+    --kbg: var(--process-bg);
+}
+
+/* ---------- Header pieces ---------- */
+
+.kind {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 10px 4px 8px;
+    border-radius: 999px;
+    background: var(--kbg);
+    color: var(--k);
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    line-height: 1.2;
+}
+
+.kind svg {
+    width: 14px;
+    height: 14px;
+}
+
+.meta {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+.title {
+    font-family: var(--font-display);
+    font-weight: 500;
+    font-size: 36px;
+    line-height: 1.12;
+    letter-spacing: -0.01em;
+    color: var(--ink);
+}
+
+.pitch {
+    font-size: 17.5px;
+    line-height: 1.5;
+    color: var(--ink-2);
+}
+
+.label {
+    font-size: 11.5px;
+    font-weight: 600;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+
+ul.points {
+    list-style: none;
+    display: grid;
+    gap: 7px;
+}
+
+ul.points li {
+    position: relative;
+    padding-left: 16px;
+    font-size: 15.5px;
+    line-height: 1.45;
+}
+
+ul.points li::before {
+    content: "";
+    position: absolute;
+    left: 2px;
+    top: 0.62em;
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--line-strong);
+}
+
+/* ---------- Assessment pips ---------- */
+
+.pips {
+    display: inline-flex;
+    gap: 3px;
+}
+
+.pips i {
+    display: block;
+    width: 16px;
+    height: 7px;
+    border-radius: 2px;
+    background: var(--line);
+}
+
+.pips.impact i.on {
+    background: var(--accent);
+}
+.pips.effort i.on {
+    background: var(--ink-2);
+}
+.pips.risk i.on {
+    background: var(--agent);
+}
+
+/* ---------- Chips ---------- */
+
+.chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 3px 9px;
+    border: 1px solid var(--line-strong);
+    border-radius: 6px;
+    font-size: 13px;
+    color: var(--ink-2);
+    background: var(--surface);
+    line-height: 1.4;
+}
+
+/* ---------- Footer ---------- */
+
+.foot {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    font-size: 12.5px;
+    color: var(--muted);
+}
+
+.foot .logo {
+    width: 18px;
+    height: 18px;
+    flex: none;
+}
+
+.foot b {
+    font-weight: 600;
+    color: var(--ink-2);
+}
+
+.foot .sep {
+    color: var(--line-strong);
+}

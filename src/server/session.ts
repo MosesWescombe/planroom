@@ -1,9 +1,11 @@
 import { existsSync, promises as fs } from 'node:fs';
 import { dirname, join } from 'node:path';
+import isEqual from 'lodash/isEqual.js';
 import sortBy from 'lodash/sortBy.js';
 import { checkCommand, currentPhase, isReadOnly, orderedQuestions } from '../shared/derive.js';
 import { type LoggedEvent, type NewLoggedEvent, pageRequest } from '../shared/events.js';
 import { toIssues } from '../shared/issues.js';
+import type { PitchCard, PitchSource } from '../shared/pitch.js';
 import type { QuestionRecord } from '../shared/questions.js';
 import type { ValidationRecord } from '../shared/records.js';
 import {
@@ -29,15 +31,17 @@ import { checkMarkdownPlan, scanChangeFolder, watchChangeFolder } from './change
 import { declares } from './declarations.js';
 import { type ChannelNotifier, EventDelivery, type WaitResult } from './delivery.js';
 import { Draft, RejectedError } from './draft.js';
-import { writeAtomic } from './fsutil.js';
+import { readIfExists, writeAtomic } from './fsutil.js';
+import { itemName, type Library, localDate } from './library.js';
 import { buildLineIndex } from './lineIndex.js';
 import { acquireLock, releaseLock, releaseLockSync, updateLock } from './lock.js';
 import type { OpenSpecRunner } from './openspec.js';
 import { applyPageRequest } from './pageApply.js';
+import { type CardDrawer, type DrawnCard, partAt } from './pitch/draw.js';
 import { postRound } from './posting.js';
 import { readPreferences, writePreferences } from './preferences.js';
 import { freshReview, nextRound, type ResolvedTarget, type ReviewHost, resolveTarget } from './review.js';
-import { askDir, ignoreInGit, LOCAL_FILES, planroomDir, reviewDir, SessionStore } from './store.js';
+import { askDir, ignoreInGit, LOCAL_FILES, pitchDir, planroomDir, reviewDir, SessionStore, WRITE_UP_FILE } from './store.js';
 import { describeWork, followsAgent, PHASE_WORK, REVIEW_WORK, type Work } from './work.js';
 import { ensureWorktree, fileAt, filePatch, GitError, git, removeWorktree } from './worktree.js';
 
@@ -76,6 +80,22 @@ export interface AskOptions {
     title?: string;
     /** The repo-relative `.md` file the transcript is written to when the user sends their answers. */
     output?: string;
+    cli: OpenSpecRunner;
+    now?: () => Date;
+}
+
+/** What `Session.openPitch` needs: the repo, the pitch's id, the card for a new pitch, and how to draw and file it. */
+export interface PitchOptions {
+    repoRoot: string;
+    pitchId: string;
+    /** The card a new pitch opens with. A pitch that exists keeps its own until `setCard`. */
+    card?: PitchCard;
+    /** The plan or ask the card sums up. */
+    from?: PitchSource;
+    /** Draws the card; loaded once per process, on first use. */
+    drawer: () => Promise<CardDrawer>;
+    /** ~/Planroom, where Copy and Download file the card. */
+    library: Library;
     cli: OpenSpecRunner;
     now?: () => Date;
 }
@@ -212,6 +232,8 @@ export function viewOf(state: SessionState, live: LiveFields): View {
         notes,
         pages,
         ticks,
+        pitch,
+        filedOn,
         quiz
     } = state;
     return {
@@ -242,6 +264,8 @@ export function viewOf(state: SessionState, live: LiveFields): View {
         notes,
         pages,
         ticks,
+        pitch,
+        filedOn,
         quiz,
         ...live
     };
@@ -281,6 +305,12 @@ export class Session {
     private preferences: ReviewPreferences | undefined;
     /** The Post in flight, if any. */
     private posting: Promise<void> | undefined;
+    /** ~/Planroom: a pitch files its card there on export, and a plan its copy on accept. Unset: nothing is filed. */
+    library: Library | undefined;
+    /** Draws a pitch's card. */
+    private drawer: (() => Promise<CardDrawer>) | undefined;
+    /** A pitch's card as last drawn, by card version, so the preview, a pin and an export share one drawing. */
+    private drawn: { version: number; card: Promise<DrawnCard> } | undefined;
     /** Releases the lock synchronously if the process exits with the session still open. */
     private readonly exitHandler = () => releaseLockSync(this.store.lockFile);
     readonly delivery: EventDelivery;
@@ -363,6 +393,28 @@ export class Session {
     }
 
     /**
+     * Open or resume a pitch in `.planroom/pitches/<pitchId>/`, which needs no `openspec/` and whose `.planroom/` ignores
+     * itself in git. A new pitch opens with `card`. A resumed one is as it was left, with its comments: `setCard`
+     * replaces its card, and `reopenPitch` makes one the user ended editable again.
+     */
+    static async openPitch(options: PitchOptions): Promise<{ session: Session; resumed: boolean }> {
+        const { repoRoot, pitchId, card, from } = options;
+        checkId(pitchId, 'pitchId', 'split-app-css');
+        const dir = pitchDir(repoRoot, pitchId);
+        if (!card && !existsSync(join(dir, 'state.json')))
+            throw new RejectedError([{ path: 'card', message: `${pitchId} is a new pitch: send its card` }], 400);
+        await ignoreInGit(join(repoRoot, '.planroom'));
+        const opened = await Session.start(options, dir, new SessionStore(dir), (now) => ({
+            ...emptyState(pitchId, card?.title ?? pitchId, now),
+            kind: 'pitch',
+            pitch: card ? { card, version: 1, ...(from ? { from } : {}) } : null
+        }));
+        opened.session.drawer = options.drawer;
+        opened.session.library = options.library;
+        return opened;
+    }
+
+    /**
      * Open or resume a review in `.planroom/reviews/<id>/`, which needs no `openspec/` and whose `.planroom/` ignores
      * itself in git. A new review starts at round 1 of the resolved target. `syncReview` then brings it up to date.
      */
@@ -436,6 +488,19 @@ export class Session {
      * has their answers to read first. Resolves with whether the ask takes questions.
      */
     reopenAsk(): Promise<boolean> {
+        return this.reopenEnded('Reopened for more questions');
+    }
+
+    /**
+     * Make a pitch the user ended editable again, once its `session.end` has reached the agent, the same way as
+     * `reopenAsk`. Resolves with whether the pitch takes changes.
+     */
+    reopenPitch(): Promise<boolean> {
+        return this.reopenEnded('Reopened the card');
+    }
+
+    /** Reopen an ended ask or pitch whose end the agent has had, noting `title`. Resolves with whether it is open. */
+    private reopenEnded(title: string): Promise<boolean> {
         return this.exclusive(async () => {
             const { ended, ...phases } = this.state.phases;
             if (!ended) return true;
@@ -446,11 +511,130 @@ export class Session {
             const draft = new Draft(this.state, this.nowIso());
             draft.state.agentCursor = this.delivery.agentCursor;
             draft.setPhases(phases);
-            draft.note({ title: 'Reopened for more questions' });
+            draft.note({ title });
             await this.store.saveState(draft.state);
             this.commit(draft);
             return true;
         });
+    }
+
+    /**
+     * Replace a pitch's card, bumping its version, when the agent opens it again with a card or from a saved source.
+     * `filedOn` is the day a saved card was first filed, so exporting it again replaces the same item in ~/Planroom.
+     */
+    setCard(card: PitchCard, options: { from?: PitchSource; filedOn?: string } = {}): Promise<void> {
+        return this.exclusive(async () => {
+            const previous = this.state.pitch;
+            const from = options.from ?? previous?.from;
+            const filedOn = this.state.filedOn ?? options.filedOn ?? null;
+            if (previous && isEqual(previous.card, card) && isEqual(previous.from, from) && filedOn === this.state.filedOn)
+                return;
+            const draft = new Draft(this.state, this.nowIso());
+            draft.setPitch({ card, version: (previous?.version ?? 0) + 1, ...(from ? { from } : {}) });
+            if (filedOn && filedOn !== this.state.filedOn) draft.setFiledOn(filedOn);
+            if (!isEqual(previous?.card, card))
+                draft.note({ title: previous ? 'Redrew the card' : 'Drew the card', detail: card.layout });
+            await this.store.saveState(draft.state);
+            this.commit(draft);
+        });
+    }
+
+    /**
+     * A pitch's card as it stands, drawn once per version: the page's preview, the picture a pin carries and the PNG an
+     * export files are all this drawing. Refused before the agent has sent a card.
+     */
+    async drawCard(): Promise<{ version: number; drawn: DrawnCard }> {
+        const pitch = this.state.pitch;
+        if (!pitch || !this.drawer)
+            throw new RejectedError([{ path: '', message: 'This pitch has no card yet: wait for the agent to send one' }], 409);
+        const { version } = pitch;
+        if (this.drawn?.version !== version) {
+            const meta = { id: this.changeId, date: localDate(new Date(this.state.createdAt)) };
+            const card = this.drawer().then((drawer) => drawer.draw(pitch.card, meta));
+            // A failed drawing is not kept, so the next request draws again.
+            card.catch(() => {
+                if (this.drawn?.card === card) this.drawn = undefined;
+            });
+            this.drawn = { version, card };
+        }
+        return { version, drawn: await this.drawn.card };
+    }
+
+    /**
+     * What a pin on the card carries to the agent: the part under the spot, when the drawing marks one there, and the
+     * card picture the user pinned, saved as an asset. Empty when there is no card to pin, which the request refuses.
+     */
+    private async pinContext(spot: { x: number; y: number }): Promise<{ part?: string; picture?: string }> {
+        if (this.state.kind !== 'pitch' || !this.state.pitch) return {};
+        const { version, drawn } = await this.drawCard();
+        const picture = `card-v${version}.png`;
+        const file = join(this.store.assetsDir, picture);
+        if (!existsSync(file)) {
+            await fs.mkdir(this.store.assetsDir, { recursive: true });
+            await writeAtomic(file, drawn.png);
+        }
+        const part = partAt(drawn.parts, spot)?.label;
+        return { ...(part ? { part } : {}), picture };
+    }
+
+    /**
+     * File a pitch's card and its source in ~/Planroom for a Copy or Download, keeping the day it was first filed so a
+     * later export replaces the same item. Says where it went, or why it could not be filed, for the `card.export` event.
+     */
+    private async fileCard(draft: Draft): Promise<{ file?: string; fileError?: string }> {
+        try {
+            const pitch = draft.state.pitch;
+            if (!pitch || !this.library) throw new Error('this Planroom has no ~/Planroom folder to file it in');
+            const { drawn } = await this.drawCard();
+            const filedOn = draft.state.filedOn ?? localDate(this.clock());
+            const name = itemName(filedOn, this.clock(), this.repoRoot, this.changeId);
+            const paths = await this.library.fileCard(name, drawn.png, {
+                planroom: 'pitch-card',
+                version: 1,
+                repo: this.repoRoot,
+                pitchId: this.changeId,
+                filedOn,
+                card: pitch.card,
+                ...(pitch.from ? { from: pitch.from } : {})
+            });
+            if (draft.state.filedOn !== filedOn) draft.setFiledOn(filedOn);
+            return { file: paths.png };
+        } catch (error) {
+            return {
+                fileError: `The card could not be filed in ~/Planroom: ${error instanceof Error ? error.message : String(error)}`
+            };
+        }
+    }
+
+    /**
+     * Keep a plan's write-up as the page drew it on submit, replacing the last one, so accepting the plan can file a
+     * readable copy in ~/Planroom. Only a plan has a write-up.
+     */
+    async saveWriteUp(html: string): Promise<void> {
+        if (this.state.kind !== 'plan')
+            throw new RejectedError([{ path: '', message: 'Only a plan has a write-up to save' }], 409);
+        await writeAtomic(join(this.store.dir, WRITE_UP_FILE), html);
+    }
+
+    /**
+     * Copy an accepted plan into ~/Planroom: its files, and the write-up saved on submit when there is one. Keeps the day
+     * it was first filed, so accepting it again replaces the same copy. Says where it went, or why it could not be
+     * copied, for the `proposal.accept` event; with no library, nothing is copied and nothing is said.
+     */
+    private async copyPlan(draft: Draft): Promise<{ copy?: string; copyError?: string }> {
+        if (!this.library) return {};
+        try {
+            const filedOn = draft.state.filedOn ?? localDate(this.clock());
+            const name = itemName(filedOn, this.clock(), this.repoRoot, this.changeId);
+            const writeUp = await readIfExists(join(this.store.dir, WRITE_UP_FILE));
+            const copy = await this.library.copyPlan(name, this.changeDir, writeUp);
+            if (draft.state.filedOn !== filedOn) draft.setFiledOn(filedOn);
+            return { copy };
+        } catch (error) {
+            return {
+                copyError: `The plan could not be copied to ~/Planroom: ${error instanceof Error ? error.message : String(error)}`
+            };
+        }
     }
 
     /** Point an ask's transcript at `output` from now on. */
@@ -772,10 +956,13 @@ export class Session {
                 throw new RejectedError([{ path: 'type', message: this.host.access.problem ?? 'Posting is not set up' }], 409);
             const code = parsed.data.type === 'note.save' ? await this.codeAt(parsed.data.anchor) : undefined;
             const retarget = parsed.data.type === 'review.retarget' ? await this.pullRequestFor(parsed.data.pr) : undefined;
+            const spot = parsed.data.type === 'comment.create' ? parsed.data.anchor.pin : undefined;
+            const pin = spot ? await this.pinContext(spot) : undefined;
             const draft = new Draft(this.state, this.nowIso());
             const outcome = applyPageRequest(draft, parsed.data, this.revisions, {
                 ...(code ? { code } : {}),
-                ...(retarget ? { retarget } : {})
+                ...(retarget ? { retarget } : {}),
+                ...(pin ? { pin } : {})
             });
             if (outcome.preferences && this.host) {
                 const preferences = reviewPreferences.parse({ ...this.preferences, ...outcome.preferences });
@@ -785,6 +972,8 @@ export class Session {
             }
             let sent = outcome.event;
             if (sent?.type === 'ask.done') sent = { ...sent, ...(await this.writeOutput(draft.state.output, sent.context)) };
+            if (sent?.type === 'card.export') sent = { ...sent, ...(await this.fileCard(draft)) };
+            if (sent?.type === 'proposal.accept') sent = { ...sent, ...(await this.copyPlan(draft)) };
             const event = sent ? this.stamp(sent, draft.now) : undefined;
             if (event) draft.state.lastEvent = event;
             if (outcome.revision) await this.store.saveRevision(outcome.revision);

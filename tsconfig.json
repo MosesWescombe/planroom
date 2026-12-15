@@ -3,6 +3,8 @@
   "compilerOptions": {
     "esModuleInterop": true,
     "isolatedModules": true,
+    "jsx": "react-jsx",
+    "jsxImportSource": "satori/jsx",
     "lib": ["es2024", "DOM", "DOM.Iterable"],
     "module": "NodeNext",
     "moduleDetection": "force",
@@ -20,6 +22,7 @@
     "src/shared",
     "src/server",
     "src/test/fixtures.ts",
+    "src/test/pitchCards.ts",
     "src/test/serverHelpers.ts",
     "vite.config.mts",
     "vite.cli.config.mts"

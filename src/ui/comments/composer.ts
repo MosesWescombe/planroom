@@ -8,6 +8,8 @@ export interface Composition {
     intent: CommentIntent;
     /** Viewport position of the selection, for placing the composer next to it. */
     at?: SelectionBox;
+    /** What the composer says the comment is on, in place of the anchor's own description, e.g. "Pin 2 on the ask". */
+    label?: string;
 }
 
 let current: Composition | undefined;

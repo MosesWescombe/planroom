@@ -108,6 +108,11 @@ When the user is done they send their answers, and `planroom_wait` returns `ask.
 question, answer and thread as Markdown; `file` is the `output` it was written to, or `fileError` says why it could not
 be. The ask is read-only and its page closes: carry on with your work from the answers, without waiting again.
 
+When `ask.done` has `pitchCard: true`, the user ticked "Also make a pitch card". Load the planroom-pitch skill, draft a
+card from what the ask settled, and open it with `planroom_pitch`, passing `from: { kind: "ask", id: "<ask-id>" }`. If
+the `planroom-pitch` tools are missing, tell the user the pitch card server is off and make no card. With
+`pitchCard: false`, make no card.
+
 To ask more on the same topic later, call `planroom_ask` with the same `askId`. It reopens with the earlier questions
 and answers, and its `cursor` is past them. If it returns `sent: true` instead, you never had that `ask.done`: the ask
 stays read-only, so `planroom_wait` from `cursor` for it, then call `planroom_ask` again to ask more.

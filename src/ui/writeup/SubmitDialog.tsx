@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { outstandingItems, phase1Gate } from '../../shared/derive';
 import type { Outstanding } from '../../shared/records';
 import { planDir } from '../../shared/state';
+import { saveWriteUp } from '../api';
 import { CheckIcon, WarningIcon } from '../components/icons';
 import { Modal } from '../components/Modal';
+import { buildHtml } from '../exportHtml';
 import { deepEqual, useSelector } from '../store';
 import { quietly, useActions, useBusy } from '../ui';
 
@@ -21,6 +23,20 @@ function targetOf(item: Outstanding): string {
     }
 }
 
+/**
+ * Save the write-up on screen as a standalone page, for the plan's copy in ~/Planroom once it is accepted. Never stops
+ * the submit: when it fails, the user is told the copy will have no write-up.
+ */
+async function keepWriteUp(notify: (text: string) => void): Promise<void> {
+    const main = document.getElementById('main');
+    if (!main) return;
+    try {
+        await saveWriteUp(await buildHtml(main));
+    } catch {
+        notify('The write-up could not be saved, so the copy in ~/Planroom will have the plan files only.');
+    }
+}
+
 /** Submit: blocked while items are outstanding (unless "Submit anyway"), then ready. Submitting opens the Proposal tab. */
 export function SubmitDialog({ onClose }: { onClose: () => void }) {
     const view = useSelector(
@@ -35,7 +51,7 @@ export function SubmitDialog({ onClose }: { onClose: () => void }) {
         }),
         deepEqual
     );
-    const { send, goTo, setTab, setPanelTab } = useActions();
+    const { send, goTo, setTab, setPanelTab, notify } = useActions();
     const [anyway, setAnyway] = useState(false);
     const [validate, setValidate] = useState(true);
     const [busy, track] = useBusy();
@@ -147,13 +163,15 @@ export function SubmitDialog({ onClose }: { onClose: () => void }) {
                     onClick={() =>
                         quietly(
                             track(
-                                send({
-                                    type: 'phase.submit',
-                                    changeId: view.changeId,
-                                    revision: view.revision,
-                                    validate,
-                                    anyway: anyway || undefined
-                                })
+                                keepWriteUp(notify).then(() =>
+                                    send({
+                                        type: 'phase.submit',
+                                        changeId: view.changeId,
+                                        revision: view.revision,
+                                        validate,
+                                        anyway: anyway || undefined
+                                    })
+                                )
                             ).then(() => {
                                 onClose();
                                 setTab('proposal');

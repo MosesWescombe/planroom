@@ -30,7 +30,12 @@ const PAGE_SIZE = 50;
  * Events the agent only notes, so they never wake it on their own: a wait returns them with the next event that does,
  * or when it times out, and a push sends them just ahead of that event.
  */
-const QUIET: ReadonlySet<LoggedEventType> = new Set<LoggedEventType>(['checklist.tick', 'assumption.confirm']);
+const QUIET: ReadonlySet<LoggedEventType> = new Set<LoggedEventType>([
+    'checklist.tick',
+    'assumption.confirm',
+    'layout.pick',
+    'card.export'
+]);
 
 /**
  * The page event log as the agent consumes it: read by cursor, so delivery is

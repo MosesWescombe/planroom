@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 import type { Revision } from '../../shared/revisions';
 import { revisionMeta } from '../../shared/revisions';
 import { blockRecord, commentThread, NOW, questionRecord, sectionRecord } from '../../test/fixtures';
-import { defined, instance, makeView, posted, renderWith, storeWith } from '../../test/harness';
+import { defined, instance, makeView, posted, renderWith, savedWriteUps, storeWith } from '../../test/harness';
 import { writeSetting } from '../local';
 import { diffRevisions } from './revisions';
 import { SubmitDialog } from './SubmitDialog';
@@ -274,6 +274,17 @@ describe('the submit dialog', () => {
         expect(validate).toBeChecked();
         await userEvent.setup().click(within(dialog).getByRole('button', { name: 'Submit & propose' }));
         await waitFor(() => expect(posted).toEqual([{ type: 'phase.submit', changeId: 'add-x', revision: 3, validate: true }]));
+    });
+
+    it('submitting saves the write-up as a standalone page first, for the copy in ~/Planroom', async () => {
+        document.body.insertAdjacentHTML('beforeend', '<main id="main"><h1>Add X</h1><p>The write-up</p></main>');
+        renderWith(storeWith(writeupView({ reviewed: true })), <SubmitDialog onClose={() => undefined} />, 'writeup');
+        await userEvent.setup().click(screen.getByRole('button', { name: 'Submit & propose' }));
+        await waitFor(() => expect(posted).toHaveLength(1));
+        expect(savedWriteUps).toHaveLength(1);
+        expect(savedWriteUps[0]).toMatch(/^<!doctype html>/);
+        expect(savedWriteUps[0]).toContain('The write-up');
+        document.getElementById('main')?.remove();
     });
 
     it('a Markdown plan: names the plan file it writes, with no strict validation to choose', async () => {

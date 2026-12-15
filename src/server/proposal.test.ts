@@ -1,5 +1,5 @@
-import { mkdir, readFile, writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -19,6 +19,7 @@ import {
     upsert
 } from '../test/serverHelpers.js';
 import { RejectedError } from './draft.js';
+import { Library } from './library.js';
 import { openSpecCli } from './openspec.js';
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url));
@@ -391,5 +392,73 @@ describe('the real OpenSpec CLI', () => {
         const outcome = await cli.validate(CHANGE, true);
         expect(outcome.passed).toBe(false);
         expect(outcome.issues.length).toBeGreaterThan(0);
+    });
+});
+
+describe('the copy of an accepted plan in ~/Planroom', () => {
+    /** A validated plan whose session files into a library in a throwaway home folder. */
+    async function filing() {
+        const h = await submitted();
+        await h.session.emit({ events: [{ type: 'proposal.ready' }] });
+        await h.session.settled();
+        const home = await tempRepo();
+        h.session.library = new Library(home);
+        const copy = join(home, 'Planroom', `2026-09-29 ${basename(h.repo)} ${CHANGE}`);
+        return { ...h, home, copy };
+    }
+
+    /** The files in a folder and its subfolders, as paths relative to it. */
+    async function filesIn(dir: string): Promise<string[]> {
+        return (await readdir(dir, { recursive: true, withFileTypes: true }))
+            .filter((entry) => entry.isFile())
+            .map((entry) => join(entry.parentPath.slice(dir.length + 1), entry.name))
+            .sort();
+    }
+
+    it('keeps the write-up saved on submit, replacing it on a second submit', async () => {
+        const { session } = await filing();
+        await session.saveWriteUp('<!doctype html><p>first</p>');
+        await session.saveWriteUp('<!doctype html><p>second</p>');
+        expect(await readFile(join(session.store.dir, 'write-up.html'), 'utf8')).toBe('<!doctype html><p>second</p>');
+        expect(await readFile(join(session.store.dir, '.gitignore'), 'utf8')).toContain('write-up.html');
+    });
+
+    it('accepting copies the plan files and the write-up, and tells the agent where, with the pitch card flag', async () => {
+        const { session, copy, repo } = await filing();
+        await session.saveWriteUp('<!doctype html><p>write-up</p>');
+        const ack = await session.handlePage({ type: 'proposal.accept', pitchCard: true });
+        expect((await session.wait(defined(ack.seq) - 1, 1)).events[0]).toMatchObject({
+            type: 'proposal.accept',
+            pitchCard: true,
+            copy
+        });
+        const planFiles = (await filesIn(join(repo, 'openspec', 'changes', CHANGE))).filter(
+            (file) => !file.startsWith('.planroom')
+        );
+        expect(await filesIn(copy)).toEqual([...planFiles, 'write-up.html'].sort());
+        expect(await readFile(join(copy, 'write-up.html'), 'utf8')).toBe('<!doctype html><p>write-up</p>');
+        expect(session.current.filedOn).toBe('2026-09-29');
+    });
+
+    it('accepting again replaces the copy, keeping the day it was first filed', async () => {
+        const { session, copy, home, clock, repo } = await filing();
+        await session.handlePage({ type: 'proposal.accept' });
+        await session.handlePage({ type: 'session.reopen' });
+        clock.advance(2 * 24 * 60 * 60 * 1000);
+        await writeFile(join(repo, 'openspec', 'changes', CHANGE, 'proposal.md'), '# Changed\n');
+        await session.handlePage({ type: 'proposal.accept' });
+        expect(await readdir(join(home, 'Planroom'))).toEqual([basename(copy)]);
+        expect(await readFile(join(copy, 'proposal.md'), 'utf8')).toBe('# Changed\n');
+    });
+
+    it('a plan accepted with no saved write-up is copied without one', async () => {
+        const { session, copy } = await filing();
+        const ack = await session.handlePage({ type: 'proposal.accept' });
+        expect((await session.wait(defined(ack.seq) - 1, 1)).events[0]).toMatchObject({
+            type: 'proposal.accept',
+            pitchCard: false,
+            copy
+        });
+        expect(await filesIn(copy)).not.toContain('write-up.html');
     });
 });

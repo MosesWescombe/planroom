@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync, statSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -9,6 +10,7 @@ import { type ClaudeCli, claudeConfigDir, type InstallTarget, install, uninstall
 import { createPlanroom } from './server/mcp.js';
 import { openInBrowser } from './server/opener.js';
 import { findOpenSpecRoot, openSpecCli } from './server/openspec.js';
+import { copyImage } from './server/pitch/clipboard.js';
 import { listPlans } from './server/plans.js';
 import { preferencesFile } from './server/preferences.js';
 import { plansDirOf, readRegistry, registryFile, rememberRepo } from './server/registry.js';
@@ -17,17 +19,17 @@ import { PlanViewer } from './server/viewer.js';
 
 /**
  * The `planroom` command, bundled with the server into `dist/cli.js` beside the built page in `dist/ui`. `mcp` is
- * what Claude Code starts over stdio, as the planning server, with `--ask` the question server or with `--review` the
- * review server; there nothing may write to stdout except the MCP transport. The repo is the nearest directory up from
+ * what Claude Code starts over stdio, as the planning server, with `--ask` the question server, with `--review` the
+ * review server or with `--pitch` the pitch card server; there nothing may write to stdout except the MCP transport. The repo is the nearest directory up from
  * `--dir <path>` (default: the launch directory) with an `openspec/`.
  */
 
 const USAGE = `Usage: planroom <command> [--dir <path>]
 
 Commands:
-  mcp [--ask|--review]
-                    Run the MCP server that Claude Code starts over stdio: planning, with --ask questions, or with
-                    --review reviews
+  mcp [--ask|--review|--pitch]
+                    Run the MCP server that Claude Code starts over stdio: planning, with --ask questions, with
+                    --review reviews, or with --pitch pitch cards
   open [change-id]  Open this repo's plans read-only in the browser, or one plan
   list              List the plans in every repo Planroom has run in
   install           Link the skills and agents into ~/.claude and register the MCP servers
@@ -39,6 +41,11 @@ Options:
 
 const pkgRoot = fileURLToPath(new URL('..', import.meta.url));
 const uiDir = fileURLToPath(new URL('./ui/', import.meta.url));
+/** The resvg wasm the build copies beside the CLI, and the fonts the package ships, which pitch cards are drawn with. */
+const cardAssets = {
+    wasmFile: fileURLToPath(new URL('./resvg.wasm', import.meta.url)),
+    fontsDir: fileURLToPath(new URL('../assets/fonts/', import.meta.url))
+};
 const { version }: { version: string } = JSON.parse(readFileSync(new URL('../package.json', import.meta.url), 'utf8'));
 const registry = registryFile();
 
@@ -48,6 +55,7 @@ const { values, positionals } = parseArgs({
         dir: { type: 'string' },
         ask: { type: 'boolean' },
         review: { type: 'boolean' },
+        pitch: { type: 'boolean' },
         version: { type: 'boolean' },
         help: { type: 'boolean', short: 'h' }
     }
@@ -81,15 +89,19 @@ function repo(): { repoRoot: string } {
 }
 
 /**
- * Serve the planning server, with `--ask` the question server or with `--review` the review server, over stdio until
- * Claude Code closes it. A review reads its PR host's credentials from the environment, git or the Azure CLI, on the
- * server only.
+ * Serve the planning server, with `--ask` the question server, with `--review` the review server or with `--pitch` the
+ * pitch card server, over stdio until Claude Code closes it. A review reads its PR host's credentials from the
+ * environment, git or the Azure CLI, on the server only. Cards and accepted plans are filed in ~/Planroom.
  */
 async function mcp(): Promise<void> {
     const { repoRoot } = repo();
-    if (values.ask && values.review) fail('choose --ask or --review, not both');
+    const kinds = [values.ask && 'ask', values.review && 'review', values.pitch && 'pitch'].filter(Boolean);
+    if (kinds.length > 1) fail('choose one of --ask, --review and --pitch');
     const planroom = createPlanroom({
-        kind: values.ask ? 'ask' : values.review ? 'review' : 'plan',
+        kind: values.ask ? 'ask' : values.review ? 'review' : values.pitch ? 'pitch' : 'plan',
+        home: homedir(),
+        cardAssets,
+        copyImage,
         reviewHost: async () => ({ access: await hostAccess(repoRoot), preferencesFile: preferencesFile() }),
         version,
         repoRoot,
@@ -180,23 +192,25 @@ if (values.version) {
 } else if (command === 'install') {
     install(target, claude);
     console.log(
-        `Planroom installed: skills and agents linked into ${target.configDir} from ${pkgRoot}, planroom, planroom-ask and planroom-review MCP servers registered.`
+        `Planroom installed: skills and agents linked into ${target.configDir} from ${pkgRoot}, planroom, planroom-ask, planroom-review and planroom-pitch MCP servers registered.`
     );
     if (spawnSync('openspec', ['--version']).error)
         console.log(
             'openspec is not on PATH. OpenSpec-format plans need it, pinned in the repo or from npm i -g @fission-ai/openspec.'
         );
     console.log(
-        'Running Claude Code sessions keep their old servers: reconnect planroom, planroom-ask and planroom-review in /mcp.'
+        'Running Claude Code sessions keep their old servers: reconnect planroom, planroom-ask, planroom-review and planroom-pitch in /mcp.'
     );
-    console.log('To turn planning, asking or reviewing off, disable its server in /mcp and its skill in /skills.');
+    console.log('To turn planning, asking, reviewing or pitch cards off, disable its server in /mcp and its skill in /skills.');
     if (!process.env.BITBUCKET_API_TOKEN && !process.env.AZURE_DEVOPS_EXT_PAT)
         console.log(
             'To post reviews, set BITBUCKET_API_TOKEN (scopes read:pullrequest:bitbucket and write:pullrequest:bitbucket) for Bitbucket, or sign in with az login (or set AZURE_DEVOPS_EXT_PAT, scope Code read & write) for Azure DevOps; local branches need none.'
         );
 } else if (command === 'uninstall') {
     uninstall(target, claude);
-    console.log(`Planroom uninstalled from ${target.configDir}. Plans and their records are left in place.`);
+    console.log(
+        `Planroom uninstalled from ${target.configDir}. Plans and their records are left in place, and so is ~/Planroom.`
+    );
 } else {
     console.log(USAGE);
     if (command !== undefined && command !== 'help' && !values.help) process.exit(1);

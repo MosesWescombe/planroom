@@ -1,0 +1,671 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="card.css" />
+<style>
+    .sheet {
+        width: 960px;
+        padding: 40px 40px 36px;
+        background: var(--paper);
+    }
+    .sheet h1 {
+        font-family: var(--font-display);
+        font-weight: 500;
+        font-size: 32px;
+        line-height: 1.1;
+    }
+    .sheet .sub {
+        margin-top: 8px;
+        font-size: 15px;
+        color: var(--ink-2);
+        max-width: 760px;
+    }
+    .anatomy {
+        margin-top: 18px;
+        display: flex;
+        gap: 6px;
+        align-items: center;
+        font-size: 13px;
+        flex-wrap: wrap;
+    }
+    .anatomy span {
+        flex: none;
+        white-space: nowrap;
+        padding: 4px 10px;
+        border-radius: 6px;
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+    }
+    .anatomy span.req {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: var(--surface);
+    }
+    .anatomy span.pick {
+        border-style: dashed;
+        color: var(--muted);
+    }
+    .anatomy em {
+        color: var(--muted);
+        font-style: normal;
+    }
+    .cols {
+        margin-top: 24px;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+        align-items: start;
+    }
+    .col {
+        display: grid;
+        gap: 18px;
+    }
+    .blk {
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+    }
+    .bh {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        padding: 10px 16px 9px;
+        border-bottom: 1px solid var(--line);
+        background: color-mix(in srgb, var(--paper) 60%, var(--surface));
+    }
+    .bh .nm {
+        font-family: var(--font-mono);
+        font-size: 13px;
+        font-weight: 500;
+        color: var(--ink);
+    }
+    .bh .use {
+        font-size: 12.5px;
+        color: var(--muted);
+    }
+    .spec {
+        padding: 16px 18px 18px;
+    }
+
+    /* kind */
+    .kinds {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    /* stats */
+    .stats3 {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+    }
+    .stats3 > div {
+        padding-right: 10px;
+        padding-left: 14px;
+        border-left: 1px solid var(--line);
+    }
+    .stats3 > div:first-child {
+        padding-left: 0;
+        border-left: 0;
+    }
+    .stats3 .v {
+        font-family: var(--font-display);
+        font-size: 30px;
+        line-height: 1;
+        font-weight: 500;
+    }
+    .stats3 .l {
+        margin-top: 6px;
+        font-size: 12.5px;
+        color: var(--muted);
+        line-height: 1.35;
+    }
+
+    /* assessment */
+    .as {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 14px 18px;
+    }
+    .as .row {
+        margin-top: 5px;
+        display: flex;
+        gap: 9px;
+        align-items: center;
+        font-weight: 600;
+        font-size: 14px;
+    }
+    .as small {
+        display: block;
+        font-size: 12.5px;
+        color: var(--muted);
+    }
+    .yes {
+        display: inline-flex;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #fff;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* before / after */
+    .ba2 {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+    }
+    .ba2 > div {
+        border-radius: 9px;
+        padding: 11px 13px 12px;
+        font-size: 13.5px;
+        line-height: 1.4;
+    }
+    .ba2 .now {
+        background: var(--paper);
+        border: 1px solid var(--line);
+    }
+    .ba2 .next {
+        background: color-mix(in srgb, var(--kbg) 55%, var(--surface));
+        border: 1.5px solid color-mix(in srgb, var(--k) 45%, transparent);
+    }
+    .ba2 .label {
+        font-size: 10.5px;
+        margin-bottom: 6px;
+    }
+    .ba2 .next .label {
+        color: var(--k);
+    }
+    .ba2 .big {
+        margin-top: 8px;
+        font-family: var(--font-display);
+        font-size: 20px;
+        font-weight: 500;
+        line-height: 1;
+    }
+
+    /* code */
+    .diff {
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        overflow: hidden;
+        font-family: var(--font-mono);
+        font-size: 12.5px;
+        line-height: 1.7;
+    }
+    .diff .fn {
+        padding: 5px 12px;
+        background: var(--sunken);
+        color: var(--muted);
+        font-size: 11.5px;
+    }
+    .diff div.l {
+        padding: 0 12px;
+        white-space: pre;
+    }
+    .diff .add {
+        background: #e6f1e1;
+        color: #24501a;
+    }
+    .diff .del {
+        background: #f7e4df;
+        color: #7d2c1c;
+    }
+
+    /* affects */
+    .aff {
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 9px 14px;
+        align-items: center;
+    }
+    .aff .label {
+        font-size: 10.5px;
+    }
+    .aff .chips {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+    .aff .chip {
+        font-size: 12.5px;
+        padding: 2px 8px;
+    }
+
+    /* ask variants */
+    .asks {
+        display: grid;
+        gap: 8px;
+    }
+    .asks > div {
+        display: flex;
+        gap: 12px;
+        align-items: center;
+        padding: 10px 12px;
+        border-radius: 9px;
+        font-size: 14px;
+        line-height: 1.35;
+    }
+    .asks .tag {
+        flex: none;
+        width: 62px;
+        text-align: center;
+        font-size: 10px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        padding: 3px 0;
+        border-radius: 5px;
+    }
+    .asks .a1 {
+        background: var(--accent-wash);
+        border: 1px solid var(--accent-soft);
+    }
+    .asks .a1 .tag {
+        background: var(--accent);
+        color: #fff;
+    }
+    .asks .a2 {
+        background: var(--surface);
+        border: 1px solid var(--line-strong);
+    }
+    .asks .a2 .tag {
+        background: var(--ink);
+        color: #fff;
+    }
+    .asks .a3 {
+        background: var(--paper);
+        border: 1px dashed var(--line-strong);
+        color: var(--ink-2);
+    }
+    .asks .a3 .tag {
+        background: var(--raised);
+        color: var(--ink-2);
+    }
+
+    /* delta */
+    .delta {
+        display: grid;
+        gap: 12px;
+    }
+    .delta .name {
+        font-size: 12.5px;
+        color: var(--muted);
+        margin-bottom: 4px;
+    }
+    .delta .bar {
+        display: grid;
+        grid-template-columns: 64px 1fr 52px;
+        align-items: center;
+        gap: 8px;
+        font-size: 12.5px;
+        margin-top: 3px;
+    }
+    .delta .bar i {
+        display: block;
+        height: 12px;
+        border-radius: 3px;
+        background: var(--line-strong);
+    }
+    .delta .bar.p i {
+        background: var(--k);
+    }
+    .delta .bar b {
+        font-weight: 600;
+        font-size: 13px;
+    }
+    .delta .bar span:first-child {
+        color: var(--muted);
+    }
+
+    /* flow */
+    .flow {
+        display: flex;
+        align-items: center;
+        gap: 0;
+    }
+    .flow .n {
+        position: relative;
+        padding: 9px 10px;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        font-size: 13px;
+        background: var(--surface);
+        white-space: nowrap;
+    }
+    .flow .n.new {
+        border: 1.5px dashed var(--k);
+        background: color-mix(in srgb, var(--kbg) 55%, var(--surface));
+        color: var(--k);
+        font-weight: 600;
+    }
+    .flow .n.new::after {
+        content: "NEW";
+        position: absolute;
+        top: -8px;
+        right: -6px;
+        font-size: 9px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        padding: 1px 5px;
+        border-radius: 4px;
+        background: var(--k);
+        color: #fff;
+    }
+    .flow .ar {
+        flex: 1;
+        height: 1.5px;
+        min-width: 14px;
+        background: var(--line-strong);
+        position: relative;
+    }
+    .flow .ar::after {
+        content: "";
+        position: absolute;
+        right: -1px;
+        top: -3.5px;
+        border-left: 6px solid var(--line-strong);
+        border-top: 4px solid transparent;
+        border-bottom: 4px solid transparent;
+    }
+    .flow-note {
+        margin-top: 12px;
+        font-size: 12.5px;
+        color: var(--muted);
+    }
+
+    /* options */
+    .opts {
+        display: grid;
+        gap: 7px;
+    }
+    .opt {
+        display: grid;
+        grid-template-columns: 24px 1fr;
+        gap: 10px;
+        padding: 9px 12px;
+        border: 1px solid var(--line);
+        border-radius: 9px;
+        align-items: start;
+    }
+    .opt.rec {
+        border: 1.5px solid var(--accent);
+        background: var(--accent-wash);
+    }
+    .opt .letter {
+        width: 22px;
+        height: 22px;
+        border-radius: 6px;
+        background: var(--sunken);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-weight: 600;
+        font-size: 12px;
+    }
+    .opt.rec .letter {
+        background: var(--accent);
+        color: #fff;
+    }
+    .opt .t {
+        font-size: 14px;
+        font-weight: 600;
+        display: flex;
+        gap: 8px;
+        align-items: center;
+    }
+    .opt .t em {
+        font-style: normal;
+        font-size: 10px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--accent-text);
+        background: var(--accent-soft);
+        padding: 1px 6px;
+        border-radius: 4px;
+    }
+    .opt small {
+        display: block;
+        font-size: 12.5px;
+        color: var(--muted);
+        line-height: 1.35;
+    }
+
+    /* unknowns */
+    .unk {
+        list-style: none;
+        display: grid;
+        gap: 7px;
+    }
+    .unk li {
+        display: flex;
+        gap: 10px;
+        font-size: 14px;
+        line-height: 1.4;
+    }
+    .unk li b {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        border: 1.5px solid var(--accent);
+        color: var(--accent);
+        font-size: 11.5px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+
+    /* phases */
+    .ph {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        position: relative;
+    }
+    .ph::before {
+        content: "";
+        position: absolute;
+        left: 7px;
+        right: 30%;
+        top: 7px;
+        height: 2px;
+        background: var(--line-strong);
+    }
+    .ph > div {
+        position: relative;
+        padding-right: 10px;
+    }
+    .ph .dot {
+        display: block;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--surface);
+        border: 2px solid var(--ink-2);
+    }
+    .ph > div:first-child .dot {
+        background: var(--accent);
+        border-color: var(--accent);
+    }
+    .ph .t {
+        margin-top: 9px;
+        font-size: 14px;
+        font-weight: 600;
+    }
+    .ph small {
+        display: block;
+        font-size: 12.5px;
+        color: var(--muted);
+        line-height: 1.35;
+    }
+</style>
+</head>
+<body>
+<div class="sheet">
+    <h1>Pitch card blocks</h1>
+    <p class="sub">Every card has the same frame. The agent picks two to four blocks for the middle, whichever make the case fastest.</p>
+    <div class="anatomy">
+        <span class="req">kind</span><span class="req">title</span><span class="req">pitch</span>
+        <em>+</em>
+        <span class="pick">2 to 4 blocks</span>
+        <em>+</em>
+        <span class="req">assessment</span><span class="req">ask</span>
+    </div>
+
+    <div class="cols">
+        <div class="col">
+            <section class="blk">
+                <div class="bh"><span class="nm">kind</span><span class="use">Sets the colour edge and icon</span></div>
+                <div class="spec">
+                    <div class="kinds">
+                        <span class="kind feature"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5l1.7 4.8 4.8 1.7-4.8 1.7L8 14.5l-1.7-4.8L1.5 8l4.8-1.7z"/></svg>Feature</span>
+                        <span class="kind refactor"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 6.5A5 5 0 0 0 4 4.2L2.8 5.5"/><path d="M2.8 2.5v3h3"/><path d="M3 9.5a5 5 0 0 0 9 2.3l1.2-1.3"/><path d="M13.2 13.5v-3h-3"/></svg>Refactor</span>
+                        <span class="kind tooling"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 2.3a3.5 3.5 0 0 0-4.3 4.6L2.3 10.5a1.4 1.4 0 0 0 2 2l3.6-3.6a3.5 3.5 0 0 0 4.6-4.3l-2 2-1.8-.4-.4-1.8z"/></svg>Tooling</span>
+                        <span class="kind fix"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="9" r="4"/><path d="M8 5V3M5.2 6.2 3.5 4.5M10.8 6.2l1.7-1.7M4 9H2M14 9h-2"/></svg>Fix</span>
+                        <span class="kind process"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="3.5" cy="8" r="1.8"/><circle cx="12.5" cy="4" r="1.8"/><circle cx="12.5" cy="12" r="1.8"/><path d="M5.2 7.2l5.6-2.5M5.2 8.8l5.6 2.5"/></svg>Process</span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="blk">
+                <div class="bh"><span class="nm">stats</span><span class="use">One to three headline numbers</span></div>
+                <div class="spec">
+                    <div class="stats3">
+                        <div><div class="v">8,506</div><div class="l">lines in app.css</div></div>
+                        <div><div class="v">56</div><div class="l">components share it</div></div>
+                        <div><div class="v">0</div><div class="l">new dependencies</div></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="blk tooling">
+                <div class="bh"><span class="nm">beforeAfter</span><span class="use">Today against the change</span></div>
+                <div class="spec">
+                    <div class="ba2">
+                        <div class="now"><div class="label">Today</div>SSH, pull the stack file, deploy by hand, post in Slack<div class="big">~20 min</div></div>
+                        <div class="next"><div class="label">Proposed</div>Pick the stack in Jenkins and run the pipeline<div class="big">~3 min</div></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="blk">
+                <div class="bh"><span class="nm">code</span><span class="use">The change in a few lines</span></div>
+                <div class="spec">
+                    <div class="diff">
+                        <div class="fn">src/server/app.ts</div>
+                        <div class="l">  app.use(auth);</div>
+                        <div class="l add">+ app.use(rateLimit({ by: 'apiKey' }));</div>
+                        <div class="l del">- app.use(legacyThrottle);</div>
+                        <div class="l">  app.use(routes);</div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="blk">
+                <div class="bh"><span class="nm">affects</span><span class="use">What the change touches</span></div>
+                <div class="spec">
+                    <div class="aff">
+                        <span class="label">Repos</span><span class="chips"><span class="chip">scopious-platform</span><span class="chip">iot-platform-config</span></span>
+                        <span class="label">Services</span><span class="chips"><span class="chip">gateway</span><span class="chip">billing</span></span>
+                        <span class="label">Teams</span><span class="chips"><span class="chip">Platform</span><span class="chip">Support</span></span>
+                    </div>
+                </div>
+            </section>
+
+            <section class="blk">
+                <div class="bh"><span class="nm">ask</span><span class="use">The decision, always last</span></div>
+                <div class="spec">
+                    <div class="asks">
+                        <div class="a1"><span class="tag">SPIKE</span><span>Approve a 2-day spike on shadow-mode limits</span></div>
+                        <div class="a2"><span class="tag">CHOOSE</span><span>Pick option A or B before we size it</span></div>
+                        <div class="a3"><span class="tag">FYI</span><span>No decision yet. Revisit after the Q2 freeze.</span></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+
+        <div class="col">
+            <section class="blk">
+                <div class="bh"><span class="nm">assessment</span><span class="use">Impact, effort, risk, undo</span></div>
+                <div class="spec">
+                    <div class="as">
+                        <div><span class="label">Impact</span><div class="row"><span class="pips impact"><i class="on"></i><i class="on"></i><i class="on"></i></span>High</div><small>Stops one caller hurting all</small></div>
+                        <div><span class="label">Effort</span><div class="row"><span class="pips effort"><i class="on"></i><i class="on"></i><i></i></span>Medium</div><small>3 to 5 days</small></div>
+                        <div><span class="label">Risk</span><div class="row"><span class="pips risk"><i class="on"></i><i></i><i></i></span>Low</div><small>Behind a flag</small></div>
+                        <div><span class="label">Reversible</span><div class="row"><span class="yes"><svg width="10" height="10" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8.5l3 3 7-7"/></svg></span>Yes</div><small>Turn the flag off</small></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="blk tooling">
+                <div class="bh"><span class="nm">delta</span><span class="use">A number that moves</span></div>
+                <div class="spec">
+                    <div class="delta">
+                        <div>
+                            <div class="name">Time to deploy the bespoke stack</div>
+                            <div class="bar"><span>Today</span><i style="width: 100%"></i><b>20 min</b></div>
+                            <div class="bar p"><span>Proposed</span><i style="width: 15%"></i><b>3 min</b></div>
+                        </div>
+                        <div>
+                            <div class="name">Manual steps</div>
+                            <div class="bar"><span>Today</span><i style="width: 100%"></i><b>4</b></div>
+                            <div class="bar p"><span>Proposed</span><i style="width: 25%"></i><b>1</b></div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="blk feature">
+                <div class="bh"><span class="nm">flow</span><span class="use">Where the change sits</span></div>
+                <div class="spec">
+                    <div class="flow">
+                        <span class="n">Client</span><span class="ar"></span>
+                        <span class="n">Gateway</span><span class="ar"></span>
+                        <span class="n new">Limiter</span><span class="ar"></span>
+                        <span class="n">Handler</span>
+                    </div>
+                    <div class="flow-note">Over-limit calls stop at the limiter with <code>429</code>.</div>
+                </div>
+            </section>
+
+            <section class="blk">
+                <div class="bh"><span class="nm">options</span><span class="use">Two or three ways, one picked</span></div>
+                <div class="spec">
+                    <div class="opts">
+                        <div class="opt rec"><span class="letter">A</span><div><div class="t">Token bucket in Redis<em>Recommended</em></div><small>Shared across instances. Needs Redis.</small></div></div>
+                        <div class="opt"><span class="letter">B</span><div><div class="t">Gateway plugin</div><small>No code, but it can't read plan limits.</small></div></div>
+                        <div class="opt"><span class="letter">C</span><div><div class="t">Do nothing</div><small>On-call keeps handling floods by hand.</small></div></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="blk">
+                <div class="bh"><span class="nm">unknowns</span><span class="use">What a spike would answer</span></div>
+                <div class="spec">
+                    <ul class="unk">
+                        <li><b>?</b>How much traffic does each key send today?</li>
+                        <li><b>?</b>Can Redis take one more call per request?</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section class="blk">
+                <div class="bh"><span class="nm">phases</span><span class="use">Rough order and size</span></div>
+                <div class="spec">
+                    <div class="ph">
+                        <div><span class="dot"></span><div class="t">Spike</div><small>2 days</small></div>
+                        <div><span class="dot"></span><div class="t">Build</div><small>1 week</small></div>
+                        <div><span class="dot"></span><div class="t">Roll out</div><small>2 weeks, shadow first</small></div>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </div>
+</div>
+</body>
+</html>

@@ -39,6 +39,7 @@ export function ReviewPanel() {
     const { send, setTab } = useActions();
     const [requesting, setRequesting] = useState(false);
     const [message, setMessage] = useState('');
+    const [pitchCard, setPitchCard] = useState(false);
     const [busy, track] = useBusy();
     const taskTotal = review.tasks.reduce((sum, group) => sum + group.total, 0);
     const canRequest = review.hasProposalComment || Boolean(message.trim());
@@ -98,10 +99,14 @@ export function ReviewPanel() {
                         className="button-primary button-large"
                         disabled={!review.gate.canAccept || busy}
                         aria-describedby={review.gate.reason ? 'accept-reason' : undefined}
-                        onClick={() => quietly(track(send({ type: 'proposal.accept' })))}
+                        onClick={() => quietly(track(send({ type: 'proposal.accept', pitchCard })))}
                     >
                         Accept proposal
                     </button>
+                    <label className="check-row small">
+                        <input type="checkbox" checked={pitchCard} onChange={(event) => setPitchCard(event.target.checked)} />
+                        Also make a pitch card
+                    </label>
                     {review.gate.reason && (
                         <span id="accept-reason" className="small muted">
                             {review.gate.reason}

@@ -19,7 +19,14 @@ import {
     sectionOfBlock,
     unreview
 } from '../shared/derive.js';
-import { type LoggedAttachment, type NewLoggedEvent, PAGE_REQUESTS, type PageRequest } from '../shared/events.js';
+import {
+    type LoggedAttachment,
+    type NewLoggedEvent,
+    PAGE_REQUESTS,
+    type PageRequest,
+    pageRequestOwner
+} from '../shared/events.js';
+import { type Layout, layoutFit, type PitchRecord } from '../shared/pitch.js';
 import { answerProblem, describeAnswer, type QuestionRecord } from '../shared/questions.js';
 import { describeQuizPlace, quizPlace } from '../shared/quiz.js';
 import { HOUSEKEEPING_PAGE, pageKey, repeatOf, roundPages, sharedTicks, tickKey } from '../shared/readthrough.js';
@@ -78,7 +85,22 @@ export interface PageOutcome {
 export interface PageContext {
     code?: string[];
     retarget?: ResolvedTarget;
+    /** For a pin on a pitch card: the part under it, such as "the ask", and the card picture saved as an asset. */
+    pin?: { part?: string; picture?: string };
 }
+
+/** A pitch's card, or a 409 rejection before the agent has sent one. */
+function pitchOf(draft: Draft): PitchRecord {
+    return draft.state.pitch ?? reject('this pitch has no card yet: wait for the agent to send one', 'type', 409);
+}
+
+/** How a layout reads in a message: `beforeAfter` as "before and after". */
+const LAYOUT_NAMES: Record<Layout, string> = {
+    brief: 'brief',
+    beforeAfter: 'before and after',
+    scorecard: 'scorecard',
+    banner: 'banner'
+};
 
 /** Log something the user did; the activity feed keeps these quiet. */
 function noteYours(draft: Draft, entry: Omit<ActivityEntry, 'id' | 'at' | 'kind'>): void {
@@ -160,6 +182,40 @@ function newThread(draft: Draft, kind: 'comment' | 'message', said: Said, extra:
     };
     draft.putThread(record);
     return record;
+}
+
+/**
+ * A comment pinned on a pitch card: a thread anchored at the spot, numbered after the card's earlier pins. The agent
+ * gets the pin's number, the part under it when Planroom could tell, and the card picture as the user saw it.
+ */
+function pinComment(
+    draft: Draft,
+    request: Extract<PageRequest, { type: 'comment.create' }>,
+    pin: NonNullable<PageContext['pin']>
+): PageOutcome {
+    if (draft.state.kind !== 'pitch') reject('only a pitch card takes pins', 'anchor.pin', 400);
+    if (request.anchor.target !== 'card') reject('a pin goes on the card: set target to "card"', 'anchor.target', 400);
+    pitchOf(draft);
+    const number = Object.values(draft.state.threads).filter((record) => record.anchor?.pin).length + 1;
+    const record = newThread(draft, 'comment', request, { anchor: request.anchor, intent: request.intent });
+    noteYours(draft, { title: `You dropped pin ${number}`, detail: pin.part ?? 'on the card', ref: `thread:${record.id}` });
+    const said = forAgent(draft, request);
+    const picture: LoggedAttachment[] = pin.picture
+        ? [{ kind: 'image', asset: pin.picture, path: `${recordsDir(draft.state)}/assets/${pin.picture}` }]
+        : [];
+    const attachments = [...(said.attachments ?? []), ...picture];
+    return {
+        event: {
+            type: 'comment.create',
+            threadId: record.id,
+            anchor: request.anchor,
+            intent: request.intent,
+            pin: number,
+            ...(pin.part ? { part: pin.part } : {}),
+            text: said.text,
+            ...(attachments.length ? { attachments } : {})
+        }
+    };
 }
 
 /** Forget the page's ticks and confirmation for a block an undo removes, so a later block with its id starts fresh. */
@@ -670,7 +726,9 @@ export function applyPageRequest(
     if (!PAGE_REQUESTS[state.kind].has(request.type)) {
         if (state.kind === 'ask') reject(`An ask has no ${request.type}`, 'type', 400);
         if (request.type === 'ask.done') reject('Only an ask has answers to send', 'type', 400);
-        reject(state.kind === 'review' ? `A review has no ${request.type}` : `Only a review takes ${request.type}`, 'type', 400);
+        if (state.kind === 'review') reject(`A review has no ${request.type}`, 'type', 400);
+        if (state.kind === 'pitch') reject(`A pitch has no ${request.type}`, 'type', 400);
+        reject(`Only ${pageRequestOwner(request.type) === 'pitch' ? 'a pitch' : 'a review'} takes ${request.type}`, 'type', 400);
     }
     if (request.type === 'session.reopen') return reopenSession(draft);
     if (state.phases.acceptedAt) reject('The proposal was accepted; this session is read-only.');
@@ -749,6 +807,7 @@ export function applyPageRequest(
         case 'comment.create': {
             if (request.anchor.position && request.anchor.position.end <= request.anchor.position.start)
                 reject('the anchor selects no text', 'anchor.position', 400);
+            if (request.anchor.pin) return pinComment(draft, request, context.pin ?? {});
             const record = newThread(draft, 'comment', request, { anchor: request.anchor, intent: request.intent });
             noteYours(draft, {
                 title: 'You commented',
@@ -764,6 +823,26 @@ export function applyPageRequest(
                     ...forAgent(draft, request)
                 }
             };
+        }
+        case 'layout.pick': {
+            const pitch = pitchOf(draft);
+            if (pitch.card.layout === request.layout) reject(`the card is already a ${LAYOUT_NAMES[request.layout]}`);
+            const fit = layoutFit(pitch.card, request.layout);
+            if (!fit.ok) reject(`the card cannot be a ${LAYOUT_NAMES[request.layout]}: it ${fit.needs}`, 'layout', 409);
+            draft.setPitch({ ...pitch, card: { ...pitch.card, layout: request.layout }, version: pitch.version + 1 });
+            noteYours(draft, { title: `You picked the ${LAYOUT_NAMES[request.layout]} layout` });
+            return { event: { type: 'layout.pick', layout: request.layout } };
+        }
+        case 'layout.fill': {
+            const fit = layoutFit(pitchOf(draft).card, request.layout);
+            if (fit.ok) reject(`the card already fits a ${LAYOUT_NAMES[request.layout]}: pick it instead`, 'layout', 409);
+            noteYours(draft, { title: `You asked for a ${LAYOUT_NAMES[request.layout]}`, detail: `it ${fit.needs}` });
+            return { event: { type: 'layout.fill', layout: request.layout, needs: fit.needs } };
+        }
+        case 'card.export': {
+            pitchOf(draft);
+            noteYours(draft, { title: request.how === 'copy' ? 'You copied the card' : 'You downloaded the card' });
+            return { event: { type: 'card.export', how: request.how } };
         }
         case 'thread.reply': {
             const record = thread(draft, request.threadId);
@@ -943,7 +1022,7 @@ export function applyPageRequest(
             if (!gate.canAccept) reject(gate.reason ?? 'The proposal cannot be accepted yet');
             draft.setPhases({ ...state.phases, acceptedAt: now });
             noteYours(draft, { title: 'You accepted the proposal' });
-            return { event: { type: 'proposal.accept', changeId: state.changeId } };
+            return { event: { type: 'proposal.accept', changeId: state.changeId, pitchCard: request.pitchCard } };
         }
         case 'proposal.requestChanges': {
             if (!state.phases.proposalUnlocked) reject('There is no proposal to review yet');
@@ -962,7 +1041,7 @@ export function applyPageRequest(
         case 'ask.done': {
             draft.setPhases({ ...state.phases, ended: { how: 'finished', at: now } });
             noteYours(draft, { title: 'You sent your answers' });
-            return { event: { type: 'ask.done', context: askTranscript(draft.state) } };
+            return { event: { type: 'ask.done', context: askTranscript(draft.state), pitchCard: request.pitchCard } };
         }
         case 'session.end': {
             const how = endHow(state);

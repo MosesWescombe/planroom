@@ -3,7 +3,15 @@ import { join } from 'node:path';
 import isEqual from 'lodash/isEqual.js';
 import { type LoggedEvent, loggedEvent } from '../shared/events.js';
 import { type Revision, revision as revisionSchema } from '../shared/revisions.js';
-import { ASK_ROOT, type PlanFormat, parseStateFile, planDir, REVIEW_ROOT, type SessionState } from '../shared/state.js';
+import {
+    ASK_ROOT,
+    PITCH_ROOT,
+    type PlanFormat,
+    parseStateFile,
+    planDir,
+    REVIEW_ROOT,
+    type SessionState
+} from '../shared/state.js';
 import { type ActivityEntry, activityEntry } from '../shared/view.js';
 import { appendLineSynced, isErrno, readIfExists, writeAtomic } from './fsutil.js';
 
@@ -20,13 +28,29 @@ export function askDir(repoRoot: string, askId: string): string {
     return join(repoRoot, ASK_ROOT, askId);
 }
 
+/** A pitch's records folder, under `.planroom/pitches/`: its card, its comments and the pictures pins were made on. */
+export function pitchDir(repoRoot: string, pitchId: string): string {
+    return join(repoRoot, PITCH_ROOT, pitchId);
+}
+
 /** A review's folder, under `.planroom/reviews/`: its records, its assets and its worktree. */
 export function reviewDir(repoRoot: string, reviewId: string): string {
     return join(repoRoot, REVIEW_ROOT, reviewId);
 }
 
+/** The write-up as the page drew it, saved in a plan's `.planroom/` on submit, for the copy filed in ~/Planroom on accept. */
+export const WRITE_UP_FILE = 'write-up.html';
+
 /** The files in a plan's `.planroom/` that are local mechanics rather than the planning record, which git leaves out. */
-export const LOCAL_FILES: readonly string[] = ['events.jsonl*', 'activity.jsonl*', 'revisions/', 'lock', '.*.tmp'];
+export const LOCAL_FILES: readonly string[] = [
+    'events.jsonl*',
+    'activity.jsonl*',
+    'revisions/',
+    'lock',
+    '.*.tmp',
+    // Rebuilt on every submit, with its styles and images inlined: large, and only for the copy in ~/Planroom.
+    WRITE_UP_FILE
+];
 
 /**
  * Give `dir` a `.gitignore` leaving out `patterns`, by default everything in it as tool caches do, unless it already
@@ -50,6 +74,7 @@ export async function ignoreInGit(dir: string, patterns: readonly string[] = ['*
  * - `revisions/`   write-up revisions for undo and history (gitignored)
  * - `lock`         the live session's pid and URL (gitignored)
  * - `assets/`      images the agent references as `asset:<name>`, and images the user pastes into messages
+ * - `write-up.html` a plan's write-up as the page drew it on submit, for its copy in ~/Planroom (gitignored)
  * - `.gitignore`   the gitignored files above (`LOCAL_FILES`), written when a plan opens
  *
  * A page event is committed by writing the snapshot that includes it (with the event

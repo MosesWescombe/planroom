@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { emptyState, parseStateFile, StateFileError } from './state.js';
+import { pitchCard } from './pitch.js';
+import { exampleCard } from './pitchCatalog.js';
+import { emptyState, parseStateFile, recordsDir, StateFileError } from './state.js';
 
 describe('persisted state', () => {
     it('round-trips a fresh session', () => {
@@ -44,5 +46,28 @@ describe('persisted state', () => {
         expect(() => parseStateFile(JSON.stringify({ schemaVersion: 1, changeId: 3 }), 'state.json')).toThrow(
             /does not match the state schema at changeId/
         );
+    });
+
+    it('keeps a pitch and its card, in its own records folder', () => {
+        const state = {
+            ...emptyState('split-app-css', 'Split app.css', 'now'),
+            kind: 'pitch' as const,
+            pitch: { card: pitchCard.parse(exampleCard), version: 1, from: { kind: 'plan' as const, id: 'add-css-modules' } }
+        };
+        const loaded = parseStateFile(JSON.stringify(state), 'state.json');
+        expect(loaded).toEqual(state);
+        expect(recordsDir(loaded)).toBe('.planroom/pitches/split-app-css');
+    });
+
+    it.each(['plan', 'ask', 'review'] as const)('reads a %s saved before pitches existed, unchanged', (kind) => {
+        const { pitch: _pitch, ...saved } = { ...emptyState('add-x', 'Add X', 'now'), kind };
+        const loaded = parseStateFile(JSON.stringify(saved), 'state.json');
+        expect(loaded).toEqual({ ...saved, pitch: null });
+    });
+
+    it('refuses a saved pitch whose card breaks a limit, naming the field', () => {
+        const card = { ...pitchCard.parse(exampleCard), title: 'x'.repeat(71) };
+        const state = { ...emptyState('p', 'P', 'now'), kind: 'pitch', pitch: { card, version: 1 } };
+        expect(() => parseStateFile(JSON.stringify(state), 'state.json')).toThrow(/at pitch\.card\.title/);
     });
 });

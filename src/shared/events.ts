@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { blockEnvelope, codeWalkConfig, recordId, TAKE_KINDS } from './blocks.js';
+import { layout, pitchCard } from './pitch.js';
 import { answer, contextBlock, questionContent, questionId } from './questions.js';
 import { quizQuestion } from './quiz.js';
 import { outlinePage, pageContent } from './readthrough.js';
@@ -169,7 +170,12 @@ export const agentEvent = z.discriminatedUnion('type', [
         .refine((add) => add.questions.length > 0 || add.note !== undefined, {
             message: 'send `questions`, a `note` or both',
             path: ['questions']
-        })
+        }),
+    /**
+     * Send a pitch's card whole, replacing the one shown: after a pin's comment, or answering a `layout.fill` with what
+     * the layout needs. The card's `layout` is the one drawn.
+     */
+    z.object({ type: z.literal('card.upsert'), card: pitchCard })
 ]);
 export type AgentEvent = z.infer<typeof agentEvent>;
 export type AgentEventType = AgentEvent['type'];
@@ -192,6 +198,9 @@ const REVIEW_ONLY_AGENT_EVENTS: readonly AgentEventType[] = [
     'read.page.walk'
 ];
 
+/** The agent events only a pitch takes. */
+const PITCH_ONLY_AGENT_EVENTS: readonly AgentEventType[] = ['card.upsert'];
+
 /** The agent events an ask takes: its question and info cards, and replies. The rest belong to a plan's phases. */
 export const ASK_AGENT_EVENTS: ReadonlySet<AgentEventType> = new Set<AgentEventType>([
     'question.upsert',
@@ -211,12 +220,29 @@ export const REVIEW_AGENT_EVENTS: ReadonlySet<AgentEventType> = new Set<AgentEve
     ...REVIEW_ONLY_AGENT_EVENTS
 ]);
 
+/** The agent events a pitch takes: its card and replies to the user's pins. */
+export const PITCH_AGENT_EVENTS: ReadonlySet<AgentEventType> = new Set<AgentEventType>([
+    'comment.reply',
+    'comment.edit',
+    ...PITCH_ONLY_AGENT_EVENTS
+]);
+
 /** The agent events each session kind takes. */
 export const AGENT_EVENTS: Record<SessionKind, ReadonlySet<AgentEventType>> = {
-    plan: new Set(agentEventTypes.filter((type) => !REVIEW_ONLY_AGENT_EVENTS.includes(type))),
+    plan: new Set(
+        agentEventTypes.filter((type) => !REVIEW_ONLY_AGENT_EVENTS.includes(type) && !PITCH_ONLY_AGENT_EVENTS.includes(type))
+    ),
     ask: ASK_AGENT_EVENTS,
-    review: REVIEW_AGENT_EVENTS
+    review: REVIEW_AGENT_EVENTS,
+    pitch: PITCH_AGENT_EVENTS
 };
+
+/** The session kind an agent event belongs to when another kind refuses it. */
+export function agentEventOwner(type: AgentEventType): SessionKind {
+    if (REVIEW_ONLY_AGENT_EVENTS.includes(type)) return 'review';
+    if (PITCH_ONLY_AGENT_EVENTS.includes(type)) return 'pitch';
+    return 'plan';
+}
 
 /** One `planroom_emit` call: some events, a new `doing`, the subagents you are waiting on, or any mix. */
 export const emitBatch = z
@@ -287,13 +313,20 @@ export const pageRequest = z.discriminatedUnion('type', [
         anyway: z.boolean().default(false)
     }),
     z.object({ type: z.literal('validation.rerun') }),
-    z.object({ type: z.literal('proposal.accept') }),
+    /** `pitchCard`: the user ticked "Also make a pitch card", so the agent makes one summing up the plan. */
+    z.object({ type: z.literal('proposal.accept'), pitchCard: z.boolean().default(false) }),
     z.object({ type: z.literal('proposal.requestChanges'), text: z.string().trim().max(8000).optional() }),
     z.object({ type: z.literal('session.end') }),
     /** Make a read-only session editable again: one the user ended, or whose proposal they accepted. */
     z.object({ type: z.literal('session.reopen') }),
-    /** Send an ask's answers to the agent, ending it. */
-    z.object({ type: z.literal('ask.done') }),
+    /** Send an ask's answers to the agent, ending it. `pitchCard`: also make a pitch card from the ask. */
+    z.object({ type: z.literal('ask.done'), pitchCard: z.boolean().default(false) }),
+    /** Draw a pitch's card in another layout, one the card can fill. */
+    z.object({ type: z.literal('layout.pick'), layout }),
+    /** Ask the agent to write what a layout the card cannot fill needs. */
+    z.object({ type: z.literal('layout.fill'), layout }),
+    /** Copy the card to the clipboard or download it, filing it in ~/Planroom/. The pitch stays open. */
+    z.object({ type: z.literal('card.export'), how: z.enum(['copy', 'download']) }),
     /** Answer a `yourTake` card, which then reveals the agent's view. */
     z.object({ type: z.literal('take.answer'), blockId: recordId, answer: takeAnswer }),
     /**
@@ -415,6 +448,9 @@ const REVIEW_ONLY_PAGE_REQUESTS: readonly PageRequestType[] = [
     'comments.handoff'
 ];
 
+/** The page requests only a pitch takes. */
+const PITCH_ONLY_PAGE_REQUESTS: readonly PageRequestType[] = ['layout.pick', 'layout.fill', 'card.export'];
+
 /** The page requests an ask takes: answers, suggestions, comments, messages and sending the answers. */
 export const ASK_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<PageRequestType>([
     'answer.submit',
@@ -440,16 +476,39 @@ export const REVIEW_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<PageRe
     ...REVIEW_ONLY_PAGE_REQUESTS
 ]);
 
+/** The page requests a pitch takes: pins and replies, messages, layouts, exporting, and ending or reopening it. */
+export const PITCH_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<PageRequestType>([
+    'comment.create',
+    'thread.reply',
+    'comment.resolve',
+    'message.send',
+    'session.end',
+    'session.reopen',
+    ...PITCH_ONLY_PAGE_REQUESTS
+]);
+
 /** The page requests each session kind takes. */
 export const PAGE_REQUESTS: Record<SessionKind, ReadonlySet<PageRequestType>> = {
     plan: new Set(
         pageRequest.options
             .map((option) => option.shape.type.value)
-            .filter((type) => type !== 'ask.done' && !REVIEW_ONLY_PAGE_REQUESTS.includes(type))
+            .filter(
+                (type) =>
+                    type !== 'ask.done' && !REVIEW_ONLY_PAGE_REQUESTS.includes(type) && !PITCH_ONLY_PAGE_REQUESTS.includes(type)
+            )
     ),
     ask: ASK_PAGE_REQUESTS,
-    review: REVIEW_PAGE_REQUESTS
+    review: REVIEW_PAGE_REQUESTS,
+    pitch: PITCH_PAGE_REQUESTS
 };
+
+/** The session kind a page request belongs to when another kind refuses it. */
+export function pageRequestOwner(type: PageRequestType): SessionKind {
+    if (type === 'ask.done') return 'ask';
+    if (REVIEW_ONLY_PAGE_REQUESTS.includes(type)) return 'review';
+    if (PITCH_ONLY_PAGE_REQUESTS.includes(type)) return 'pitch';
+    return 'plan';
+}
 
 // ---------------------------------------------------------------- logged events (what the agent reads)
 
@@ -490,6 +549,10 @@ export const loggedEvent = z.discriminatedUnion('type', [
         anchor,
         intent: commentIntent,
         text: z.string(),
+        /** On a pitch card, the pin's number, counting the card's pinned comments from 1. */
+        pin: z.number().int().min(1).optional(),
+        /** On a pitch card, the part under the pin, such as "the ask", when Planroom can tell. */
+        part: z.string().optional(),
         ...pasted
     }),
     logged.extend({ type: z.literal('thread.reply'), threadId: z.string(), text: z.string(), ...pasted }),
@@ -525,7 +588,15 @@ export const loggedEvent = z.discriminatedUnion('type', [
         validate: z.boolean(),
         outstanding: z.array(outstanding)
     }),
-    logged.extend({ type: z.literal('proposal.accept'), changeId: z.string() }),
+    /** `pitchCard`: the user ticked "Also make a pitch card": make one summing up the plan. */
+    logged.extend({
+        type: z.literal('proposal.accept'),
+        changeId: z.string(),
+        pitchCard: z.boolean().default(false),
+        /** Where the plan was copied in ~/Planroom, with its write-up; `copyError` says why it could not be. */
+        copy: z.string().optional(),
+        copyError: z.string().optional()
+    }),
     logged.extend({
         type: z.literal('proposal.requestChanges'),
         text: z.string().optional(),
@@ -541,6 +612,22 @@ export const loggedEvent = z.discriminatedUnion('type', [
         /** The repo-relative file the transcript was written to, when the ask named an `output`. */
         file: z.string().optional(),
         /** Why the transcript could not be written to the ask's `output`. */
+        fileError: z.string().optional(),
+        /** The user ticked "Also make a pitch card": make one from what the ask settled. */
+        pitchCard: z.boolean().default(false)
+    }),
+    /** The user drew the card in another layout. The card's `layout` is now this one. */
+    logged.extend({ type: z.literal('layout.pick'), layout }),
+    /** The user asked for a layout the card cannot fill: send the card again with what it `needs`, in that layout. */
+    logged.extend({ type: z.literal('layout.fill'), layout, needs: z.string() }),
+    /**
+     * The user copied or downloaded the card, filed in ~/Planroom/ as `file`; `fileError` says why it could not be. The
+     * pitch stays open, and a later export replaces the file.
+     */
+    logged.extend({
+        type: z.literal('card.export'),
+        how: z.enum(['copy', 'download']),
+        file: z.string().optional(),
         fileError: z.string().optional()
     }),
     /** The user reopened a read-only session: it takes edits again. `from` is how it had become read-only. */

@@ -113,12 +113,19 @@ export class OnScreen implements IntersectionObserver {
 /** Every page event the components posted, parsed. */
 export const posted: Record<string, unknown>[] = [];
 
+/** Every write-up the page saved on submit. */
+export const savedWriteUps: string[] = [];
+
 /** Stub fetch: page events succeed with an increasing seq, unless `refuse` says otherwise. */
 export function stubFetch(refuse?: (body: Record<string, unknown>) => { status: number; error: string } | undefined): void {
     let seq = 0;
     vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string, init?: RequestInit) => {
+            if (url === 'api/writeup') {
+                savedWriteUps.push(String(init?.body));
+                return new Response(JSON.stringify({ saved: true }), { status: 200 });
+            }
             if (url === 'api/events') {
                 const body: Record<string, unknown> = JSON.parse(String(init?.body));
                 const refusal = refuse?.(body);
@@ -138,6 +145,7 @@ export function stubFetch(refuse?: (body: Record<string, unknown>) => { status: 
 
 beforeEach(() => {
     posted.length = 0;
+    savedWriteUps.length = 0;
     window.localStorage.clear();
     for (const cookie of document.cookie.split('; ').filter(Boolean))
         document.cookie = `${cookie.split('=')[0]}=; max-age=0; path=/`;

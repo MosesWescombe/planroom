@@ -314,6 +314,15 @@ describe('asking questions mid-task', () => {
         expect(defined(planroom.session).current.questions['Q-1']?.status).toBe('answered');
     });
 
+    it('the "Also make a pitch card" flag reaches the agent with the answers', async () => {
+        const { call, planroom } = await connect({ kind: 'ask' });
+        await call('planroom_ask', { askId: 'auth-questions' });
+        await call('planroom_emit', { events: [upsert('Q-1')] });
+        const { seq } = await defined(planroom.session).handlePage({ type: 'ask.done', pitchCard: true });
+        const [done] = (await call('planroom_wait', { after: defined(seq) - 1 })).body.events;
+        expect(done).toMatchObject({ type: 'ask.done', pitchCard: true });
+    });
+
     it('a sent ask stays read-only, its answers waiting, until the agent has had its ask.done; asking more then reopens it', async () => {
         const { call, planroom } = await connect({ kind: 'ask' });
         await call('planroom_ask', { askId: 'auth-questions' });

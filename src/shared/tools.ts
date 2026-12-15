@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { repoPath } from './blocks.js';
+import { pitchCard, pitchSource } from './pitch.js';
 import { planFormat } from './state.js';
 
 /**
@@ -104,6 +105,55 @@ export const reviewInput = z.object({
     title: z.string().max(200).optional().describe('A title for the page; by default the PR title or the branch name'),
     newPage
 });
+
+/** `planroom_pitch`'s input. */
+export const pitchInput = z
+    .object({
+        pitchId: z
+            .string()
+            .optional()
+            .describe(
+                'A kebab-case id for the card, e.g. split-app-css. The same id reopens the card in this repo with its comments. ' +
+                    "With `saved`, it defaults to the saved card's id"
+            ),
+        card: pitchCard
+            .optional()
+            .describe(
+                'The card, whole: see references/card-blocks.md in the planroom-pitch skill. Needed for a new card; given when ' +
+                    'reopening, it replaces the saved one'
+            ),
+        quick: z
+            .boolean()
+            .optional()
+            .describe(
+                'Draw the PNG, file it in ~/Planroom/ and copy it to the clipboard, with no page. Returns the file path. Only when ' +
+                    'the user asked for just the picture'
+            ),
+        saved: z
+            .string()
+            .trim()
+            .min(1)
+            .max(200)
+            .optional()
+            .describe(
+                'Reopen a card filed in ~/Planroom/ from its saved source, by its name there, e.g. "2026-12-14 planroom split-app-css"'
+            ),
+        from: pitchSource
+            .optional()
+            .describe(
+                'The plan (`kind: "plan"`, its change id) or ask (`kind: "ask"`, its ask id) the card sums up, when the user ticked ' +
+                    '"Also make a pitch card" as it closed'
+            ),
+        newPage
+    })
+    .refine((input) => input.pitchId !== undefined || input.saved !== undefined, {
+        message: 'name the card: send `pitchId`, or `saved` to reopen a filed one',
+        path: ['pitchId']
+    })
+    .refine((input) => !input.quick || input.card !== undefined || input.saved !== undefined, {
+        message: 'the quick path draws the card you send: send `card`',
+        path: ['card']
+    });
 
 /** `planroom_wait`'s input. */
 export const waitInput = z.object({

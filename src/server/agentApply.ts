@@ -18,7 +18,7 @@ import {
     unreview,
     upsertQuestion
 } from '../shared/derive.js';
-import { AGENT_EVENTS, type AgentEvent, agentEventTypes, emitBatch } from '../shared/events.js';
+import { AGENT_EVENTS, type AgentEvent, agentEventOwner, agentEventTypes, emitBatch } from '../shared/events.js';
 import { type Issue, toIssues } from '../shared/issues.js';
 import { type ContextBlock, isInfo, type QuestionRecord } from '../shared/questions.js';
 import {
@@ -198,7 +198,7 @@ function checkDirections(
 }
 
 /** A session kind as a message names it. */
-const KIND_NAMES: Record<SessionKind, string> = { plan: 'a plan', ask: 'an ask', review: 'a review' };
+const KIND_NAMES: Record<SessionKind, string> = { plan: 'a plan', ask: 'an ask', review: 'a review', pitch: 'a pitch' };
 
 /**
  * Every block a batch sends, by where it sits: write-up and slide blocks, question context and options, reply blocks and
@@ -247,7 +247,7 @@ function checkKind(kind: SessionKind, events: AgentEvent[], preferences: ReviewP
     const allowed = AGENT_EVENTS[kind];
     const issues = events.flatMap((event, index): Issue[] => {
         if (!allowed.has(event.type)) {
-            const owner = AGENT_EVENTS.plan.has(event.type) ? 'a plan' : 'a review';
+            const owner = KIND_NAMES[agentEventOwner(event.type)];
             return [
                 {
                     path: `events[${index}].type`,
@@ -1489,6 +1489,16 @@ export function applyAgentBatch(
             case 'quiz.add':
                 addQuiz(draft, event, index, fail, result);
                 break;
+            case 'card.upsert': {
+                const previous = draft.state.pitch;
+                draft.setPitch({
+                    card: event.card,
+                    version: (previous?.version ?? 0) + 1,
+                    ...(previous?.from ? { from: previous.from } : {})
+                });
+                draft.note({ title: previous ? 'Redrew the card' : 'Drew the card', detail: event.card.layout });
+                break;
+            }
             default:
                 break;
         }

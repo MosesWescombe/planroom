@@ -1,4 +1,5 @@
 import { EventEmitter, once } from 'node:events';
+import { pathToFileURL } from 'node:url';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import {
     CallToolRequestSchema,
@@ -19,21 +20,25 @@ import {
 } from '../shared/derive.js';
 import { emitBatch, type LoggedEvent, type LoggedEventType } from '../shared/events.js';
 import { toIssues } from '../shared/issues.js';
+import { layoutFits, type PitchCard, type PitchSource } from '../shared/pitch.js';
 import { roundPages } from '../shared/readthrough.js';
 import { currentRound, deckSlides, deriveComments, reviewStage, roundItems, slideShown } from '../shared/review.js';
 import { type PlanFormat, planDir, type SessionKind, StateFileError } from '../shared/state.js';
-import { askInput, DEFAULT_WAIT_SEC, openInput, reviewInput, stateInput, waitInput } from '../shared/tools.js';
+import { askInput, DEFAULT_WAIT_SEC, openInput, pitchInput, reviewInput, stateInput, waitInput } from '../shared/tools.js';
 import type { ChannelNotifier } from './delivery.js';
 import { RejectedError } from './draft.js';
 import { HostError } from './hosts.js';
 import { type PageServer, startPageServer } from './http.js';
+import { itemName, Library, localDate } from './library.js';
 import { ChangeLockedError } from './lock.js';
 import type { BrowserOpener } from './opener.js';
 import type { OpenSpecRunner } from './openspec.js';
+import type { CopyImage } from './pitch/clipboard.js';
+import { type CardAssets, CardDrawer } from './pitch/draw.js';
 import { hasPlan } from './plans.js';
 import { plansDirOf, rememberRepo } from './registry.js';
 import { type ReviewHost, resolveTarget, reviewIdFor } from './review.js';
-import { plansRootFor, Session } from './session.js';
+import { CHANGE_ID, plansRootFor, Session } from './session.js';
 import { GitError } from './worktree.js';
 
 export { DEFAULT_WAIT_SEC };
@@ -105,6 +110,23 @@ const REVIEW_TOOL: Tool = {
     inputSchema: inputSchema(reviewInput)
 };
 
+/** The pitch card server's opener. */
+const PITCH_TOOL: Tool = {
+    name: 'planroom_pitch',
+    description:
+        'Make a pitch card: one PNG that pitches one change, such as a feature request, a refactor or a tooling change, so a ' +
+        'senior can decide fast whether to look into it. Make one when the user asks; offer one when you spot an idea worth ' +
+        'pitching, and make nothing without their yes. Send the whole `card` (see references/card-blocks.md in the ' +
+        'planroom-pitch skill): it opens on a draft page where the user drops pins to comment, compares layouts, and copies ' +
+        'or downloads the card, which files it in ~/Planroom/. Returns { url, pitchId, resumed, cursor, repoRoot }: print the ' +
+        'url, answer pins with comment.reply and send the changed card with card.upsert, and planroom_wait from `cursor`. ' +
+        'With `quick: true` there is no page: the PNG is drawn, filed in ~/Planroom/ and copied to the clipboard, or opened in ' +
+        'a browser when the clipboard cannot be filled, and the file path is returned: show the card and give the path. ' +
+        '`saved` reopens a card filed in ~/Planroom/ from its source. ' +
+        TAKES_OVER,
+    inputSchema: inputSchema(pitchInput)
+};
+
 /** The tools every server serves after its opener, over whichever session it opened. */
 const SESSION_TOOLS: Tool[] = [
     {
@@ -151,11 +173,17 @@ const SESSION_TOOLS: Tool[] = [
 export const TOOLS: Record<SessionKind, Tool[]> = {
     plan: [OPEN_TOOL, ...SESSION_TOOLS],
     ask: [ASK_TOOL, ...SESSION_TOOLS],
-    review: [REVIEW_TOOL, ...SESSION_TOOLS]
+    review: [REVIEW_TOOL, ...SESSION_TOOLS],
+    pitch: [PITCH_TOOL, ...SESSION_TOOLS]
 };
 
 /** Each server's name, which `planroom install` registers it under and channel messages carry as their source. */
-export const SERVER_NAMES: Record<SessionKind, string> = { plan: 'planroom', ask: 'planroom-ask', review: 'planroom-review' };
+export const SERVER_NAMES: Record<SessionKind, string> = {
+    plan: 'planroom',
+    ask: 'planroom-ask',
+    review: 'planroom-review',
+    pitch: 'planroom-pitch'
+};
 
 /** How page events reach the agent, from the server named `source`. */
 const delivery = (source: string) =>
@@ -188,6 +216,12 @@ export const INSTRUCTIONS: Record<SessionKind, string> = {
         'findings they agree with, reword or reject, then the comments to post. Load the planroom-review skill before calling these tools.',
         'planroom_review returns the page URL: always print it for the user.',
         delivery(SERVER_NAMES.review)
+    ].join(' '),
+    pitch: [
+        'Planroom Pitch makes pitch cards: one picture that pitches one change for a ticket, drafted on a live page or made',
+        'straight to the clipboard. Load the planroom-pitch skill before calling these tools.',
+        'planroom_pitch returns the page URL: always print it for the user.',
+        delivery(SERVER_NAMES.pitch)
     ].join(' ')
 };
 
@@ -205,6 +239,12 @@ export interface PlanroomOptions {
     openBrowser: BrowserOpener;
     /** The list of repos Planroom has run in, for the plan switcher. Unset: it lists this repo's plans only. */
     registryFile?: string;
+    /** The home folder whose `Planroom/` keeps filed cards and copies of accepted plans. Unset: nothing is filed. */
+    home?: string;
+    /** The wasm and fonts pitch cards are drawn with. Unset: this server draws no cards. */
+    cardAssets?: CardAssets;
+    /** Puts a PNG on the clipboard, for the quick path. Unset: the quick path opens the PNG in the browser instead. */
+    copyImage?: CopyImage;
     now?: () => Date;
 }
 
@@ -253,7 +293,7 @@ export function channelContent(event: LoggedEvent): string {
  */
 export function createPlanroom(options: PlanroomOptions): Planroom {
     const { kind } = options;
-    const opener = { plan: OPEN_TOOL, ask: ASK_TOOL, review: REVIEW_TOOL }[kind].name;
+    const opener = { plan: OPEN_TOOL, ask: ASK_TOOL, review: REVIEW_TOOL, pitch: PITCH_TOOL }[kind].name;
     const server = new Server(
         { name: SERVER_NAMES[kind], version: options.version },
         { capabilities: { tools: {}, experimental: { 'claude/channel': {} } }, instructions: INSTRUCTIONS[kind] }
@@ -340,6 +380,27 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
             ...(options.registryFile ? { registryFile: options.registryFile } : {})
         }));
 
+    /** ~/Planroom, where pitches file their cards and plans their copies on accept. */
+    const library = options.home ? new Library(options.home) : undefined;
+    let loading: Promise<CardDrawer> | undefined;
+    /** The card drawer, loaded on first use and kept; a failed load is tried again next time. */
+    const drawer = (): Promise<CardDrawer> => {
+        if (!options.cardAssets) return Promise.reject(new Error('This Planroom has no fonts or wasm to draw cards with'));
+        if (!loading) {
+            const load = CardDrawer.load(options.cardAssets);
+            load.catch(() => {
+                if (loading === load) loading = undefined;
+            });
+            loading = load;
+        }
+        return loading;
+    };
+    /** The library, or a refusal when this server has none to file cards in. */
+    const libraryOrRefuse = (): Library => {
+        if (!library) throw new Error('This Planroom has no ~/Planroom folder to file cards in');
+        return library;
+    };
+
     /** What every session opens with besides its own id and title. */
     const base = { repoRoot: options.repoRoot, cli: options.cli, ...(options.now ? { now: options.now } : {}) };
 
@@ -348,14 +409,18 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
         options.registryFile ? await plansDirOf(options.registryFile, options.repoRoot) : undefined;
 
     /** Open a change's plan, its Markdown one under `plansRoot`, for `serve`. */
-    const openPlan = (changeId: string, plansRoot: string | undefined, title?: string, format?: PlanFormat) =>
-        Session.open({
+    const openPlan = async (changeId: string, plansRoot: string | undefined, title?: string, format?: PlanFormat) => {
+        const opened = await Session.open({
             ...base,
             changeId,
             ...(plansRoot ? { plansRoot } : {}),
             ...(title ? { title } : {}),
             ...(format ? { format } : {})
         });
+        // An accepted plan is copied there.
+        opened.session.library = library;
+        return opened;
+    };
 
     /**
      * Open a session and serve it in place of the open one: on the open one's page, whose tabs reload onto it, or with
@@ -490,6 +555,102 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
         };
     };
 
+    /**
+     * The quick path: draw the card, file it and its source in ~/Planroom, and put the PNG on the clipboard, with no
+     * page. When the clipboard cannot be filled, open the PNG in the browser instead. Filing the same card again
+     * replaces it, keeping the day it was first filed.
+     */
+    const quickPitch = async (pitchId: string, card: PitchCard, from: PitchSource | undefined) => {
+        if (!CHANGE_ID.test(pitchId))
+            throw new RejectedError(
+                [
+                    {
+                        path: 'pitchId',
+                        message: `"${pitchId}" is not kebab-case: use lowercase letters, digits and single hyphens`
+                    }
+                ],
+                400
+            );
+        const shelf = libraryOrRefuse();
+        const now = options.now?.() ?? new Date();
+        const filedOn = (await shelf.filedOn(options.repoRoot, pitchId)) ?? localDate(now);
+        const drawn = await (await drawer()).draw(card, { id: pitchId, date: filedOn });
+        const { png: file } = await shelf.fileCard(itemName(filedOn, now, options.repoRoot, pitchId), drawn.png, {
+            planroom: 'pitch-card',
+            version: 1,
+            repo: options.repoRoot,
+            pitchId,
+            filedOn,
+            card,
+            ...(from ? { from } : {})
+        });
+        const copied = options.copyImage
+            ? await options.copyImage(file)
+            : { copied: false as const, problem: 'This Planroom has no clipboard tool' };
+        if (copied.copied) return { quick: true, pitchId, file, copied: true };
+        return {
+            quick: true,
+            pitchId,
+            file,
+            copied: false,
+            problem: copied.problem,
+            browserOpened: await options.openBrowser(pathToFileURL(file).href)
+        };
+    };
+
+    /**
+     * Open a pitch for the agent, or return the open one, and open its page in the browser unless a tab shows it
+     * already. A new pitch needs its card; one that exists reopens with its comments, and a card sent with it, or read
+     * from a card filed in ~/Planroom (`saved`), replaces the one it had. `quick` skips the page.
+     */
+    const pitch = async (input: unknown) => {
+        const { pitchId, card, quick, saved, from, newPage } = parseArgs(pitchInput, input);
+        switchedTo = undefined;
+        const source = saved ? await libraryOrRefuse().readCard(saved) : undefined;
+        // The input's refinements give a pitch id or a saved card, and for the quick path a card or a saved one.
+        const id = pitchId ?? source!.pitchId;
+        const sent = card ?? source?.card;
+        const cameFrom = from ?? source?.from;
+        if (quick) return quickPitch(id, sent!, cameFrom);
+        // A card filed from this repo keeps its day, so exporting it again replaces it; from another repo it is new here.
+        const filedOn = source && source.repo === options.repoRoot ? source.filedOn : undefined;
+        const here = openHere('pitch', id);
+        const {
+            live,
+            url: openedUrl,
+            resumed,
+            shown
+        } = here
+            ? { ...here, resumed: true, shown: true }
+            : await serve(
+                  () =>
+                      Session.openPitch({
+                          ...base,
+                          pitchId: id,
+                          ...(sent ? { card: sent } : {}),
+                          ...(cameFrom ? { from: cameFrom } : {}),
+                          drawer,
+                          library: libraryOrRefuse()
+                      }),
+                  Boolean(newPage)
+              );
+        const ended = !(await live.reopenPitch());
+        if (sent && !ended)
+            await live.setCard(sent, { ...(cameFrom ? { from: cameFrom } : {}), ...(filedOn ? { filedOn } : {}) });
+        live.delivery.touch();
+        const current = live.current.pitch;
+        return {
+            url: openedUrl,
+            pitchId: id,
+            resumed,
+            ...(ended ? { ended: true } : {}),
+            ...(current ? { layouts: layoutFits(current.card) } : {}),
+            cursor: live.current.agentCursor,
+            repoRoot: options.repoRoot,
+            browserOpened: shown ? false : await options.openBrowser(openedUrl)
+        };
+    };
+
     /** The review server's access to its PR host and its preferences file, worked out once. */
     let host: Promise<ReviewHost> | undefined;
 
@@ -576,7 +737,7 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
                 [
                     {
                         path: 'changeId',
-                        message: `This Planroom ${kind === 'ask' ? 'only asks questions' : 'only reviews'}: it opens no plans`
+                        message: `This Planroom ${{ ask: 'only asks questions', review: 'only reviews', pitch: 'only makes pitch cards', plan: 'plans' }[kind]}: it opens no plans`
                     }
                 ],
                 404
@@ -596,6 +757,7 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
         planroom_open: (input) => serially(() => open(input)),
         planroom_ask: (input) => serially(() => ask(input)),
         planroom_review: (input) => serially(() => review(input)),
+        planroom_pitch: (input) => serially(() => pitch(input)),
         planroom_emit: (input) => known().emit(input),
         planroom_wait: async (input, signal) => {
             const { after, timeoutSec } = parseArgs(waitInput, input);
@@ -627,6 +789,17 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
             const { lastEvent: _lastEvent, counters: _counters, ...state } = live.current;
             const cursor = { cursor: live.delivery.agentCursor, latestSeq: live.delivery.lastSeq, repoRoot: options.repoRoot };
             if (state.kind === 'ask') return { url, ...cursor, context: askTranscript(state), state };
+            if (state.kind === 'pitch')
+                return {
+                    url,
+                    ...cursor,
+                    pitchId: state.changeId,
+                    card: state.pitch?.card ?? null,
+                    version: state.pitch?.version ?? 0,
+                    ...(state.pitch ? { layouts: layoutFits(state.pitch.card) } : {}),
+                    filedOn: state.filedOn,
+                    state
+                };
             if (state.kind === 'review') {
                 const round = currentRound(state.review!);
                 return {

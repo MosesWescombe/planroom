@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="card.css" />
+<style>
+    .sc {
+        height: 500px;
+        display: grid;
+        grid-template-columns: 1fr 340px;
+    }
+    .main {
+        padding: 36px 40px 0 48px;
+        display: flex;
+        flex-direction: column;
+    }
+    .top {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+    }
+    .sc .title {
+        margin-top: 16px;
+        font-size: 34px;
+    }
+    .sc .pitch {
+        margin-top: 10px;
+        font-size: 16.5px;
+    }
+    .sc .label.sec {
+        margin-top: 22px;
+        margin-bottom: 10px;
+    }
+    .sc ul.points li {
+        font-size: 15px;
+    }
+    .who {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    .main .foot {
+        margin: auto -40px 0 -48px;
+        padding: 13px 40px 13px 48px;
+        border-top: 1px solid var(--line);
+    }
+
+    /* Decision panel */
+    .side {
+        background: var(--ink);
+        color: #eeeae2;
+        padding: 34px 30px 26px;
+        display: flex;
+        flex-direction: column;
+    }
+    .side .q {
+        font-family: var(--font-display);
+        font-size: 25px;
+        line-height: 1.15;
+        font-weight: 500;
+    }
+    .side .label {
+        color: #a49e92;
+        font-size: 10.5px;
+    }
+    .score {
+        margin-top: 20px;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        column-gap: 14px;
+        row-gap: 13px;
+        align-items: start;
+    }
+    .score .k {
+        padding-top: 2px;
+    }
+    .score .v {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .score .v .top {
+        gap: 9px;
+        font-weight: 600;
+        font-size: 14.5px;
+        line-height: 1.2;
+    }
+    .score .v small {
+        font-size: 12.5px;
+        color: #a49e92;
+        line-height: 1.35;
+    }
+    .side .pips i {
+        background: rgba(255, 255, 255, 0.16);
+        width: 14px;
+        height: 6px;
+    }
+    .side .pips.impact i.on {
+        background: #7ea8d8;
+    }
+    .side .pips.effort i.on {
+        background: #cbc5b9;
+    }
+    .side .pips.risk i.on {
+        background: #e0a56f;
+    }
+    .evidence {
+        margin-top: 20px;
+        padding-top: 16px;
+        border-top: 1px solid rgba(255, 255, 255, 0.14);
+        display: flex;
+        gap: 14px;
+        align-items: center;
+    }
+    .evidence .n {
+        font-family: var(--font-display);
+        font-size: 44px;
+        line-height: 1;
+        font-weight: 500;
+        color: #e0a56f;
+    }
+    .evidence span {
+        font-size: 13.5px;
+        line-height: 1.35;
+        color: #cbc5b9;
+    }
+    .next {
+        margin-top: auto;
+        background: #fffefb;
+        color: var(--ink);
+        border-radius: 10px;
+        padding: 12px 14px 13px;
+    }
+    .next .label {
+        color: var(--accent-text);
+    }
+    .next p {
+        margin-top: 4px;
+        font-size: 14.5px;
+        line-height: 1.35;
+        font-weight: 500;
+    }
+</style>
+</head>
+<body>
+<div class="card feature sc">
+    <div class="main">
+        <div class="top">
+            <span class="kind"><svg viewBox="0 0 16 16"><path fill="currentColor" d="M8 1.5l1.7 4.8 4.8 1.7-4.8 1.7L8 14.5l-1.7-4.8L1.5 8l4.8-1.7z"/></svg>Feature</span>
+            <span class="meta">public-api · gateway</span>
+        </div>
+        <h1 class="title">Rate limit the public API per key</h1>
+        <p class="pitch">One noisy integration can slow the API for every customer. A per-key limit protects everyone and tells callers when to back off.</p>
+
+        <div class="label sec">What changes</div>
+        <ul class="points">
+            <li>A limiter checks each key's token bucket before any handler runs.</li>
+            <li>Over-limit calls get <code>429</code> with a <code>Retry-After</code> header.</li>
+            <li>Limits follow the customer's plan, so upgrades raise them.</li>
+        </ul>
+
+        <div class="label sec">Who it helps</div>
+        <div class="who">
+            <span class="chip">All API customers</span>
+            <span class="chip">On-call</span>
+            <span class="chip">Support</span>
+        </div>
+
+        <div class="foot">
+            <svg class="logo" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#1D1C1A"/><path d="M6 8h12M6 12h8" stroke="#F6F4EE" stroke-width="2" stroke-linecap="round"/><path d="M6 16h5" stroke="#E0A56F" stroke-width="2" stroke-linecap="round"/></svg>
+            <b>Planroom pitch card</b><span class="sep">·</span>Drafted by Claude<span class="sep">·</span>14 Dec 2026
+        </div>
+    </div>
+
+    <aside class="side">
+        <div class="q">Worth investigating?</div>
+        <div class="score">
+            <span class="label k">Impact</span>
+            <div class="v"><span class="top"><span class="pips impact"><i class="on"></i><i class="on"></i><i class="on"></i></span>High</span><small>Stops one caller hurting all</small></div>
+            <span class="label k">Effort</span>
+            <div class="v"><span class="top"><span class="pips effort"><i class="on"></i><i class="on"></i><i></i></span>Medium</span><small>3 to 5 days, behind a flag</small></div>
+            <span class="label k">Risk</span>
+            <div class="v"><span class="top"><span class="pips risk"><i class="on"></i><i class="on"></i><i></i></span>Medium</span><small>Tight limits could block big customers</small></div>
+            <span class="label k">Unsure</span>
+            <div class="v"><span class="top">Real traffic per key</span><small>We don't log it today</small></div>
+        </div>
+        <div class="evidence">
+            <span class="n">3</span>
+            <span>incidents this year traced to one caller flooding the API</span>
+        </div>
+        <div class="next">
+            <div class="label">Next step if yes</div>
+            <p>2-day spike: run the limiter in shadow mode and log who would hit it.</p>
+        </div>
+    </aside>
+</div>
+</body>
+</html>

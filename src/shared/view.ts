@@ -95,6 +95,8 @@ export interface View
         | 'notes'
         | 'pages'
         | 'ticks'
+        | 'pitch'
+        | 'filedOn'
         | 'quiz'
     > {
     agent: AgentStatus;

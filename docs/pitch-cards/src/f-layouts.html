@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="card.css" />
+<style>
+    .sheet {
+        width: 960px;
+        padding: 40px 40px 36px;
+        background: var(--paper);
+    }
+    .sheet h1 {
+        font-family: var(--font-display);
+        font-weight: 500;
+        font-size: 32px;
+        line-height: 1.1;
+    }
+    .sheet .sub {
+        margin-top: 8px;
+        font-size: 15px;
+        color: var(--ink-2);
+        max-width: 780px;
+    }
+    .rows {
+        margin-top: 24px;
+        display: grid;
+        gap: 16px;
+    }
+    .row {
+        display: grid;
+        grid-template-columns: 380px 1fr;
+        gap: 24px;
+        padding: 18px;
+        background: var(--surface);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        align-items: start;
+    }
+    .row img {
+        width: 380px;
+        display: block;
+        border-radius: 6px;
+        border: 1px solid var(--line);
+    }
+    .nm {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+    }
+    .nm code {
+        font-size: 15px;
+        font-weight: 500;
+        background: none;
+        padding: 0;
+        color: var(--ink);
+    }
+    .nm .tag {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        padding: 2px 7px;
+        border-radius: 4px;
+        background: var(--accent-soft);
+        color: var(--accent-text);
+    }
+    .when {
+        margin-top: 8px;
+        font-size: 15px;
+        line-height: 1.45;
+    }
+    dl {
+        margin-top: 12px;
+        display: grid;
+        grid-template-columns: auto 1fr;
+        gap: 5px 14px;
+        font-size: 13.5px;
+        line-height: 1.4;
+    }
+    dt {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.09em;
+        text-transform: uppercase;
+        color: var(--muted);
+        padding-top: 2px;
+    }
+    dd {
+        color: var(--ink-2);
+    }
+    dd code {
+        font-size: 12px;
+    }
+    .rule {
+        margin-top: 18px;
+        display: flex;
+        gap: 12px;
+        align-items: flex-start;
+        padding: 14px 18px;
+        border-radius: 10px;
+        background: var(--accent-wash);
+        border: 1px solid var(--accent-soft);
+        font-size: 14.5px;
+        line-height: 1.45;
+        color: var(--accent-text);
+    }
+    .rule b {
+        font-weight: 600;
+    }
+</style>
+</head>
+<body>
+<div class="sheet">
+    <h1>Which layout the agent picks</h1>
+    <p class="sub">Every layout uses the same frame and blocks. The agent picks the one that makes the case fastest for this pitch.</p>
+
+    <div class="rows">
+        <div class="row">
+            <img src="../a-brief.png" alt="" />
+            <div>
+                <div class="nm"><code>brief</code><span class="tag">Default</span></div>
+                <p class="when">Pick when the case needs evidence and open questions: most refactors, risky changes, and anything a spike must size first.</p>
+                <dl>
+                    <dt>Holds</dt><dd>2 to 4 blocks, stacked</dd>
+                    <dt>Ask</dt><dd>Usually SPIKE, with <code>unknowns</code> beside it</dd>
+                    <dt>Size</dt><dd>960 × about 900, grows with the blocks</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="row">
+            <img src="../b-before-after.png" alt="" />
+            <div>
+                <div class="nm"><code>beforeAfter</code></div>
+                <p class="when">Pick when the change is to how people work: tooling, deploys and process. The two panels make the case on their own.</p>
+                <dl>
+                    <dt>Holds</dt><dd>One <code>beforeAfter</code> block, steps on each side</dd>
+                    <dt>Ask</dt><dd>Usually a yes or no</dd>
+                    <dt>Size</dt><dd>960 × 500</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="row">
+            <img src="../c-scorecard.png" alt="" />
+            <div>
+                <div class="nm"><code>scorecard</code></div>
+                <p class="when">Pick when the question is value against cost: feature requests and new capabilities. The decision panel sits beside the pitch.</p>
+                <dl>
+                    <dt>Holds</dt><dd>1 or 2 blocks on the left, one evidence number on the right</dd>
+                    <dt>Ask</dt><dd>"Next step if yes"</dd>
+                    <dt>Size</dt><dd>960 × 500</dd>
+                </dl>
+            </div>
+        </div>
+
+        <div class="row">
+            <img src="../d-banner.png" alt="" />
+            <div>
+                <div class="nm"><code>banner</code></div>
+                <p class="when">Pick for a heads-up or an FYI ask. Also the summary at the top of a ticket, above a full card of the same pitch.</p>
+                <dl>
+                    <dt>Holds</dt><dd>No blocks</dd>
+                    <dt>Ask</dt><dd>One line</dd>
+                    <dt>Size</dt><dd>960 × 210</dd>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="rule"><span><b>The kind does not pick the layout.</b> A refactor that changes a workflow can be a <code>beforeAfter</code>. A tooling change with real cost can be a <code>scorecard</code>.</span></div>
+</div>
+</body>
+</html>

@@ -1,0 +1,2682 @@
+{
+  "schemaVersion": 1,
+  "changeId": "add-pitch-cards",
+  "title": "Pitch cards: agent-made PNG pitches for tickets",
+  "kind": "plan",
+  "format": "openspec",
+  "createdAt": "2026-12-14T02:41:11.440Z",
+  "questions": {
+    "Q-1": {
+      "id": "Q-1",
+      "group": "align/purpose",
+      "title": "The pitch card mockups",
+      "context": {
+        "why": "These are the designs this plan builds from. Every card shares one frame. The agent picks the layout that makes the case fastest, and the kind of change does not decide the layout.",
+        "refs": [
+          "docs/pitch-cards/f-layouts.png",
+          "docs/pitch-cards/e-blocks.png"
+        ],
+        "blocks": [
+          {
+            "type": "image",
+            "config": {
+              "src": "asset:f-layouts.png",
+              "alt": "The four layouts and when the agent picks each"
+            }
+          },
+          {
+            "type": "image",
+            "config": {
+              "src": "asset:e-blocks.png",
+              "alt": "The blocks a card can hold"
+            }
+          }
+        ]
+      },
+      "input": "info",
+      "status": "open",
+      "version": 1,
+      "contentVersion": 1,
+      "answer": null,
+      "createdAt": "2026-12-14T02:43:13.110Z",
+      "updatedAt": "2026-12-14T02:43:13.110Z"
+    },
+    "Q-2": {
+      "id": "Q-2",
+      "group": "align/purpose",
+      "title": "The reader is a senior skimming a ticket, who decides \"look into it or park it\" in under a minute.",
+      "context": {
+        "why": "This sets how much a card can hold. Anything that takes longer than a minute to read belongs in the ticket text, not on the card."
+      },
+      "input": "assumption",
+      "topic": "Reader",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T02:55:44.611Z"
+      },
+      "createdAt": "2026-12-14T02:43:13.110Z",
+      "updatedAt": "2026-12-14T02:55:44.611Z"
+    },
+    "Q-3": {
+      "id": "Q-3",
+      "group": "align/purpose",
+      "title": "A card makes sense on its own, to someone who has never used Planroom or seen the conversation it came from.",
+      "context": {
+        "why": "Tickets are read later, by other people, often in a narrow sidebar or on a phone."
+      },
+      "input": "assumption",
+      "topic": "Stands alone",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T02:55:49.496Z"
+      },
+      "createdAt": "2026-12-14T02:43:13.110Z",
+      "updatedAt": "2026-12-14T02:55:49.496Z"
+    },
+    "Q-4": {
+      "id": "Q-4",
+      "group": "align/purpose",
+      "title": "A pitch card comes before planning: it asks whether an idea is worth investigating. A Planroom plan is what happens once the answer is yes.",
+      "context": {
+        "why": "So a card never needs a plan's questions and write-up, and this change does not make plans produce cards. A later change could link the two."
+      },
+      "input": "assumption",
+      "topic": "Before planning",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T02:55:55.849Z"
+      },
+      "createdAt": "2026-12-14T02:43:13.110Z",
+      "updatedAt": "2026-12-14T02:55:55.849Z"
+    },
+    "Q-5": {
+      "id": "Q-5",
+      "group": "align/purpose",
+      "title": "Pitch cards ship in the Planroom package for everyone who installs it, with their own skill, the way Planroom Ask has its own.",
+      "context": {
+        "why": "That decides whether the feature can lean on anything only your machine has, such as your Jira and Azure DevOps connections."
+      },
+      "input": "assumption",
+      "topic": "Ships to everyone",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T02:56:00.275Z"
+      },
+      "createdAt": "2026-12-14T02:43:13.110Z",
+      "updatedAt": "2026-12-14T02:56:00.275Z"
+    },
+    "Q-6": {
+      "id": "Q-6",
+      "group": "align/workflow",
+      "title": "How much should you see before a card is final?",
+      "input": "single",
+      "options": [
+        {
+          "id": "page",
+          "label": "A draft on a Planroom page, then export",
+          "detail": "The agent opens a page with the card on it. You comment on one part (\"the ask is wrong\"), flip between the four layouts to compare them, and export when you're happy.",
+          "tradeoff": "Every other Planroom flow works this way, and it catches a wrong fact before the card reaches a ticket under your name. It's one more page to open for something meant to be quick.",
+          "recommended": true
+        },
+        {
+          "id": "direct",
+          "label": "Straight to a PNG",
+          "detail": "The agent makes the image and shows it to you in chat. You ask for changes in chat, and it makes the image again.",
+          "tradeoff": "Fastest. It's harder to point at one part, and there's no side-by-side compare of layouts."
+        },
+        {
+          "id": "both",
+          "label": "Straight to a PNG, with a page when you ask",
+          "detail": "A quick card by default. Saying \"open it in Planroom\" gets you the page.",
+          "tradeoff": "Quick for easy pitches and careful for hard ones, but two ways to do the same thing."
+        }
+      ],
+      "topic": "Review before export",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "page",
+        "note": "with a quick option that goes straight to PNG -> copied to clipboard",
+        "version": 1,
+        "at": "2026-12-14T02:56:35.409Z"
+      },
+      "createdAt": "2026-12-14T02:43:13.110Z",
+      "updatedAt": "2026-12-14T02:56:35.409Z"
+    },
+    "Q-7": {
+      "id": "Q-7",
+      "group": "align/workflow",
+      "title": "When should an agent make a pitch card?",
+      "input": "single",
+      "options": [
+        {
+          "id": "asked",
+          "label": "Only when you ask",
+          "detail": "\"Pitch this\" or \"make a pitch card for X\"."
+        },
+        {
+          "id": "suggest",
+          "label": "When you ask, and it can offer one",
+          "detail": "If the agent spots an idea worth pitching while doing other work, it offers to make a card rather than making one.",
+          "tradeoff": "Ideas found in passing don't get lost, and nothing is made without your yes.",
+          "recommended": true
+        },
+        {
+          "id": "auto",
+          "label": "Whenever it spots an idea",
+          "detail": "The agent makes a card on its own whenever it finds something worth pitching.",
+          "tradeoff": "Nothing slips, but it's noisy and costs time on ideas you'd park anyway."
+        }
+      ],
+      "topic": "When a card is made",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "suggest",
+        "version": 1,
+        "at": "2026-12-14T02:57:01.559Z"
+      },
+      "createdAt": "2026-12-14T02:43:13.110Z",
+      "updatedAt": "2026-12-14T02:57:01.559Z"
+    },
+    "Q-8": {
+      "id": "Q-8",
+      "group": "align/output",
+      "title": "Where should a finished card end up?",
+      "context": {
+        "why": "This decides whether Planroom itself talks to Jira or Azure DevOps, or leaves that to the agent's own tools.",
+        "findings": [
+          "Planroom has no code today that uploads files or touches tickets. Review only posts comments on Azure DevOps and Bitbucket pull requests.",
+          "The agent can already attach a file to a ticket with tools on this machine: Jira's `uploadAttachmentToJiraIssue` (it can also place the image inline in the description) and Azure DevOps's `wit_work_item_attachment_upload`.",
+          "So \"attach to the ticket\" can be a step in the pitch skill, with no ticket code in Planroom."
+        ],
+        "refs": [
+          "src/server/azure.ts",
+          "src/server/hosts.ts"
+        ]
+      },
+      "input": "multi",
+      "options": [
+        {
+          "id": "repo",
+          "label": "Saved as a file in the repo",
+          "detail": "For example `docs/pitch-cards/<name>.png`, next to its source, so it can be found and made again later."
+        },
+        {
+          "id": "ticket",
+          "label": "Attached to the Jira or Azure DevOps ticket",
+          "detail": "The agent attaches the card with your Jira or Azure DevOps tools, after you say yes. In Jira it can also sit inline in the ticket description."
+        },
+        {
+          "id": "download",
+          "label": "Downloaded or copied from the page",
+          "detail": "You press a button and paste the image wherever you like: a ticket, Slack or a doc."
+        }
+      ],
+      "allowOther": true,
+      "topic": "Where cards go",
+      "status": "answered",
+      "version": 3,
+      "contentVersion": 2,
+      "answer": {
+        "choices": [
+          "download"
+        ],
+        "note": "Planroom on each persons machine should have a file folder where the plans and cards are kept once completed (it should always be findable from there)",
+        "version": 2,
+        "at": "2026-12-14T02:57:51.386Z"
+      },
+      "createdAt": "2026-12-14T02:43:13.110Z",
+      "updatedAt": "2026-12-14T02:57:51.386Z"
+    },
+    "Q-9": {
+      "id": "Q-9",
+      "group": "align/purpose",
+      "title": "It's done when you can say \"pitch this\" and have a card ready for a ticket within a couple of minutes, in a layout the agent picked and you can change.",
+      "input": "assumption",
+      "topic": "Done when",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T02:56:06.365Z"
+      },
+      "createdAt": "2026-12-14T02:43:13.110Z",
+      "updatedAt": "2026-12-14T02:56:06.365Z"
+    },
+    "Q-10": {
+      "id": "Q-10",
+      "group": "align/workflow",
+      "title": "For the quick option, does the agent skip the page entirely?",
+      "context": {
+        "why": "You asked for a quick option that goes straight to a PNG on your clipboard. Whether a page is involved decides how the PNG gets made.",
+        "findings": [
+          "Browsers usually only let a page put an image on the clipboard right after you click something on that page.",
+          "Without a page, the agent needs an operating-system command to fill the clipboard. macOS has one built in. Linux needs a small tool such as xclip or wl-copy. Windows can do it through PowerShell."
+        ]
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "no-page",
+          "label": "Yes, no page at all",
+          "detail": "The agent makes the PNG, copies it to your clipboard, shows it to you in chat and files it in the cards folder.",
+          "tradeoff": "Truly quick. Planroom then needs a way to make the PNG without a browser page open.",
+          "recommended": true
+        },
+        {
+          "id": "slim-page",
+          "label": "A slim page with only the card and a Copy button",
+          "detail": "A tab opens showing just the finished card. One click copies it.",
+          "tradeoff": "Uses the page's own rendering, so no second way to draw a card. It still opens a tab and needs a click."
+        }
+      ],
+      "links": {
+        "dependsOn": [
+          "Q-6"
+        ]
+      },
+      "topic": "Quick path",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "no-page",
+        "version": 1,
+        "at": "2026-12-14T03:00:38.802Z"
+      },
+      "createdAt": "2026-12-14T02:58:23.682Z",
+      "updatedAt": "2026-12-14T03:00:38.802Z"
+    },
+    "Q-11": {
+      "id": "Q-11",
+      "group": "align/output",
+      "title": "Where should the folder of finished cards live?",
+      "context": {
+        "why": "You want one folder on each person's machine where finished cards are always findable. Each card would keep its PNG next to its source, so it can be reopened and changed later.",
+        "findings": [
+          "Planroom already keeps machine-wide state in `~/.local/state/planroom/` (for example `repos.json`, which lists every repo it has run in). That folder is hidden in Finder."
+        ]
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "home",
+          "label": "A visible folder: ~/Planroom/cards/",
+          "detail": "Easy to find in Finder or a file dialog when you attach a card to a ticket.",
+          "tradeoff": "Adds a folder to your home folder.",
+          "recommended": true
+        },
+        {
+          "id": "documents",
+          "label": "~/Documents/Planroom/cards/",
+          "detail": "Sits with your other documents.",
+          "tradeoff": "On a Mac with iCloud Drive for Documents, cards sync to iCloud. That's handy or unwanted, depending on the work."
+        },
+        {
+          "id": "state",
+          "label": "Planroom's hidden state folder, opened from the page",
+          "detail": "`~/.local/state/planroom/cards/`, with a button on the page to reveal it.",
+          "tradeoff": "Tidy, but hard to find without the page."
+        }
+      ],
+      "allowOther": true,
+      "links": {
+        "dependsOn": [
+          "Q-8"
+        ]
+      },
+      "topic": "Cards folder",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "home",
+        "note": "Finished plans should also go there",
+        "version": 1,
+        "at": "2026-12-14T03:01:05.425Z"
+      },
+      "createdAt": "2026-12-14T02:58:23.682Z",
+      "updatedAt": "2026-12-14T03:01:05.425Z"
+    },
+    "Q-12": {
+      "id": "Q-12",
+      "group": "align/output",
+      "title": "Your note says the folder keeps finished plans as well as cards. Should this change cover plans too?",
+      "context": {
+        "why": "Plans live in their repo today, under `openspec/changes/` or `agent-plans/`. The page's plan browser already lists plans across every repo Planroom has run in on this machine."
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "cards-only",
+          "label": "Cards only for now",
+          "detail": "This change makes the folder for cards. A later change can add plans to it.",
+          "tradeoff": "Keeps this change focused on pitch cards. Plans stay findable through the plan browser.",
+          "recommended": true
+        },
+        {
+          "id": "copy-plans",
+          "label": "Cards, and a copy of each accepted plan",
+          "detail": "When you accept a plan, a copy also goes into the folder.",
+          "tradeoff": "Everything in one place, but two copies of a plan that can drift apart."
+        },
+        {
+          "id": "link-plans",
+          "label": "Cards, and a link to each accepted plan",
+          "detail": "The folder lists accepted plans by pointing at where they live in their repo.",
+          "tradeoff": "One place to look, with no copies. A link breaks if a repo moves."
+        }
+      ],
+      "links": {
+        "dependsOn": [
+          "Q-8"
+        ]
+      },
+      "topic": "Plans in the folder",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "copy-plans",
+        "version": 1,
+        "at": "2026-12-14T03:01:17.431Z"
+      },
+      "createdAt": "2026-12-14T02:58:23.682Z",
+      "updatedAt": "2026-12-14T03:01:17.431Z"
+    },
+    "Q-13": {
+      "id": "Q-13",
+      "group": "explore/drawing",
+      "title": "How should Planroom turn a card into a PNG?",
+      "context": {
+        "why": "The quick path needs a PNG with no page open, so Planroom must be able to draw a card on its own. Whatever draws the PNG should also draw the page preview, so what you see is what you get.",
+        "findings": [
+          "Planroom ships as one self-contained file, `dist/cli.js`, with no runtime dependencies.",
+          "Satori lays out flexbox and grid and takes font files directly. Its layout engine and resvg's painter can both run as WebAssembly. Both are MPL-2.0 licensed.",
+          "playwright-core can drive an installed Chrome or Edge without downloading a browser, but it does not install one.",
+          "The page has no image export today, and its fonts load from Google Fonts, so it needs the network to show the right fonts.",
+          "All three fonts are under the SIL Open Font License, so Planroom can ship them. The nine files come to about 210 KB."
+        ],
+        "refs": [
+          "vite.cli.config.mts",
+          "src/ui/index.html",
+          "src/ui/exportHtml.tsx",
+          "https://github.com/vercel/satori",
+          "https://playwright.dev/docs/browsers"
+        ],
+        "blocks": [
+          {
+            "type": "intuition",
+            "config": {
+              "concept": "Two ways to make a picture of a card",
+              "gist": "Either Planroom draws the card itself from its design, or it opens the card in a browser and takes a screenshot. Drawing it itself works anywhere. A screenshot needs a browser on hand, but copies the browser's look exactly.",
+              "like": {
+                "title": "Printing a document against photographing the screen",
+                "pairs": [
+                  {
+                    "real": "Built-in engine (Satori and resvg)",
+                    "like": "Printing straight from the file",
+                    "note": "no screen needed"
+                  },
+                  {
+                    "real": "Chrome screenshot",
+                    "like": "Taking a photo of the screen",
+                    "note": "the screen has to be on"
+                  },
+                  {
+                    "real": "Fonts shipped with Planroom",
+                    "like": "The printer's own typefaces",
+                    "note": "the same result on every printer"
+                  }
+                ]
+              },
+              "example": "You ask for a quick pitch over SSH on a build machine with no Chrome. The built-in engine gives you a PNG straight away. Either Chrome option gives you an error asking you to install Chrome.",
+              "breaks": "A printer follows the file exactly. The built-in engine knows most, but not all, of a browser's layout rules, so a few fine details can come out slightly differently."
+            }
+          },
+          {
+            "type": "optionMatrix",
+            "config": {
+              "options": [
+                "Built-in engine",
+                "Chrome through Playwright",
+                "Chrome's own command"
+              ],
+              "rows": [
+                {
+                  "criterion": "Works without Chrome installed",
+                  "cells": [
+                    {
+                      "text": "Yes",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "No",
+                      "verdict": "bad"
+                    },
+                    {
+                      "text": "No",
+                      "verdict": "bad"
+                    }
+                  ]
+                },
+                {
+                  "criterion": "Matches the mockups",
+                  "cells": [
+                    {
+                      "text": "Close; a few details redrawn",
+                      "verdict": "mixed"
+                    },
+                    {
+                      "text": "Exactly",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "Exactly",
+                      "verdict": "good"
+                    }
+                  ]
+                },
+                {
+                  "criterion": "Page preview matches the PNG",
+                  "cells": [
+                    {
+                      "text": "Same drawing on both",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "Same design; your browser may differ slightly",
+                      "verdict": "mixed"
+                    },
+                    {
+                      "text": "Same design; your browser may differ slightly",
+                      "verdict": "mixed"
+                    }
+                  ]
+                },
+                {
+                  "criterion": "Planroom stays one self-contained file",
+                  "cells": [
+                    {
+                      "text": "Yes",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "No: adds a 14 MB dependency",
+                      "verdict": "bad"
+                    },
+                    {
+                      "text": "Yes",
+                      "verdict": "good"
+                    }
+                  ]
+                },
+                {
+                  "criterion": "Safe across Chrome updates",
+                  "cells": [
+                    {
+                      "text": "Not affected",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "Documented interface",
+                      "verdict": "good"
+                    },
+                    {
+                      "text": "Leans on undocumented settings",
+                      "verdict": "bad"
+                    }
+                  ]
+                },
+                {
+                  "criterion": "Build effort (more dots, less work)",
+                  "cells": [
+                    1,
+                    2,
+                    3
+                  ]
+                }
+              ],
+              "recommended": 0
+            }
+          }
+        ]
+      },
+      "input": "directions",
+      "options": [
+        {
+          "id": "engine",
+          "label": "Draw it inside Planroom, with no browser",
+          "detail": "Planroom gets its own small drawing engine. **Satori** lays a card out like a web page, and **resvg** paints it into pixels. The card designs are written once, as components that engine understands. The same drawing shows on the page as the preview and becomes the PNG.\n\n- **Works anywhere Planroom runs**, including over SSH or on a machine with no Chrome.\n- **The fonts ship inside Planroom**, so every machine draws the same card.\n- Both pieces run as WebAssembly, so Planroom stays one self-contained file.\n- The mockups need a light rewrite. The engine handles flexbox and grid, but a few details, such as mixed colours, become plain colours.\n- The first task is a short spike: draw the four mockups and compare them side by side with today's PNGs.",
+          "tradeoff": "The best fit for the quick path and for everyone who installs Planroom. It costs a rewrite of the designs and a few MB in the package, and fine details may differ slightly from Chrome.",
+          "recommended": true,
+          "blocks": [
+            {
+              "type": "flow",
+              "config": {
+                "direction": "LR",
+                "nodes": [
+                  {
+                    "id": "agent",
+                    "label": "Agent writes the card"
+                  },
+                  {
+                    "id": "engine",
+                    "label": "Built-in drawing engine",
+                    "emphasis": "new"
+                  },
+                  {
+                    "id": "page",
+                    "label": "Page preview"
+                  },
+                  {
+                    "id": "png",
+                    "label": "PNG"
+                  },
+                  {
+                    "id": "out",
+                    "label": "Clipboard and ~/Planroom/cards"
+                  }
+                ],
+                "edges": [
+                  {
+                    "from": "agent",
+                    "to": "engine"
+                  },
+                  {
+                    "from": "engine",
+                    "to": "page",
+                    "label": "draft"
+                  },
+                  {
+                    "from": "engine",
+                    "to": "png",
+                    "label": "export or quick path"
+                  },
+                  {
+                    "from": "png",
+                    "to": "out"
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "playwright",
+          "label": "Use the Chrome already on the machine, through Playwright",
+          "detail": "Cards stay plain HTML and CSS, exactly like the mockups. To make a PNG, Planroom starts the installed Chrome or Edge in the background, loads the card and takes a picture of it. A library called playwright-core does the driving.\n\n- **An exact match** with the mockups.\n- **Needs Chrome or Edge installed.** Without one there's no PNG, and on a server or over SSH there often isn't one.\n- Adds playwright-core (about 14 MB). It can't be folded into Planroom's single file, so Planroom gets its first runtime dependency.\n- Each PNG takes a second or so while Chrome starts.",
+          "tradeoff": "The least design work and an exact match, but it breaks wherever Chrome is missing, and it changes how Planroom ships."
+        },
+        {
+          "id": "chrome-cli",
+          "label": "Call Chrome's own screenshot command",
+          "detail": "The same idea as Playwright, with no new library. Planroom finds the Chrome program itself and runs its built-in screenshot command, the way today's mockups were made.\n\n- No new dependency, and an exact match.\n- Planroom has to find Chrome on each operating system itself.\n- The setting that made the mockups sharp (2x) isn't documented for this command, so any Chrome release could change it.\n- The same gap as Playwright when Chrome isn't installed.",
+          "tradeoff": "The cheapest to build, but the most fragile, because it leans on undocumented behaviour."
+        }
+      ],
+      "topic": "How cards are drawn",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choices": [
+          "engine"
+        ],
+        "version": 1,
+        "at": "2026-12-14T03:03:28.468Z"
+      },
+      "createdAt": "2026-12-14T03:02:45.092Z",
+      "updatedAt": "2026-12-14T03:03:28.468Z"
+    },
+    "Q-14": {
+      "id": "Q-14",
+      "group": "deep-dive/flow",
+      "title": "How a pitch goes, start to finish",
+      "context": {
+        "why": "This is the page path. The quick path skips the page: the agent asks the engine for a PNG, Planroom copies it to your clipboard, files it in `~/Planroom/cards/` and the agent shows it in chat.",
+        "blocks": [
+          {
+            "type": "sequence",
+            "config": {
+              "actors": [
+                "You",
+                "Agent",
+                "Planroom page",
+                "Drawing engine",
+                "~/Planroom/cards"
+              ],
+              "messages": [
+                {
+                  "from": 0,
+                  "to": 1,
+                  "text": "Pitch this idea"
+                },
+                {
+                  "from": 1,
+                  "to": 2,
+                  "text": "Draft card, in the layout it picked"
+                },
+                {
+                  "from": 2,
+                  "to": 3,
+                  "text": "Draw it"
+                },
+                {
+                  "from": 3,
+                  "to": 2,
+                  "text": "Preview",
+                  "reply": true
+                },
+                {
+                  "from": 0,
+                  "to": 2,
+                  "text": "Comment, or try another layout"
+                },
+                {
+                  "from": 2,
+                  "to": 1,
+                  "text": "Your comment or layout pick"
+                },
+                {
+                  "from": 1,
+                  "to": 2,
+                  "text": "Updated card"
+                },
+                {
+                  "from": 0,
+                  "to": 2,
+                  "text": "Copy or download"
+                },
+                {
+                  "from": 2,
+                  "to": 4,
+                  "text": "Save the PNG and its source"
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "input": "info",
+      "status": "open",
+      "version": 1,
+      "contentVersion": 1,
+      "answer": null,
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:05:07.162Z"
+    },
+    "Q-15": {
+      "id": "Q-15",
+      "group": "deep-dive/session",
+      "title": "Pitch cards get their own Planroom server and skill, planroom-pitch, next to Plan, Ask and Review, so you can turn them off on their own.",
+      "context": {
+        "why": "This follows from your answer that pitch cards ship with their own skill, the way Ask does.",
+        "findings": [
+          "The server picks its session kind from a command-line flag (`--ask`, `--review`), and `planroom install` registers one server per kind.",
+          "A new kind touches about 20 places across the server, the shared contract and the page. The pattern is the same as Ask's.",
+          "While you draft, a pitch would keep its working records in the repo under `.planroom/pitches/<id>/`, as an ask does under `.planroom/asks/<id>/`. The finished card goes to `~/Planroom/cards/`."
+        ],
+        "refs": [
+          "src/cli.ts:92",
+          "src/server/install.ts:28",
+          "src/shared/state.ts:44",
+          "src/server/mcp.ts:151"
+        ]
+      },
+      "input": "assumption",
+      "topic": "Own server",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T03:07:28.804Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:07:28.804Z"
+    },
+    "Q-16": {
+      "id": "Q-16",
+      "group": "deep-dive/card",
+      "title": "When you switch a card to a layout it doesn't have the parts for, what should happen?",
+      "context": {
+        "why": "Each layout needs different parts. Before/after needs a today-and-proposed pair. The scorecard needs one evidence number. The banner holds no blocks. The agent writes the card for the layout it picked, so other layouts can be missing something."
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "ask",
+          "label": "Greyed out, with a button that asks the agent to fill the gap",
+          "detail": "The layout says what it needs, such as \"needs a before and after\". One click asks the agent to write it, and the card redraws.",
+          "tradeoff": "Honest about what's missing, and one click away. Trying that layout waits on the agent.",
+          "recommended": true
+        },
+        {
+          "id": "complete",
+          "label": "The agent always writes enough for every layout",
+          "detail": "Every card carries a before and after, an evidence number and so on, so all four layouts work at once.",
+          "tradeoff": "Switching is instant, but the agent writes parts the chosen layout never shows, and some (a before and after for a new feature) are forced."
+        },
+        {
+          "id": "best-effort",
+          "label": "Draw it anyway, leaving out what's missing",
+          "detail": "The layout shows whatever parts the card has.",
+          "tradeoff": "Instant, but a half-filled layout misleads you about how it would really look."
+        }
+      ],
+      "topic": "Switching layouts",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "ask",
+        "version": 1,
+        "at": "2026-12-14T03:07:55.564Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:07:55.564Z"
+    },
+    "Q-17": {
+      "id": "Q-17",
+      "group": "deep-dive/card",
+      "title": "Card blocks are their own small set, separate from the write-up's blocks, because a card has a fixed size and its own look.",
+      "context": {
+        "why": "Write-up blocks are built for a scrolling page. Card blocks have to fit a fixed box and read at a glance. A few share a name with a write-up block, such as flow and code, but are smaller and simpler. The set is the one on the block sheet: stats, before/after, delta, flow, code, options, affects, unknowns and phases.",
+        "refs": [
+          "docs/pitch-cards/e-blocks.png",
+          "src/shared/blocks.ts"
+        ]
+      },
+      "input": "assumption",
+      "topic": "Card blocks",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T03:08:05.771Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:08:05.771Z"
+    },
+    "Q-18": {
+      "id": "Q-18",
+      "group": "deep-dive/card",
+      "title": "Cards are always drawn in the light theme at 2x (1920 pixels wide), whatever theme the page uses.",
+      "context": {
+        "why": "A light card reads well in light and dark ticket views, because it has its own background. 2x keeps the text sharp when a ticket shrinks the image."
+      },
+      "input": "assumption",
+      "topic": "Look and size",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T03:08:10.435Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:08:10.435Z"
+    },
+    "Q-19": {
+      "id": "Q-19",
+      "group": "deep-dive/page",
+      "title": "How do you point at one part of the card in a comment?",
+      "context": {
+        "why": "With the built-in engine, the page shows the card as a picture: the same drawing that becomes the PNG. A picture has no text to select, so a comment needs another way to say which part it means.",
+        "findings": [
+          "The page already draws numbered pins on an image for the write-up's image block.",
+          "The agent can look at the PNG itself, so a pin and the picture are enough for it to see what you mean."
+        ],
+        "refs": [
+          "src/shared/blocks.ts:760",
+          "src/ui/blocks/basic.tsx:306"
+        ]
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "pin",
+          "label": "Click a spot on the card to drop a pin",
+          "detail": "The pin is numbered and your comment sits beside the card. Planroom also names the part under the pin, such as \"the ask\", when it can tell.",
+          "tradeoff": "Natural and quick. Naming the part means Planroom has to know where each part landed on the card.",
+          "recommended": true
+        },
+        {
+          "id": "list",
+          "label": "Pick the part from a list beside the card",
+          "detail": "Title, pitch, each block, the rating and the ask, in order.",
+          "tradeoff": "Exact, but a step removed from the picture."
+        },
+        {
+          "id": "both",
+          "label": "Both: a pin, or a part from the list",
+          "tradeoff": "Covers every case, with two ways to do one thing."
+        }
+      ],
+      "direction": "engine",
+      "topic": "Commenting on a card",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "pin",
+        "version": 1,
+        "at": "2026-12-14T03:09:52.280Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:09:52.280Z"
+    },
+    "Q-20": {
+      "id": "Q-20",
+      "group": "deep-dive/spike",
+      "title": "The first task draws the four mockups with the built-in engine. If some details don't come out well enough, what then?",
+      "input": "single",
+      "options": [
+        {
+          "id": "adapt",
+          "label": "Change the designs to suit the engine",
+          "detail": "The designs are ours to change. A detail the engine can't draw gets swapped for one it can, such as a plain colour for a mixed one. If a whole layout can't be drawn, the spike stops and asks you.",
+          "tradeoff": "Keeps the engine and what it gives you. The cards may look a little different from today's mockups.",
+          "recommended": true
+        },
+        {
+          "id": "switch",
+          "label": "Switch to Chrome through Playwright",
+          "detail": "Fall back to the exact-match direction, with its need for Chrome on the machine.",
+          "tradeoff": "An exact match, but the quick path then fails wherever Chrome is missing."
+        },
+        {
+          "id": "ask",
+          "label": "Stop and decide with you",
+          "detail": "The spike reports what's off, with side-by-side pictures, and you choose.",
+          "tradeoff": "You see every trade, but work pauses on small details."
+        }
+      ],
+      "direction": "engine",
+      "topic": "If the spike falls short",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "ask",
+        "version": 1,
+        "at": "2026-12-14T03:10:08.802Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:10:08.802Z"
+    },
+    "Q-21": {
+      "id": "Q-21",
+      "group": "deep-dive/quick",
+      "title": "If Planroom can't fill the clipboard (for example on Linux without xclip or wl-copy), the quick path still saves the PNG, shows it in chat and says where it is.",
+      "input": "assumption",
+      "topic": "Clipboard fallback",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "text": "opens it in a browser",
+        "version": 1,
+        "at": "2026-12-14T03:08:30.903Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:08:30.903Z"
+    },
+    "Q-22": {
+      "id": "Q-22",
+      "group": "deep-dive/library",
+      "title": "The folder is sorted by repo: ~/Planroom/cards/<repo>/<card>/ holds the PNG and the card's source, and ~/Planroom/plans/<repo>/<change-id>/ holds each accepted plan.",
+      "context": {
+        "why": "You usually look for a card or a plan by project. Keeping a card's source next to its PNG lets an agent reopen and change it later."
+      },
+      "input": "assumption",
+      "topic": "Folder layout",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "text": "just store in one folder",
+        "version": 1,
+        "at": "2026-12-14T03:08:48.290Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:08:48.290Z"
+    },
+    "Q-23": {
+      "id": "Q-23",
+      "group": "deep-dive/library",
+      "title": "What should the copy of an accepted plan hold?",
+      "context": {
+        "findings": [
+          "The page can already export the write-up as one HTML file, with its styles and pictures built in. Its fonts still load from the web."
+        ],
+        "refs": [
+          "src/ui/exportHtml.tsx"
+        ]
+      },
+      "input": "single",
+      "options": [
+        {
+          "id": "files-html",
+          "label": "The plan's files, plus a readable copy of the write-up",
+          "detail": "The OpenSpec change or Markdown plan as you accepted it, and the write-up as one HTML file you can open without Planroom.",
+          "tradeoff": "Readable by anyone at any time. The page makes the HTML, so it's saved at the moment you accept.",
+          "recommended": true
+        },
+        {
+          "id": "files",
+          "label": "Only the plan's files",
+          "tradeoff": "Simplest, but the write-up's diagrams and decisions aren't included."
+        },
+        {
+          "id": "html",
+          "label": "Only the readable write-up",
+          "tradeoff": "Easy to read, but not the files an agent works from."
+        }
+      ],
+      "topic": "Plan copy",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "files-html",
+        "version": 1,
+        "at": "2026-12-14T03:09:10.122Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:09:10.122Z"
+    },
+    "Q-24": {
+      "id": "Q-24",
+      "group": "deep-dive/library",
+      "title": "Copies are replaced, not kept as versions: accepting a plan again, or exporting a card again, overwrites its copy in the folder.",
+      "context": {
+        "why": "The folder holds the latest finished version of each thing. A plan's history stays in its repo and git."
+      },
+      "input": "assumption",
+      "topic": "Replace, not version",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T03:09:24.078Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:09:24.078Z"
+    },
+    "Q-25": {
+      "id": "Q-25",
+      "group": "deep-dive/library",
+      "title": "You can ask an agent to reopen any card in the folder, and it opens on a page again from its saved source.",
+      "input": "assumption",
+      "topic": "Reopening cards",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T03:09:30.565Z"
+      },
+      "createdAt": "2026-12-14T03:05:07.162Z",
+      "updatedAt": "2026-12-14T03:09:30.565Z"
+    },
+    "Q-26": {
+      "id": "Q-26",
+      "group": "deep-dive/library",
+      "title": "Everything sits directly in ~/Planroom/, each name made of the date, the repo and a short title, so two repos never clash: \"2026-12-14 planroom split-app-css.png\".",
+      "context": {
+        "why": "You'd rather keep one folder than sort by repo. Two repos can use the same change name, so the name needs something that tells them apart. Each card's source sits beside its PNG under the same name, and an accepted plan is a folder named the same way."
+      },
+      "input": "assumption",
+      "links": {
+        "dependsOn": [
+          "Q-22"
+        ]
+      },
+      "topic": "Naming in one folder",
+      "status": "answered",
+      "version": 2,
+      "contentVersion": 1,
+      "answer": {
+        "choice": "holds",
+        "version": 1,
+        "at": "2026-12-14T03:11:39.985Z"
+      },
+      "createdAt": "2026-12-14T03:10:20.775Z",
+      "updatedAt": "2026-12-14T03:11:39.985Z"
+    }
+  },
+  "suggestions": {},
+  "understanding": {
+    "text": "Planroom gets a new kind of output: a **pitch card**. A pitch card is one picture (a PNG) that pitches one change, such as a feature request, a refactor or a tooling change. A senior reads it in a ticket and decides, in under a minute, whether the idea is worth looking into. The card has to make sense on its own, to someone who never saw the conversation.\n\nAn agent writes the card from what it already knows, when you ask or after offering one. It picks one of four layouts (brief, before/after, scorecard or banner) and fills a shared frame: the kind of change, a title, a one-line pitch, two to four card blocks, a rating of impact, effort and risk, and the one decision the card asks for. Cards are always light, drawn at 2x.\n\nPlanroom draws every card itself with a built-in engine, with no browser, so the page preview and the PNG are the same drawing. There are two ways in:\n- **A draft on a Planroom page.** You pin comments on the card, try other layouts (one the card can't fill yet is greyed out, with a button that asks the agent to fill it), then copy or download the PNG.\n- **A quick path with no page.** The agent makes the PNG and copies it to your clipboard. Where the clipboard can't be filled, the PNG opens in a browser instead.\n\nFinished cards, and a copy of each accepted plan (its files plus a readable HTML of the write-up), go into one folder, `~/Planroom/`. A new copy replaces the old one. An agent can reopen any card from there.\n\nPitch cards get their own server and skill, planroom-pitch. The first task is a spike that draws the four mockups with the engine; if they don't come out well, it stops and asks you.",
+    "version": 4,
+    "updatedAt": "2026-12-14T03:10:20.775Z"
+  },
+  "sections": {
+    "eli5": {
+      "reviewed": true,
+      "id": "eli5",
+      "title": "ELI5",
+      "order": 1,
+      "blocks": [
+        "eli5-text",
+        "eli5-intuition"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-14T03:29:15.568Z"
+    },
+    "card": {
+      "reviewed": true,
+      "id": "card",
+      "title": "The card and its four layouts",
+      "order": 2,
+      "blocks": [
+        "card-text",
+        "card-layouts",
+        "card-picker",
+        "card-blocks-text",
+        "card-sheet",
+        "a-limits"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-14T03:29:18.489Z"
+    },
+    "ways": {
+      "reviewed": true,
+      "id": "ways",
+      "title": "Two ways to make a card",
+      "order": 3,
+      "blocks": [
+        "ways-text",
+        [
+          "ways-page",
+          "ways-quick"
+        ],
+        "a-quick-path"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-14T03:29:27.044Z"
+    },
+    "page": {
+      "reviewed": true,
+      "id": "page",
+      "title": "Drafting on the page",
+      "order": 4,
+      "blocks": [
+        "page-text",
+        "page-fill",
+        "a-export-open"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-14T03:29:28.769Z"
+    },
+    "drawing": {
+      "reviewed": true,
+      "id": "drawing",
+      "title": "How Planroom draws a card",
+      "order": 5,
+      "blocks": [
+        "draw-text",
+        "draw-intuition",
+        "draw-flow",
+        "draw-tech",
+        "a-deps"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-14T03:29:52.835Z"
+    },
+    "folder": {
+      "reviewed": true,
+      "id": "folder",
+      "title": "Everything finished goes in ~/Planroom",
+      "order": 6,
+      "blocks": [
+        "folder-text",
+        "folder-tree",
+        "folder-tech",
+        "a-snapshot",
+        "a-backfill"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-14T03:30:02.362Z"
+    },
+    "server": {
+      "reviewed": true,
+      "id": "server",
+      "title": "The planroom-pitch server and skill",
+      "order": 7,
+      "blocks": [
+        "server-text",
+        "server-tools",
+        "server-schema",
+        "server-files"
+      ],
+      "version": 3,
+      "updatedAt": "2026-12-14T03:32:59.214Z"
+    },
+    "rollout": {
+      "reviewed": true,
+      "id": "rollout",
+      "title": "Order of work",
+      "order": 8,
+      "blocks": [
+        "roll-text",
+        "roll-timeline"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-14T03:30:15.226Z"
+    },
+    "out": {
+      "reviewed": true,
+      "id": "out",
+      "title": "Left out on purpose",
+      "order": 9,
+      "blocks": [
+        "out-text"
+      ],
+      "version": 3,
+      "updatedAt": "2026-12-14T03:33:08.873Z"
+    },
+    "risks": {
+      "reviewed": true,
+      "id": "risks",
+      "title": "Risks",
+      "order": 10,
+      "blocks": [
+        "risk-text",
+        "risk-matrix"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-14T03:30:38.519Z"
+    },
+    "acceptance": {
+      "reviewed": true,
+      "id": "acceptance",
+      "title": "Acceptance criteria",
+      "order": 11,
+      "blocks": [
+        "accept-list"
+      ],
+      "version": 3,
+      "updatedAt": "2026-12-14T03:33:11.401Z"
+    },
+    "from-plan": {
+      "reviewed": true,
+      "id": "from-plan",
+      "title": "A card at the end of a plan or an ask",
+      "order": 3.5,
+      "blocks": [
+        "from-plan-text",
+        "from-plan-tech",
+        "a-from-plan"
+      ],
+      "version": 2,
+      "updatedAt": "2026-12-14T03:32:56.480Z"
+    }
+  },
+  "blocks": {
+    "eli5-text": {
+      "id": "eli5-text",
+      "type": "text",
+      "config": {
+        "body": "When you have an idea for a change, an agent can now make a **pitch card**: one picture that explains the idea fast. You drop the picture into a ticket. A busy senior looks at it and decides, in a minute, whether the idea is worth a closer look. Planroom draws the picture itself, and keeps every finished card in one folder on your computer."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "eli5-intuition": {
+      "id": "eli5-intuition",
+      "type": "intuition",
+      "config": {
+        "concept": "A pitch card",
+        "gist": "A one-picture pitch for a change: what it is, why it matters, what it costs, and the one decision you need.",
+        "like": {
+          "title": "A film poster",
+          "pairs": [
+            {
+              "real": "Title and pitch",
+              "like": "The film's name and tagline"
+            },
+            {
+              "real": "Card blocks",
+              "like": "The scenes on the poster"
+            },
+            {
+              "real": "Impact, effort and risk",
+              "like": "The star ratings"
+            },
+            {
+              "real": "The ask",
+              "like": "\"In cinemas Friday\"",
+              "note": "what to do next"
+            }
+          ]
+        },
+        "example": "You say \"pitch splitting app.css\". A minute later a brief card shows 8,506 lines in one file, what would change, medium effort and low risk, and asks to approve a 1-day spike. You copy it into the Jira ticket.",
+        "breaks": "A poster wants you to go no matter what. A pitch card is honest about cost and risk, and \"park it\" is a fine answer.",
+        "illustration": {
+          "src": "asset:a-brief.png",
+          "alt": "A brief pitch card for splitting app.css"
+        }
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "card-text": {
+      "id": "card-text",
+      "type": "text",
+      "config": {
+        "body": "Every card has the same frame, so readers learn where to look. The agent picks whichever of four layouts tells this story fastest.\n\nThe frame:\n- **Kind**: feature, refactor, tooling, fix or process. It sets the colour edge and the icon.\n- **Title** and a one-sentence **pitch**.\n- **Two to four card blocks** that make the case.\n- **Assessment**: impact, effort, risk, and whether the change can be undone.\n- **The ask**: the one decision wanted, such as approving a spike or choosing an option, or just an FYI.\n\nA card must make sense on its own, to a senior who never saw the conversation (Q-2, Q-3). Cards are always light and drawn at 2x, 1920 pixels wide, so they stay sharp when a ticket shrinks them (Q-18). The kind never picks the layout."
+      },
+      "refs": [
+        "Q-1",
+        "Q-2",
+        "Q-3",
+        "Q-18"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "card-layouts": {
+      "id": "card-layouts",
+      "type": "table",
+      "config": {
+        "columns": [
+          "Layout",
+          "Pick when",
+          "Holds",
+          "Size"
+        ],
+        "rows": [
+          [
+            "`brief` (default)",
+            "The case needs evidence and open questions: most refactors and risky changes",
+            "2 to 4 blocks, stacked",
+            "960 × about 900"
+          ],
+          [
+            "`beforeAfter`",
+            "The change is to how people work: tooling, deploys, process",
+            "One before/after block, plus at most one more",
+            "960 × 500"
+          ],
+          [
+            "`scorecard`",
+            "The question is value against cost: feature requests",
+            "1 or 2 blocks, plus one evidence number",
+            "960 × 500"
+          ],
+          [
+            "`banner`",
+            "A heads-up or FYI, or the summary above a full card",
+            "No blocks",
+            "960 × 210"
+          ]
+        ]
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "card-picker": {
+      "id": "card-picker",
+      "type": "image",
+      "config": {
+        "src": "asset:f-layouts.png",
+        "alt": "The four layouts and when the agent picks each"
+      },
+      "caption": "The layout picker",
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "card-blocks-text": {
+      "id": "card-blocks-text",
+      "type": "text",
+      "config": {
+        "body": "**Card blocks** are their own small set, separate from the write-up's blocks, because a card has a fixed size and its own look (Q-17): `stats`, `beforeAfter`, `delta`, `flow`, `code`, `options`, `affects`, `unknowns` and `phases`."
+      },
+      "refs": [
+        "Q-17"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "card-sheet": {
+      "id": "card-sheet",
+      "type": "image",
+      "config": {
+        "src": "asset:e-blocks.png",
+        "alt": "The card blocks an agent picks from"
+      },
+      "caption": "The card blocks",
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "a-limits": {
+      "id": "a-limits",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Too-long text is refused, never cut off",
+        "body": "Each field has a length limit sized to its layout. A card that breaks a limit is refused with the limit named, so the agent shortens it. A fixed-size layout never cuts text off."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "ways-text": {
+      "id": "ways-text",
+      "type": "text",
+      "config": {
+        "body": "Most cards start as a draft on a Planroom page, where you can check them before they reach a ticket (Q-6). When you only want the picture, the quick path skips the page and puts the PNG on your clipboard (Q-10). Where the clipboard can't be filled, for example on Linux without xclip or wl-copy, the PNG opens in your browser instead (Q-21).\n\nAn agent makes a card when you ask (\"pitch this\", \"quick pitch\"). It can also offer one when it spots an idea worth pitching during other work, but it never makes one without your yes (Q-7)."
+      },
+      "refs": [
+        "Q-6",
+        "Q-7",
+        "Q-10",
+        "Q-21"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "ways-page": {
+      "id": "ways-page",
+      "type": "sequence",
+      "config": {
+        "actors": [
+          "You",
+          "Agent",
+          "Planroom page",
+          "Drawing engine",
+          "~/Planroom"
+        ],
+        "messages": [
+          {
+            "from": 0,
+            "to": 1,
+            "text": "Pitch this idea"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "text": "Draft card, in the layout it picked"
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "text": "Draw it"
+          },
+          {
+            "from": 3,
+            "to": 2,
+            "text": "Preview",
+            "reply": true
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "text": "Pin a comment, or try a layout"
+          },
+          {
+            "from": 2,
+            "to": 1,
+            "text": "Your comment or layout pick"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "text": "Updated card"
+          },
+          {
+            "from": 0,
+            "to": 2,
+            "text": "Copy or download"
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "text": "PNG and its source"
+          }
+        ]
+      },
+      "caption": "On a page",
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "ways-quick": {
+      "id": "ways-quick",
+      "type": "sequence",
+      "config": {
+        "actors": [
+          "You",
+          "Agent",
+          "Drawing engine",
+          "~/Planroom",
+          "Clipboard"
+        ],
+        "messages": [
+          {
+            "from": 0,
+            "to": 1,
+            "text": "Quick pitch this"
+          },
+          {
+            "from": 1,
+            "to": 2,
+            "text": "Card, in the layout it picked"
+          },
+          {
+            "from": 2,
+            "to": 3,
+            "text": "PNG and its source"
+          },
+          {
+            "from": 2,
+            "to": 4,
+            "text": "PNG, or open it in the browser"
+          },
+          {
+            "from": 1,
+            "to": 0,
+            "text": "Copied; here's where it's saved",
+            "reply": true
+          }
+        ]
+      },
+      "caption": "The quick path",
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "a-quick-path": {
+      "id": "a-quick-path",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "The quick path tells you where the PNG is",
+        "body": "Claude Code can't always show a picture in the chat. After copying the PNG, the agent gives you the path of the saved file."
+      },
+      "refs": [
+        "Q-10"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "page-text": {
+      "id": "page-text",
+      "type": "text",
+      "config": {
+        "body": "The page shows the card exactly as the PNG will look, because both come from the same drawing.\n\n- **Comment with a pin.** Click a spot on the card, and a numbered pin holds your comment. Planroom names the part under the pin, such as \"the ask\" (Q-19). The agent gets the pin, the part and the picture.\n- **Try another layout.** Four layout buttons sit above the card. A layout the card can't fill yet is greyed out and says what it needs, such as \"needs a before and after\". **Fill it** asks the agent to write the missing part, and the card redraws (Q-16).\n- **Copy or download.** Either one also files the card in `~/Planroom/` (Q-8)."
+      },
+      "refs": [
+        "Q-8",
+        "Q-16",
+        "Q-19"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "page-fill": {
+      "id": "page-fill",
+      "type": "flow",
+      "config": {
+        "direction": "LR",
+        "nodes": [
+          {
+            "id": "pick",
+            "label": "You pick Scorecard"
+          },
+          {
+            "id": "fits",
+            "label": "Card has what it needs?",
+            "shape": "decision"
+          },
+          {
+            "id": "draw",
+            "label": "Card redraws"
+          },
+          {
+            "id": "grey",
+            "label": "Greyed out: needs one evidence number"
+          },
+          {
+            "id": "fill",
+            "label": "You click Fill it"
+          },
+          {
+            "id": "agent",
+            "label": "Agent adds the evidence",
+            "emphasis": "new"
+          }
+        ],
+        "edges": [
+          {
+            "from": "pick",
+            "to": "fits"
+          },
+          {
+            "from": "fits",
+            "to": "draw",
+            "label": "yes"
+          },
+          {
+            "from": "fits",
+            "to": "grey",
+            "label": "no"
+          },
+          {
+            "from": "grey",
+            "to": "fill"
+          },
+          {
+            "from": "fill",
+            "to": "agent"
+          },
+          {
+            "from": "agent",
+            "to": "draw"
+          }
+        ]
+      },
+      "caption": "Trying a layout",
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "a-export-open": {
+      "id": "a-export-open",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Exporting doesn't end the session",
+        "body": "Copy and download file the card, and the page stays open, so you can change it and export again. The new export replaces the old file (Q-24). You end the session with the page's End button, as for an ask."
+      },
+      "refs": [
+        "Q-24"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "draw-text": {
+      "id": "draw-text",
+      "type": "text",
+      "config": {
+        "body": "Planroom draws every card itself, with no browser, so it works anywhere Planroom runs, including over SSH (Q-13). The page preview, the copied PNG and the quick path all use the same drawing, and the fonts ship inside Planroom, so every machine draws the same card."
+      },
+      "refs": [
+        "Q-13"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "draw-intuition": {
+      "id": "draw-intuition",
+      "type": "intuition",
+      "config": {
+        "concept": "Drawing a card with no browser",
+        "gist": "Planroom lays the card out and paints it itself, straight from the card's design, instead of opening it in a browser and taking a screenshot.",
+        "like": {
+          "title": "Printing a document, not photographing the screen",
+          "pairs": [
+            {
+              "real": "Satori and resvg",
+              "like": "Printing straight from the file",
+              "note": "no screen needed"
+            },
+            {
+              "real": "Fonts shipped with Planroom",
+              "like": "The printer's own typefaces",
+              "note": "the same result on every printer"
+            },
+            {
+              "real": "The page preview",
+              "like": "A print preview of the same file"
+            }
+          ]
+        },
+        "example": "You ask for a quick pitch over SSH on a build machine with no Chrome. Planroom still lays out the scorecard, paints it at 1920 pixels wide and puts it on the clipboard.",
+        "breaks": "A printer follows the file exactly. Satori knows most, but not all, of a browser's layout rules, so the designs avoid the few it lacks."
+      },
+      "refs": [
+        "Q-13"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "draw-flow": {
+      "id": "draw-flow",
+      "type": "flow",
+      "config": {
+        "direction": "LR",
+        "nodes": [
+          {
+            "id": "card",
+            "label": "Card source (JSON)"
+          },
+          {
+            "id": "layout",
+            "label": "Layout component"
+          },
+          {
+            "id": "satori",
+            "label": "Satori: lays it out as an SVG",
+            "emphasis": "new"
+          },
+          {
+            "id": "resvg",
+            "label": "resvg: paints the PNG at 2x",
+            "emphasis": "new"
+          },
+          {
+            "id": "page",
+            "label": "Page preview"
+          },
+          {
+            "id": "png",
+            "label": "PNG"
+          },
+          {
+            "id": "map",
+            "label": "Colour map of the parts",
+            "emphasis": "new"
+          },
+          {
+            "id": "pin",
+            "label": "Part under a pin"
+          }
+        ],
+        "edges": [
+          {
+            "from": "card",
+            "to": "layout"
+          },
+          {
+            "from": "layout",
+            "to": "satori"
+          },
+          {
+            "from": "satori",
+            "to": "page",
+            "label": "SVG"
+          },
+          {
+            "from": "satori",
+            "to": "resvg"
+          },
+          {
+            "from": "resvg",
+            "to": "png"
+          },
+          {
+            "from": "layout",
+            "to": "map",
+            "label": "drawn again, each part a flat colour",
+            "style": "dashed"
+          },
+          {
+            "from": "map",
+            "to": "pin"
+          }
+        ]
+      },
+      "caption": "From card to PNG",
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "draw-tech": {
+      "id": "draw-tech",
+      "type": "text",
+      "config": {
+        "body": "- **Satori** turns a layout component (JSX with inline styles) into an SVG, with text drawn as shapes, so the PNG needs no installed fonts. **resvg** paints that SVG into a PNG at 2x.\n- Both run as WebAssembly. Satori's engine is inlined in its JavaScript, so it bundles into `dist/cli.js`. resvg's `.wasm` file ships beside it in `dist/`, added to `files` in `package.json`.\n- The fonts (Newsreader, IBM Plex Sans and IBM Plex Mono, weights 400 to 600, SIL Open Font License, about 210 KB) ship in the package and are handed to Satori.\n- The four layout components are written once, from the mockups in `docs/pitch-cards/src/`. Satori lays out flexbox and grid. Details it can't draw, such as `color-mix()`, become plain colours from the theme tokens.\n- **The part under a pin:** the server draws the same layout again with every part filled in its own flat colour, then reads the colour at the pin. The same engine and positions mean the map always matches the card.\n- Drawing runs in the server process. The spike measures the time per card and the bundle growth."
+      },
+      "caption": "How the drawing works",
+      "technical": true,
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "a-deps": {
+      "id": "a-deps",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "New dependencies: satori, resvg and three fonts",
+        "body": "Planroom adds `satori` and `@resvg/resvg-wasm` (both MPL-2.0) and the Newsreader, IBM Plex Sans and IBM Plex Mono font files as dev dependencies. They are bundled, so Planroom still installs with no runtime dependencies, plus one `.wasm` file in `dist/`."
+      },
+      "refs": [
+        "Q-13"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "folder-text": {
+      "id": "folder-text",
+      "type": "text",
+      "config": {
+        "body": "One visible folder, `~/Planroom/`, holds every finished card and a copy of every accepted plan (Q-11, Q-12). There are no subfolders by repo. Each name starts with the date, then the repo, then a short title, so two repos never clash (Q-22, Q-26). A new copy replaces the old one, and history stays in the repo and git (Q-24).\n\n- **Cards.** Each PNG has its source beside it, under the same name. Ask an agent to reopen a card, and it opens on a page again from that source (Q-25).\n- **Accepted plans.** When you accept a plan, Planroom copies its files (the OpenSpec change folder, or the Markdown plan) and a readable HTML copy of its write-up into a folder of the same naming (Q-23)."
+      },
+      "refs": [
+        "Q-11",
+        "Q-12",
+        "Q-22",
+        "Q-23",
+        "Q-24",
+        "Q-25",
+        "Q-26"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "folder-tree": {
+      "id": "folder-tree",
+      "type": "fileTree",
+      "config": {
+        "root": "~/Planroom/",
+        "files": [
+          {
+            "path": "2026-12-14 planroom split-app-css.png",
+            "change": "added",
+            "note": "a card"
+          },
+          {
+            "path": "2026-12-14 planroom split-app-css.json",
+            "change": "added",
+            "note": "its source, to reopen it"
+          },
+          {
+            "path": "2026-12-14 scopious-platform jenkins-bespoke-deploy.png",
+            "change": "added",
+            "note": "a card from another repo"
+          },
+          {
+            "path": "2026-12-14 scopious-platform jenkins-bespoke-deploy.json",
+            "change": "added"
+          },
+          {
+            "path": "2026-12-16 planroom add-pitch-cards/write-up.html",
+            "change": "added",
+            "note": "the readable write-up"
+          },
+          {
+            "path": "2026-12-16 planroom add-pitch-cards/proposal.md",
+            "change": "added",
+            "note": "the plan's files, as accepted"
+          },
+          {
+            "path": "2026-12-16 planroom add-pitch-cards/specs/pitch-cards/spec.md",
+            "change": "added"
+          }
+        ]
+      },
+      "caption": "What ~/Planroom looks like",
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "folder-tech": {
+      "id": "folder-tech",
+      "type": "text",
+      "config": {
+        "body": "- A new module, `src/server/library.ts`, owns `~/Planroom/`: names, writes and the replace rule. The home folder is injected, so tests never touch the real one.\n- Names are `<YYYY-MM-DD> <repo> <slug>`, where the repo is the repo folder's name. The date is when the card was first exported, or the plan first accepted. It's kept in the session state, so a later export or accept replaces the same name.\n- Writes go to a temp file and are then renamed, as the store already does, so a crash never leaves half a PNG.\n- The page builds the write-up HTML with the existing `buildHtml` when you submit the write-up, while it's on screen. It sends the HTML to the server, which keeps it in the plan's `.planroom/`. On `proposal.accept`, the server copies the plan files and that HTML into the folder.\n- A card's source records the repo and session it came from, so reopening it in the same repo picks up its comments."
+      },
+      "caption": "How the folder is written",
+      "technical": true,
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "a-snapshot": {
+      "id": "a-snapshot",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "The readable write-up is saved when you submit",
+        "body": "The page can only build the HTML while the write-up is on screen, which is at submit. If changes are requested afterwards, the next submit saves it again. A plan with no saved write-up is copied without one."
+      },
+      "refs": [
+        "Q-23"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "a-backfill": {
+      "id": "a-backfill",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "Plans accepted before this change aren't copied",
+        "body": "Only plans accepted from now on go into the folder. Reopening and accepting an older plan copies it then."
+      },
+      "refs": [
+        "Q-12"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "server-text": {
+      "id": "server-text",
+      "type": "text",
+      "config": {
+        "body": "Pitch cards get their own Planroom server and skill, planroom-pitch, beside Plan, Ask and Review, so you can turn them off on their own (Q-15). They follow Ask's pattern: four tools, a page, and records in the repo while you draft (under `.planroom/pitches/<id>/`).\n\nThe skill tells the agent when to make or offer a card, how to pick the layout (the table above), how to write for a senior in a hurry (plain words, one decision), and when to take the quick path: when you say \"quick pitch\" or ask for only the picture."
+      },
+      "refs": [
+        "Q-5",
+        "Q-15"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "server-tools": {
+      "id": "server-tools",
+      "type": "table",
+      "config": {
+        "columns": [
+          "Tool",
+          "What it does"
+        ],
+        "rows": [
+          [
+            "`planroom_pitch`",
+            "Opens a draft page for a new card, or reopens a saved one from its source. With `quick: true` it draws the PNG, files it and copies it, with no page."
+          ],
+          [
+            "`planroom_emit`",
+            "Sends an updated card, or a reply to a pinned comment."
+          ],
+          [
+            "`planroom_wait`",
+            "Waits for your pins, layout picks, Fill it requests and exports."
+          ],
+          [
+            "`planroom_state`",
+            "Returns the card, its comments, the draft PNG's path and where it was filed."
+          ]
+        ]
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "server-schema": {
+      "id": "server-schema",
+      "type": "code",
+      "config": {
+        "mode": "snippet",
+        "file": "src/shared/pitch.ts",
+        "lang": "ts",
+        "source": "const rating = z.object({ level: z.enum(['low', 'medium', 'high']), note: z.string().max(40) });\n\nexport const pitchCard = z.object({\n    kind: z.enum(['feature', 'refactor', 'tooling', 'fix', 'process']),\n    layout: z.enum(['brief', 'beforeAfter', 'scorecard', 'banner']),\n    title: z.string().min(1).max(70),\n    pitch: z.string().min(1).max(200),\n    where: z.string().max(60).optional(), // \"planroom · src/ui\"\n    blocks: z.array(cardBlock).max(4), // stats, beforeAfter, delta, flow, code, options, affects, unknowns, phases\n    evidence: z.object({ value: z.string().max(8), label: z.string().max(80) }).optional(),\n    assessment: z.object({\n        impact: rating,\n        effort: rating,\n        risk: rating,\n        reversible: z.object({ yes: z.boolean(), note: z.string().max(40) }).optional()\n    }),\n    ask: z.object({ type: z.enum(['spike', 'choose', 'fyi', 'yesno']), text: z.string().min(1).max(140) })\n});\n\n/** Whether `card` has what `layout` needs, or what is missing, e.g. \"needs a before and after\". */\nexport function layoutFit(card: PitchCard, layout: Layout): { ok: true } | { ok: false; needs: string };"
+      },
+      "caption": "The card, as the agent sends it (sketch)",
+      "technical": true,
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "server-files": {
+      "id": "server-files",
+      "type": "fileTree",
+      "config": {
+        "files": [
+          {
+            "path": "src/shared/pitch.ts",
+            "change": "added",
+            "note": "card, card blocks, layouts and their fit rules"
+          },
+          {
+            "path": "src/shared/pitchCatalog.ts",
+            "change": "added",
+            "note": "card block catalog for the generated reference"
+          },
+          {
+            "path": "src/shared/state.ts",
+            "change": "modified",
+            "note": "pitch kind and its records folder"
+          },
+          {
+            "path": "src/shared/events.ts",
+            "change": "modified",
+            "note": "pitch events and page requests; pitchCard flag on accept and done"
+          },
+          {
+            "path": "src/shared/tools.ts",
+            "change": "modified",
+            "note": "planroom_pitch input"
+          },
+          {
+            "path": "src/server/pitch/draw.ts",
+            "change": "added",
+            "note": "Satori and resvg"
+          },
+          {
+            "path": "src/server/pitch/layouts/",
+            "change": "added",
+            "note": "brief, beforeAfter, scorecard, banner"
+          },
+          {
+            "path": "src/server/pitch/clipboard.ts",
+            "change": "added",
+            "note": "copy per OS, browser fallback"
+          },
+          {
+            "path": "src/server/library.ts",
+            "change": "added",
+            "note": "~/Planroom names and writes"
+          },
+          {
+            "path": "src/server/mcp.ts",
+            "change": "modified",
+            "note": "planroom-pitch server and tools"
+          },
+          {
+            "path": "src/server/session.ts",
+            "change": "modified",
+            "note": "open and reopen a pitch"
+          },
+          {
+            "path": "src/server/agentApply.ts",
+            "change": "modified"
+          },
+          {
+            "path": "src/server/pageApply.ts",
+            "change": "modified",
+            "note": "pitch requests; accept copies the plan"
+          },
+          {
+            "path": "src/server/http.ts",
+            "change": "modified",
+            "note": "card SVG and PNG; write-up snapshot"
+          },
+          {
+            "path": "src/server/install.ts",
+            "change": "modified",
+            "note": "register planroom-pitch"
+          },
+          {
+            "path": "src/cli.ts",
+            "change": "modified",
+            "note": "--pitch flag"
+          },
+          {
+            "path": "src/ui/pitch/",
+            "change": "added",
+            "note": "preview, pins, layout buttons, copy and download"
+          },
+          {
+            "path": "src/ui/components/Shell.tsx",
+            "change": "modified"
+          },
+          {
+            "path": "src/ui/writeup/",
+            "change": "modified",
+            "note": "send the write-up snapshot on submit"
+          },
+          {
+            "path": "src/ui/proposal/ReviewPanel.tsx",
+            "change": "modified",
+            "note": "Also make a pitch card tick box"
+          },
+          {
+            "path": "src/ui/ask/",
+            "change": "modified",
+            "note": "Also make a pitch card tick box"
+          },
+          {
+            "path": "skills/planroom-pitch/SKILL.md",
+            "change": "added"
+          },
+          {
+            "path": "skills/planroom-pitch/references/card-blocks.md",
+            "change": "added",
+            "note": "generated"
+          },
+          {
+            "path": "skills/planroom/SKILL.md",
+            "change": "modified",
+            "note": "start a pitch on accept when asked"
+          },
+          {
+            "path": "skills/planroom-ask/SKILL.md",
+            "change": "modified",
+            "note": "start a pitch on done when asked"
+          },
+          {
+            "path": "assets/fonts/",
+            "change": "added",
+            "note": "the nine woff2 files"
+          },
+          {
+            "path": "package.json",
+            "change": "modified",
+            "note": "dev dependencies; ship the .wasm"
+          }
+        ]
+      },
+      "caption": "Files the change adds or touches",
+      "technical": true,
+      "version": 2,
+      "updatedAt": "2026-12-14T03:31:25.269Z"
+    },
+    "roll-text": {
+      "id": "roll-text",
+      "type": "text",
+      "config": {
+        "body": "The engine is proven first. If it can't draw the mockups well, work stops and you decide what to do (Q-20)."
+      },
+      "refs": [
+        "Q-20"
+      ],
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "roll-timeline": {
+      "id": "roll-timeline",
+      "type": "timeline",
+      "config": {
+        "current": 0,
+        "steps": [
+          {
+            "label": "Spike: draw the four mockups with the engine",
+            "detail": "Side-by-side PNGs against today's mockups, plus the bundle growth and the time per card.",
+            "exit": "You've seen the comparison. If a layout falls short, work stops and you decide."
+          },
+          {
+            "label": "Card model and drawing",
+            "detail": "The card schema, card blocks, layout fit rules and the four layouts."
+          },
+          {
+            "label": "Quick path and the folder",
+            "detail": "planroom_pitch with quick, the clipboard per OS with the browser fallback, and ~/Planroom."
+          },
+          {
+            "label": "Draft page",
+            "detail": "Preview, pins with part names, layout buttons with Fill it, copy and download."
+          },
+          {
+            "label": "Plan copies",
+            "detail": "The write-up snapshot on submit, and the copy on accept."
+          },
+          {
+            "label": "Skill and install",
+            "detail": "The planroom-pitch skill, the generated card block reference, install and uninstall."
+          }
+        ]
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "out-text": {
+      "id": "out-text",
+      "type": "text",
+      "config": {
+        "body": "These stay out of this change on purpose:\n- **Attaching to tickets.** You paste the card in yourself (Q-8).\n- **Sorting by repo, or keeping versions,** in `~/Planroom/` (Q-22, Q-24).\n- **The page's own fonts.** The page keeps loading its fonts from Google Fonts. Only cards use the bundled fonts.\n- **Listing cards in the plan browser.** The folder is where cards are found."
+      },
+      "version": 2,
+      "updatedAt": "2026-12-14T03:31:25.269Z"
+    },
+    "risk-text": {
+      "id": "risk-text",
+      "type": "text",
+      "config": {
+        "body": "The biggest unknown is how close the engine gets to the mockups. The spike answers that first."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "risk-matrix": {
+      "id": "risk-matrix",
+      "type": "riskMatrix",
+      "config": {
+        "items": [
+          {
+            "label": "The engine can't draw a design detail",
+            "likelihood": 2,
+            "impact": 2,
+            "mitigation": "Spike first, then stop and ask you"
+          },
+          {
+            "label": "Text runs past a fixed layout",
+            "likelihood": 2,
+            "impact": 2,
+            "mitigation": "Length limits per field: refuse, never cut off"
+          },
+          {
+            "label": "Clipboard fails on Linux or Windows",
+            "likelihood": 2,
+            "impact": 1,
+            "mitigation": "Open the PNG in the browser instead"
+          },
+          {
+            "label": "The .wasm file is missing from the package",
+            "likelihood": 1,
+            "impact": 3,
+            "mitigation": "A test that draws a card from the packed package"
+          },
+          {
+            "label": "The part under a pin is named wrongly",
+            "likelihood": 1,
+            "impact": 1,
+            "mitigation": "The map uses the same layout, and the agent sees the picture too"
+          },
+          {
+            "label": "The package grows by several MB",
+            "likelihood": 3,
+            "impact": 1,
+            "mitigation": "Measured in the spike"
+          }
+        ]
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:15:11.852Z"
+    },
+    "accept-list": {
+      "id": "accept-list",
+      "type": "checklist",
+      "config": {
+        "interactive": true,
+        "items": [
+          {
+            "id": "ac-open",
+            "text": "Saying \"pitch this\" opens a draft page with a card in the layout the agent picked.",
+            "done": true
+          },
+          {
+            "id": "ac-same",
+            "text": "The page preview and the exported PNG are the same drawing.",
+            "done": true
+          },
+          {
+            "id": "ac-draw",
+            "text": "Cards are drawn light, 1920 pixels wide, with the bundled fonts, with no browser and no network.",
+            "done": true
+          },
+          {
+            "id": "ac-layouts",
+            "text": "All four layouts draw from one card source. A layout the card can't fill is greyed out and says what it needs.",
+            "done": true
+          },
+          {
+            "id": "ac-fill",
+            "text": "Fill it asks the agent to write the missing part, and the card redraws.",
+            "done": true
+          },
+          {
+            "id": "ac-pin",
+            "text": "Clicking the card drops a numbered pin. The agent gets the comment, the spot and the part's name.",
+            "done": true
+          },
+          {
+            "id": "ac-export",
+            "text": "Copy puts the PNG on the clipboard and Download saves it. Both file the card in ~/Planroom/.",
+            "done": true
+          },
+          {
+            "id": "ac-quick",
+            "text": "The quick path draws the PNG, files it and copies it to the clipboard, with no page.",
+            "done": true
+          },
+          {
+            "id": "ac-fallback",
+            "text": "Where the clipboard can't be filled, the quick path opens the PNG in a browser.",
+            "done": true
+          },
+          {
+            "id": "ac-names",
+            "text": "Names in ~/Planroom/ are the date, the repo and a short title. Exporting again replaces the file.",
+            "done": true
+          },
+          {
+            "id": "ac-reopen",
+            "text": "A card's source is saved beside its PNG, and an agent can reopen the card on a page.",
+            "done": true
+          },
+          {
+            "id": "ac-plans",
+            "text": "Accepting a plan copies its files and a readable write-up HTML into ~/Planroom/.",
+            "done": true
+          },
+          {
+            "id": "ac-from-plan",
+            "text": "Ticking Also make a pitch card when accepting a plan or finishing an ask makes the agent draft a card from it on a pitch page.",
+            "done": true
+          },
+          {
+            "id": "ac-limits",
+            "text": "Too-long text is refused with its limit named, and is never cut off on a card.",
+            "done": true
+          },
+          {
+            "id": "ac-offer",
+            "text": "The agent can offer a card for an idea it spots, and makes one only after you say yes.",
+            "done": true
+          },
+          {
+            "id": "ac-install",
+            "text": "planroom install registers planroom-pitch and links its skill. Uninstall removes both.",
+            "done": true
+          },
+          {
+            "id": "ac-checks",
+            "text": "pnpm lint, pnpm typecheck and pnpm test pass.",
+            "done": true
+          }
+        ]
+      },
+      "version": 2,
+      "updatedAt": "2026-12-14T03:31:25.269Z"
+    },
+    "from-plan-text": {
+      "id": "from-plan-text",
+      "type": "text",
+      "config": {
+        "body": "A plan or an ask can end with a pitch card. A tick box, **Also make a pitch card**, sits beside **Accept proposal** on a plan and beside **Done** on an ask. When it's ticked, the agent drafts a card from what the plan or ask settled and opens it on a pitch page, as if you'd said \"pitch this\".\n\nFor a plan, the card sums up the accepted change for its ticket: the problem, the chosen direction, the cost and the ask, which is usually to approve the build. Most cards still come before any planning; this is for when the plan came first."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:31:25.269Z"
+    },
+    "from-plan-tech": {
+      "id": "from-plan-tech",
+      "type": "text",
+      "config": {
+        "body": "- The tick travels on the closing event: `proposal.accept { pitchCard: true }` and `ask.done { pitchCard: true }`. The plan or ask page closes once you accept or finish, so there's no later moment to send it.\n- The planroom and planroom-ask skills tell the agent to start the planroom-pitch skill when the flag is set. It passes the change id or ask id, so the card can name where it came from.\n- If planroom-pitch is turned off in `/mcp`, the agent says so instead of making a card."
+      },
+      "caption": "How the request reaches the agent",
+      "technical": true,
+      "version": 1,
+      "updatedAt": "2026-12-14T03:31:25.269Z"
+    },
+    "a-from-plan": {
+      "id": "a-from-plan",
+      "type": "callout",
+      "config": {
+        "tone": "assumption",
+        "title": "A tick box beside Accept and Done, not a separate button",
+        "body": "The plan and ask pages close once you accept or finish, so the request has to travel with that click. A button shown afterwards would have nowhere to send it."
+      },
+      "version": 1,
+      "updatedAt": "2026-12-14T03:31:25.269Z"
+    }
+  },
+  "threads": {
+    "C-1": {
+      "id": "C-1",
+      "kind": "comment",
+      "status": "resolved",
+      "messages": [
+        {
+          "id": "C-1.1",
+          "author": "user",
+          "text": "Can you add a create card option at the end of a planning or quesiton section",
+          "at": "2026-12-14T03:30:36.894Z"
+        },
+        {
+          "id": "C-1.2",
+          "author": "agent",
+          "text": "Yes. I've added it as its own section, **A card at the end of a plan or an ask**, and dropped \"Cards from plans\" from the left-out list.\n\nHow it works: a tick box, **Also make a pitch card**, sits beside **Accept proposal** on a plan and beside **Done** on an ask. When it's ticked, the agent drafts a card from what was settled and opens it on a pitch page.\n\nIt's a tick box rather than a button shown afterwards, because the plan or ask page closes once you accept or finish. The request has to travel with that click. That's an assumption in the section for you to confirm.\n\nThis also changes Q-4: most cards still come before planning, but a plan can now end with one.",
+          "at": "2026-12-14T03:31:25.269Z",
+          "touched": [
+            {
+              "ref": "block:out-text",
+              "note": "Removed \"Cards from plans\""
+            },
+            {
+              "ref": "section:from-plan",
+              "note": "New section"
+            },
+            {
+              "ref": "block:accept-list",
+              "note": "Added a criterion for the tick box"
+            },
+            {
+              "ref": "block:server-files",
+              "note": "Added the tick box and skill files"
+            }
+          ]
+        }
+      ],
+      "version": 3,
+      "createdAt": "2026-12-14T03:30:36.894Z",
+      "updatedAt": "2026-12-14T03:32:53.251Z",
+      "anchor": {
+        "target": "block:out-text",
+        "position": {
+          "start": 103,
+          "end": 184
+        },
+        "quote": {
+          "exact": "Cards from plans. A card comes before planning, and plans don't make cards (Q-4).",
+          "prefix": "ste the card in yourself (Q-8).\n",
+          "suffix": "\nSorting by repo, or keeping ver"
+        }
+      },
+      "intent": "question"
+    }
+  },
+  "checklistTicks": {},
+  "confirmedAssumptions": {
+    "a-limits": 1,
+    "a-quick-path": 1,
+    "a-export-open": 1,
+    "a-deps": 1,
+    "a-snapshot": 1,
+    "a-backfill": 1,
+    "a-from-plan": 1
+  },
+  "traces": [
+    {
+      "requirement": "A pitch card pitches one change on its own",
+      "questions": [
+        "Q-1",
+        "Q-2",
+        "Q-3",
+        "Q-4",
+        "Q-9"
+      ],
+      "spec": "pitch-cards"
+    },
+    {
+      "requirement": "Every card shares one frame",
+      "questions": [
+        "Q-1",
+        "Q-2"
+      ],
+      "spec": "pitch-cards"
+    },
+    {
+      "requirement": "The agent picks one of four layouts",
+      "questions": [
+        "Q-1"
+      ],
+      "spec": "pitch-cards"
+    },
+    {
+      "requirement": "A layout can report what a card lacks",
+      "questions": [
+        "Q-16"
+      ],
+      "spec": "pitch-cards"
+    },
+    {
+      "requirement": "Cards are built from their own small set of blocks",
+      "questions": [
+        "Q-17"
+      ],
+      "spec": "pitch-cards"
+    },
+    {
+      "requirement": "Cards are always light and 1920 pixels wide",
+      "questions": [
+        "Q-18"
+      ],
+      "spec": "pitch-cards"
+    },
+    {
+      "requirement": "Too-long text is refused, never cut off",
+      "questions": [],
+      "spec": "pitch-cards"
+    },
+    {
+      "requirement": "Cards are drawn without a browser",
+      "questions": [
+        "Q-13"
+      ],
+      "spec": "pitch-card-drawing"
+    },
+    {
+      "requirement": "Preview and PNG are the same drawing",
+      "questions": [
+        "Q-13"
+      ],
+      "spec": "pitch-card-drawing"
+    },
+    {
+      "requirement": "Fonts ship with Planroom",
+      "questions": [
+        "Q-13"
+      ],
+      "spec": "pitch-card-drawing"
+    },
+    {
+      "requirement": "The part under a point can be named",
+      "questions": [
+        "Q-19"
+      ],
+      "spec": "pitch-card-drawing"
+    },
+    {
+      "requirement": "Pitch cards have their own server and skill",
+      "questions": [
+        "Q-5",
+        "Q-15"
+      ],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "A pitch opens a draft page with a card",
+      "questions": [
+        "Q-6",
+        "Q-9"
+      ],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "The user comments by dropping a pin on the card",
+      "questions": [
+        "Q-19"
+      ],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "Layouts can be compared and unavailable ones can be filled",
+      "questions": [
+        "Q-16"
+      ],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "Copy and download file the card",
+      "questions": [
+        "Q-8",
+        "Q-24"
+      ],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "The quick path makes a card with no page",
+      "questions": [
+        "Q-6",
+        "Q-9",
+        "Q-10"
+      ],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "The quick path opens the PNG when the clipboard cannot be filled",
+      "questions": [
+        "Q-21"
+      ],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "An agent makes a card when asked and may offer one",
+      "questions": [
+        "Q-7"
+      ],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "A saved card can be reopened",
+      "questions": [
+        "Q-25"
+      ],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "A plan or an ask can end with a pitch card",
+      "questions": [],
+      "spec": "pitch-card-sessions"
+    },
+    {
+      "requirement": "Finished cards and accepted plans are kept in one visible folder",
+      "questions": [
+        "Q-8",
+        "Q-11",
+        "Q-12",
+        "Q-22"
+      ],
+      "spec": "planroom-library"
+    },
+    {
+      "requirement": "Names are the date, the repo and a short title",
+      "questions": [
+        "Q-22",
+        "Q-26"
+      ],
+      "spec": "planroom-library"
+    },
+    {
+      "requirement": "A new copy replaces the old one",
+      "questions": [
+        "Q-24"
+      ],
+      "spec": "planroom-library"
+    },
+    {
+      "requirement": "A card's source is kept beside its PNG",
+      "questions": [
+        "Q-25"
+      ],
+      "spec": "planroom-library"
+    },
+    {
+      "requirement": "Accepting a plan copies it into the folder",
+      "questions": [
+        "Q-12",
+        "Q-23"
+      ],
+      "spec": "planroom-library"
+    },
+    {
+      "requirement": "Writes never leave a half file",
+      "questions": [],
+      "spec": "planroom-library"
+    },
+    {
+      "requirement": "A session has a kind of plan, ask, review or pitch",
+      "questions": [
+        "Q-15"
+      ],
+      "spec": "planning-sessions"
+    },
+    {
+      "requirement": "Submitting requests the change from the agent",
+      "questions": [
+        "Q-23"
+      ],
+      "spec": "change-proposal-review"
+    },
+    {
+      "requirement": "The user accepts or requests changes",
+      "questions": [
+        "Q-12",
+        "Q-23"
+      ],
+      "spec": "change-proposal-review"
+    },
+    {
+      "requirement": "Install registers one MCP server per tool",
+      "questions": [
+        "Q-5",
+        "Q-15"
+      ],
+      "spec": "tool-installation"
+    },
+    {
+      "requirement": "Install links each tool's skill and agents",
+      "questions": [
+        "Q-5",
+        "Q-15"
+      ],
+      "spec": "tool-installation"
+    },
+    {
+      "requirement": "Uninstall removes what install added",
+      "questions": [
+        "Q-15"
+      ],
+      "spec": "tool-installation"
+    }
+  ],
+  "validation": {
+    "passed": true,
+    "issues": [],
+    "trigger": "proposal.ready",
+    "at": "2026-12-14T03:37:13.499Z"
+  },
+  "phases": {
+    "phase1": {
+      "completed": true,
+      "aligned": {
+        "by": "agent",
+        "at": "2026-12-14T03:02:45.092Z"
+      },
+      "path": "finished",
+      "at": "2026-12-14T03:11:44.466Z",
+      "direction": "engine"
+    },
+    "submission": {
+      "revision": 2,
+      "validate": true,
+      "outstanding": [],
+      "at": "2026-12-14T03:33:15.992Z"
+    },
+    "proposalReadyAt": "2026-12-14T03:37:13.240Z",
+    "proposalUnlocked": true,
+    "acceptedAt": "2026-12-14T03:38:32.513Z"
+  },
+  "review": null,
+  "slides": {},
+  "items": {},
+  "reactions": {},
+  "takes": {},
+  "notes": {},
+  "pages": {},
+  "ticks": {},
+  "quiz": {
+    "seen": [],
+    "questions": []
+  },
+  "revision": 2,
+  "counters": {
+    "thread": 1,
+    "message": 0,
+    "suggestion": 0,
+    "note": 0
+  },
+  "agentCursor": 37,
+  "lastEvent": {
+    "type": "proposal.accept",
+    "changeId": "add-pitch-cards",
+    "seq": 37,
+    "at": "2026-12-14T03:38:32.513Z"
+  }
+}

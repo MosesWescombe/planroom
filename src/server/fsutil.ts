@@ -26,13 +26,13 @@ export function tempPathFor(file: string): string {
     return join(dirname(file), `.${basename(file)}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
 }
 
-/** Atomically replace `file` with `contents`. */
-export async function writeAtomic(file: string, contents: string): Promise<void> {
+/** Atomically replace `file` with `contents`: text as UTF-8, or bytes such as a PNG. */
+export async function writeAtomic(file: string, contents: string | Uint8Array): Promise<void> {
     const dir = dirname(file);
     const temp = tempPathFor(file);
     const handle = await fs.open(temp, 'w');
     try {
-        await handle.writeFile(contents, 'utf8');
+        await (typeof contents === 'string' ? handle.writeFile(contents, 'utf8') : handle.writeFile(contents));
         await handle.sync();
     } finally {
         await handle.close();

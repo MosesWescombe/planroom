@@ -161,6 +161,7 @@ function Composer() {
             <blockquote className={`composer-quote${composition.anchor.lines?.text ? ' is-code' : ''}`}>
                 {composition.anchor.quote?.exact ??
                     composition.anchor.lines?.text ??
+                    composition.label ??
                     `Comment on ${describeAnchor(composition.anchor)}`}
             </blockquote>
             <div role="radiogroup" aria-label="Comment type" className="chip-row">

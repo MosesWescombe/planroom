@@ -278,10 +278,19 @@ describe('the review panel', () => {
         expect(tiles).toEqual(['2requirements added', '0requirements modified', '3tasks in 2 groups', '1/2answers traced']);
     });
 
-    it('accept: tells the agent', async () => {
+    it('accept: tells the agent, with no pitch card while the box is clear', async () => {
         renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
+        expect(screen.getByRole('checkbox', { name: 'Also make a pitch card' })).not.toBeChecked();
         await userEvent.setup().click(screen.getByRole('button', { name: 'Accept proposal' }));
-        await waitFor(() => expect(posted).toEqual([{ type: 'proposal.accept' }]));
+        await waitFor(() => expect(posted).toEqual([{ type: 'proposal.accept', pitchCard: false }]));
+    });
+
+    it('accept with "Also make a pitch card" ticked: the flag goes with the accept', async () => {
+        renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('checkbox', { name: 'Also make a pitch card' }));
+        await user.click(screen.getByRole('button', { name: 'Accept proposal' }));
+        await waitFor(() => expect(posted).toEqual([{ type: 'proposal.accept', pitchCard: true }]));
     });
 
     it('accept blocked by a comment: disabled, saying the comment needs resolving', () => {

@@ -3551,6 +3551,102 @@ button.rail-strip-item {
     gap: 4px;
 }
 
+/* pitch cards: the card is a light picture in every theme, as it will be in the ticket */
+
+.pitch-main {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+}
+
+.pitch-layouts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+}
+
+.pitch-layout {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 4px;
+    max-width: 220px;
+}
+
+.pitch-layout.is-unavailable .choice-chip {
+    border-style: dashed;
+    color: var(--muted);
+}
+
+.pitch-needs .button-text {
+    margin-left: 6px;
+}
+
+.pitch-frame {
+    position: relative;
+    align-self: flex-start;
+    max-width: 100%;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    overflow: hidden;
+    line-height: 0;
+}
+
+.pitch-card {
+    display: block;
+    width: 960px;
+    max-width: 100%;
+    height: auto;
+}
+
+.pitch-card.is-pinnable {
+    cursor: crosshair;
+}
+
+.pitch-pin {
+    border: none;
+    padding: 0;
+    cursor: pointer;
+    line-height: 1;
+}
+
+.pitch-pin.is-resolved {
+    opacity: 0.45;
+}
+
+.pitch-pin.is-dropping {
+    background: var(--accent);
+    pointer-events: none;
+}
+
+.pitch-export {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pitch-export a.button-secondary {
+    display: inline-flex;
+    align-items: center;
+    text-decoration: none;
+}
+
+.pitch-export a.is-disabled {
+    color: var(--muted);
+    pointer-events: none;
+}
+
+.pitch-pins {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 16px;
+}
+
+.pitch-pins .button-text {
+    text-align: left;
+}
+
 /* diagrams */
 
 .diagram {
@@ -4674,6 +4770,13 @@ button.rail-strip-item {
     border-radius: 8px;
     font-family: var(--font-mono);
     font-size: 13px;
+}
+
+.check-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
 }
 
 .toggle-row {

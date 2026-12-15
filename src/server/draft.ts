@@ -278,6 +278,18 @@ export class Draft {
         this.setReview({ ...review, rounds: review.rounds.map((round) => (round.n === n ? change(round) : round)) });
     }
 
+    /** Replace a pitch's card and record the page patch. */
+    setPitch(value: SessionState['pitch']): void {
+        this.state.pitch = value;
+        this.patches.set('pitch', { field: 'pitch', value });
+    }
+
+    /** Set the day the session was first filed in ~/Planroom and record the page patch. */
+    setFiledOn(value: string): void {
+        this.state.filedOn = value;
+        this.patches.set('filedOn', { field: 'filedOn', value });
+    }
+
     /** Replace the quiz and record the page patch. */
     setQuiz(value: SessionState['quiz']): void {
         this.state.quiz = value;

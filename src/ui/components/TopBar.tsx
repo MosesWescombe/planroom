@@ -102,6 +102,7 @@ export function TopBar() {
     const { setDrawer } = useActions();
     const ask = useSelector((view) => view.kind === 'ask');
     const review = useSelector((view) => view.kind === 'review');
+    const pitch = useSelector((view) => view.kind === 'pitch');
     return (
         <header className="topbar">
             <button
@@ -113,10 +114,10 @@ export function TopBar() {
             >
                 <MenuIcon />
             </button>
-            {review ? <ReviewTabs /> : !ask && <PhaseTabs />}
+            {review ? <ReviewTabs /> : !ask && !pitch && <PhaseTabs />}
             <div className="topbar-end">
                 <ConnectionPill />
-                <ExportButton />
+                {!pitch && <ExportButton />}
                 <SettingsButton />
                 {!ask && <EndSessionButton />}
                 <button

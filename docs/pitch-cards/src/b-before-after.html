@@ -1,0 +1,219 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="card.css" />
+<style>
+    .ba {
+        height: 502px;
+        padding: 34px 48px 0;
+        display: flex;
+        flex-direction: column;
+    }
+    .top {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+    }
+    .ba .title {
+        margin-top: 14px;
+        font-size: 31px;
+    }
+    .ba .pitch {
+        margin-top: 6px;
+        font-size: 16px;
+    }
+    .panels {
+        margin-top: 22px;
+        display: grid;
+        grid-template-columns: 1fr 40px 1fr;
+        align-items: stretch;
+    }
+    .panel {
+        border-radius: 12px;
+        padding: 16px 20px 14px;
+        display: flex;
+        flex-direction: column;
+    }
+    .panel.now {
+        background: var(--paper);
+        border: 1px solid var(--line);
+    }
+    .panel.next {
+        background: color-mix(in srgb, var(--kbg) 55%, var(--surface));
+        border: 1.5px solid color-mix(in srgb, var(--k) 45%, transparent);
+    }
+    .panel.next .label {
+        color: var(--k);
+    }
+    ol.steps {
+        list-style: none;
+        margin-top: 12px;
+        display: grid;
+        gap: 8px;
+    }
+    ol.steps li {
+        display: flex;
+        gap: 10px;
+        align-items: baseline;
+        font-size: 14.5px;
+        line-height: 1.4;
+    }
+    ol.steps li span.n {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 11.5px;
+        font-weight: 600;
+        background: var(--raised);
+        color: var(--ink-2);
+        transform: translateY(-1px);
+    }
+    .next ol.steps li span.n {
+        background: var(--k);
+        color: #fff;
+    }
+    .outcome {
+        margin-top: auto;
+        padding-top: 12px;
+        border-top: 1px dashed var(--line-strong);
+        display: flex;
+        gap: 16px;
+        font-size: 13.5px;
+        align-items: center;
+    }
+    .panel ol.steps {
+        margin-bottom: 14px;
+    }
+    .outcome .time {
+        font-family: var(--font-display);
+        font-size: 22px;
+        font-weight: 500;
+        line-height: 1;
+    }
+    .now .outcome .why {
+        color: var(--agent-text);
+    }
+    .next .outcome .why {
+        color: var(--k);
+    }
+    .arrow {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .arrow span {
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background: var(--ink);
+        color: var(--surface);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    .bottom {
+        margin-top: 20px;
+        display: flex;
+        align-items: center;
+        gap: 22px;
+    }
+    .m {
+        display: flex;
+        flex-direction: column;
+        gap: 5px;
+    }
+    .m .v {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        font-size: 14px;
+        font-weight: 600;
+    }
+    .m .label {
+        font-size: 10.5px;
+    }
+    .ask {
+        margin-left: auto;
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 10px 16px 10px 14px;
+        background: var(--ink);
+        color: var(--surface);
+        border-radius: 10px;
+        font-size: 14.5px;
+        max-width: 420px;
+        line-height: 1.35;
+    }
+    .ask .label {
+        color: #bdb7aa;
+        font-size: 10.5px;
+        white-space: nowrap;
+    }
+    .ask code {
+        background: rgba(255, 255, 255, 0.12);
+        color: var(--surface);
+    }
+    .ba .foot {
+        margin: auto -48px 0;
+        padding: 12px 48px;
+        border-top: 1px solid var(--line);
+    }
+    .foot .right {
+        margin-left: auto;
+        font-family: var(--font-mono);
+    }
+</style>
+</head>
+<body>
+<div class="card tooling ba edge">
+    <div class="top">
+        <span class="kind"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.2 2.3a3.5 3.5 0 0 0-4.3 4.6L2.3 10.5a1.4 1.4 0 0 0 2 2l3.6-3.6a3.5 3.5 0 0 0 4.6-4.3l-2 2-1.8-.4-.4-1.8z"/></svg>Tooling</span>
+        <span class="meta">scopious-platform · deploys</span>
+    </div>
+
+    <h1 class="title">Deploy the bespoke stack from Jenkins, like app and web</h1>
+    <p class="pitch">One of our stacks still ships by hand. The pipeline we already run for the other two can take it.</p>
+
+    <div class="panels">
+        <div class="panel now">
+            <div class="label">Today · by hand</div>
+            <ol class="steps">
+                <li><span class="n">1</span><span>SSH to the swarm manager</span></li>
+                <li><span class="n">2</span><span>Pull the stack file from <code>iot-platform-config</code></span></li>
+                <li><span class="n">3</span><span>Run <code>docker stack deploy</code> by hand</span></li>
+                <li><span class="n">4</span><span>Tell the team in Slack</span></li>
+            </ol>
+            <div class="outcome"><span class="time">~20 min</span><span class="why">No record of who deployed which tag</span></div>
+        </div>
+        <div class="arrow"><span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10M9 4l4 4-4 4"/></svg></span></div>
+        <div class="panel next">
+            <div class="label">Proposed · Jenkins</div>
+            <ol class="steps">
+                <li><span class="n">1</span><span>Pick <b>bespoke</b> in <code>manualDeploymentPipeline</code></span></li>
+                <li><span class="n">2</span><span>Jenkins deploys the tag pinned in the stack file</span></li>
+            </ol>
+            <div class="outcome"><span class="time">~3 min</span><span class="why">Every deploy logged, same as app and web</span></div>
+        </div>
+    </div>
+
+    <div class="bottom">
+        <div class="m"><span class="label">Impact</span><span class="v"><span class="pips impact"><i class="on"></i><i class="on"></i><i></i></span>Medium</span></div>
+        <div class="m"><span class="label">Effort</span><span class="v"><span class="pips effort"><i class="on"></i><i></i><i></i></span>Small</span></div>
+        <div class="m"><span class="label">Risk</span><span class="v"><span class="pips risk"><i class="on"></i><i></i><i></i></span>Low</span></div>
+        <div class="ask"><span class="label">Decide</span><span>Add <b>bespoke</b> to the deploy pipeline's stack list?</span></div>
+    </div>
+
+    <div class="foot">
+        <svg class="logo" viewBox="0 0 24 24"><rect width="24" height="24" rx="6" fill="#1D1C1A"/><path d="M6 8h12M6 12h8" stroke="#F6F4EE" stroke-width="2" stroke-linecap="round"/><path d="M6 16h5" stroke="#E0A56F" stroke-width="2" stroke-linecap="round"/></svg>
+        <b>Planroom pitch card</b><span class="sep">·</span>Drafted by Claude<span class="sep">·</span>14 Dec 2026
+        <span class="right">jenkins-bespoke-deploy</span>
+    </div>
+</div>
+</body>
+</html>

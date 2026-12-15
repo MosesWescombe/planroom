@@ -21,15 +21,23 @@ function SendAnswers() {
     const readOnly = useReadOnly();
     const { send } = useActions();
     const [confirming, setConfirming] = useState(false);
+    const [pitchCard, setPitchCard] = useState(false);
     const [busy, track] = useBusy();
     if (readOnly) return null;
-    const sendAnswers = () => quietly(track(send({ type: 'ask.done' })).then(() => setConfirming(false)));
+    const sendAnswers = () => quietly(track(send({ type: 'ask.done', pitchCard })).then(() => setConfirming(false)));
+    const tick = (
+        <label className="check-row small">
+            <input type="checkbox" checked={pitchCard} onChange={(event) => setPitchCard(event.target.checked)} />
+            Also make a pitch card
+        </label>
+    );
     if (confirming) {
         return (
             <div className="phase-gate is-confirming">
                 <span className="small">
                     Send your answers with {gate.open} question{gate.open === 1 ? '' : 's'} unanswered?
                 </span>
+                {tick}
                 <div className="row">
                     <button type="button" className="button-text" onClick={() => setConfirming(false)}>
                         Cancel
@@ -43,6 +51,7 @@ function SendAnswers() {
     }
     return (
         <div className="phase-gate">
+            {tick}
             <button
                 type="button"
                 className="button-primary"

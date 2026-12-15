@@ -31,7 +31,15 @@ describe('an ask', () => {
         await userEvent.click(screen.getByRole('button', { name: 'Send answers to the agent' }));
         expect(screen.getByText('Send your answers with 1 question unanswered?')).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: 'Send anyway' }));
-        expect(posted).toEqual([{ type: 'ask.done' }]);
+        expect(posted).toEqual([{ type: 'ask.done', pitchCard: false }]);
+    });
+
+    it('sends the pitch card flag with the answers when "Also make a pitch card" is ticked', async () => {
+        renderAsk();
+        await userEvent.click(screen.getByRole('checkbox', { name: 'Also make a pitch card' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Send answers to the agent' }));
+        await userEvent.click(screen.getByRole('button', { name: 'Send anyway' }));
+        expect(posted).toEqual([{ type: 'ask.done', pitchCard: true }]);
     });
 
     it('once sent, says so and offers nothing to send or reopen', () => {

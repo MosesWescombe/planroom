@@ -22,13 +22,15 @@ export function claudeConfigDir(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /**
- * The three Planrooms install sets up, each its skill from `skills/<name>` plus a user-scope MCP server of the same name
- * running `planroom <args>`, so a user can turn planning, asking or reviewing off on its own in `/skills` and `/mcp`.
+ * The four Planrooms install sets up, each its skill from `skills/<name>` plus a user-scope MCP server of the same name
+ * running `planroom <args>`, so a user can turn planning, asking, reviewing or pitch cards off on its own in `/skills`
+ * and `/mcp`.
  */
 const PLANROOMS = [
     { name: SERVER_NAMES.plan, args: ['mcp'] },
     { name: SERVER_NAMES.ask, args: ['mcp', '--ask'] },
-    { name: SERVER_NAMES.review, args: ['mcp', '--review'] }
+    { name: SERVER_NAMES.review, args: ['mcp', '--review'] },
+    { name: SERVER_NAMES.pitch, args: ['mcp', '--pitch'] }
 ];
 
 /** Every link install makes, as `[link, what it points at]`: each skill folder and each agent file. */
@@ -42,8 +44,8 @@ function links({ pkgRoot, configDir }: InstallTarget): Array<[string, string]> {
 
 /**
  * Link the skills and agents into the Claude config, replacing earlier copies or links, and register the user-scope
- * `planroom`, `planroom-ask` and `planroom-review` MCP servers. Links rather than copies, so upgrading the package upgrades the skills,
- * the agents and the servers together.
+ * `planroom`, `planroom-ask`, `planroom-review` and `planroom-pitch` MCP servers. Links rather than copies, so upgrading
+ * the package upgrades the skills, the agents and the servers together.
  */
 export function install(target: InstallTarget, claude: ClaudeCli): void {
     for (const [link, to] of links(target)) {
@@ -69,7 +71,10 @@ export function install(target: InstallTarget, claude: ClaudeCli): void {
     }
 }
 
-/** Remove the links and the MCP servers that `install` made. The package itself is left alone. */
+/**
+ * Remove the links and the MCP servers that `install` made. The package itself is left alone, and so is `~/Planroom/`,
+ * which holds the user's filed cards and plan copies.
+ */
 export function uninstall(target: InstallTarget, claude: ClaudeCli): void {
     for (const [link] of links(target)) rmSync(link, { recursive: true, force: true });
     for (const { name } of PLANROOMS) claude(['mcp', 'remove', name, '--scope', 'user']);

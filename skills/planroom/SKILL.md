@@ -309,7 +309,13 @@ message and the open comment threads: address them the same way, then `proposal.
 ## Stop
 
 On `proposal.accept`, the session is read-only. Report the change id and where the accepted plan is, and stop. Do not
-implement the change unless the user asks.
+implement the change unless the user asks. `copy` is where Planroom filed a copy of the plan and its write-up in
+`~/Planroom/`; `copyError` says why it could not.
+
+When `proposal.accept` has `pitchCard: true`, the user ticked "Also make a pitch card". Load the planroom-pitch skill,
+draft a card that sums up the accepted plan, and open it with `planroom_pitch`, passing
+`from: { kind: "plan", id: "<change-id>" }`. If the `planroom-pitch` tools are missing, tell the user the pitch card
+server is off and make no card. With `pitchCard: false`, make no card.
 
 On `session.end`, the user ended the session from the page and it is read-only: `how` is `cancelled` (before the
 proposal validated) or `finished` (after). Stop waiting, say what the change folder holds, and stop.

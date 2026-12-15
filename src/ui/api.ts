@@ -1,5 +1,6 @@
 import type { PageRequest } from '../shared/events';
 import type { Issue } from '../shared/issues';
+import type { CardPart } from '../shared/pitch';
 import type { FolderListing, Handoff, SearchResult } from '../shared/review';
 import type { Revision } from '../shared/revisions';
 import type { PlanListing, StreamMessage } from '../shared/view';
@@ -46,6 +47,29 @@ export async function postEvent(request: PageInput): Promise<{ seq?: number; han
         body: JSON.stringify(request)
     });
     return json(response);
+}
+
+/** Keep the write-up as the page draws it, for the plan's copy in ~/Planroom on accept. */
+export async function saveWriteUp(html: string): Promise<void> {
+    await json(await fetch('api/writeup', { method: 'POST', headers: { 'content-type': 'text/html' }, body: html }));
+}
+
+/** A pitch card as drawn: its version, its size in CSS pixels and the parts a pin can name. */
+export interface CardDrawing {
+    version: number;
+    width: number;
+    height: number;
+    parts: CardPart[];
+}
+
+/** The pitch card's drawing, to name the part under a pin as it drops. */
+export async function fetchCard(): Promise<CardDrawing> {
+    return json(await fetch('api/card'));
+}
+
+/** The pitch card's PNG at `version`, as Copy and Download file it. */
+export function cardPngUrl(version: number): string {
+    return `api/card.png?v=${version}`;
 }
 
 /** Fetch revision `n` in full, for the history and diff views. */

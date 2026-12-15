@@ -70,6 +70,7 @@ export function resolveAnchor(text: string, anchor: Anchor): ResolvedAnchor | nu
  */
 export function describeAnchor(anchor: Anchor, max = 60): string {
     if (anchor.quote) return `"${anchor.quote.exact.slice(0, max)}"`;
+    if (anchor.pin) return 'the card';
     if (anchor.lines) {
         const { file, side, start, end } = anchor.lines;
         return `${file}${side === 'old' ? ' (old)' : ''}:${start === end ? start : `${start}-${end}`}`;

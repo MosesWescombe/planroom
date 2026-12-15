@@ -9,6 +9,7 @@ import { RejectedError } from '../server/draft.js';
 import type { HostAccess, NewComment, PullRequestClient, PullRequestComment, PullRequestInfo } from '../server/hosts.js';
 import { createPlanroom } from '../server/mcp.js';
 import type { OpenSpecRunner } from '../server/openspec.js';
+import type { CopyImage } from '../server/pitch/clipboard.js';
 import type { ReviewHost } from '../server/review.js';
 import { Session } from '../server/session.js';
 import { git } from '../server/worktree.js';
@@ -16,6 +17,7 @@ import type { AgentEvent } from '../shared/events.js';
 import type { SectionItem, ValidationRecord } from '../shared/records.js';
 import type { PlanFormat, SessionKind } from '../shared/state.js';
 import { questionContent } from './fixtures.js';
+import { testAssets } from './pitchCards.js';
 
 export const CHANGE = 'add-api-rate-limiting';
 
@@ -291,6 +293,11 @@ export async function connect(
         /** The repo to serve, instead of a fresh one. */
         repoRoot?: string;
         reviewHost?: ReviewHost;
+        /** The home folder whose `Planroom/` is the library. Unset: nothing is filed. */
+        home?: string;
+        /** Draw pitch cards with the repo's own fonts and wasm. */
+        cards?: boolean;
+        copyImage?: CopyImage;
     } = {}
 ) {
     const repo = options.repoRoot ?? (await tempRepo());
@@ -307,7 +314,10 @@ export async function connect(
         cli,
         openBrowser,
         ...(options.registryFile ? { registryFile: options.registryFile } : {}),
-        ...(reviewHost ? { reviewHost: async () => reviewHost } : {})
+        ...(reviewHost ? { reviewHost: async () => reviewHost } : {}),
+        ...(options.home ? { home: options.home } : {}),
+        ...(options.cards ? { cardAssets: testAssets } : {}),
+        ...(options.copyImage ? { copyImage: options.copyImage } : {})
     });
     const client = new Client({ name: 'test', version: '0' });
     const notifications: Notification[] = [];

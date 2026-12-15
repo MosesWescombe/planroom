@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { loggedEvent } from './events.js';
+import { pitchRecord } from './pitch.js';
 import { questionRecord } from './questions.js';
 import { EMPTY_QUIZ, quizState } from './quiz.js';
 import { pageRecord, tickRecord } from './readthrough.js';
@@ -38,10 +39,10 @@ export function planDir(format: PlanFormat, changeId: string, plansRoot?: string
 
 /**
  * What a session is: a `plan`, taken through the four phases to a proposal, an `ask`, a page of question cards an
- * agent puts to the user at any point in its work, which ends in a transcript of the answers, or a `review` of a PR or
- * a branch, walked through as a deck, reviewed and turned into comments.
+ * agent puts to the user at any point in its work, which ends in a transcript of the answers, a `review` of a PR or
+ * a branch, walked through as a deck, reviewed and turned into comments, or a `pitch`, a draft pitch card.
  */
-export const sessionKind = z.enum(['plan', 'ask', 'review']);
+export const sessionKind = z.enum(['plan', 'ask', 'review', 'pitch']);
 export type SessionKind = z.infer<typeof sessionKind>;
 
 /** The repo folder asks keep their records in, one folder per ask. Its parent ignores itself in git. */
@@ -50,10 +51,17 @@ export const ASK_ROOT = '.planroom/asks';
 /** The repo folder reviews keep their records and worktree in, one folder per review. */
 export const REVIEW_ROOT = '.planroom/reviews';
 
-/** The repo-relative folder a session keeps its records in: a plan's `.planroom/`, or an ask's or a review's own folder. */
+/** The repo folder pitches keep their working records in while a card is drafted, one folder per card. */
+export const PITCH_ROOT = '.planroom/pitches';
+
+/**
+ * The repo-relative folder a session keeps its records in: a plan's `.planroom/`, or an ask's, a review's or a pitch's
+ * own folder.
+ */
 export function recordsDir(state: Pick<SessionState, 'kind' | 'format' | 'changeId' | 'plansRoot'>): string {
     if (state.kind === 'ask') return `${ASK_ROOT}/${state.changeId}`;
     if (state.kind === 'review') return `${REVIEW_ROOT}/${state.changeId}`;
+    if (state.kind === 'pitch') return `${PITCH_ROOT}/${state.changeId}`;
     return `${planDir(state.format, state.changeId, state.plansRoot)}/.planroom`;
 }
 
@@ -103,6 +111,13 @@ export const sessionState = z.object({
     pages: z.record(z.string(), pageRecord).default({}),
     /** Page-owned: what the reviewer has read in the read-through, by `<round>:<piece id>`. */
     ticks: z.record(z.string(), tickRecord).default({}),
+    /** A pitch's card; null for every other kind. */
+    pitch: pitchRecord.nullable().default(null),
+    /**
+     * The day this session's card or plan copy was first filed in ~/Planroom, `YYYY-MM-DD`, so a later export or accept
+     * replaces the same item. Null until then.
+     */
+    filedOn: z.string().nullable().default(null),
     /** Quiz me: what the reader has seen, and the agent's questions on it. */
     quiz: quizState.default(EMPTY_QUIZ),
     /** The number of write-up revisions recorded; the next one is `revision + 1`. */
@@ -158,6 +173,8 @@ export function emptyState(changeId: string, title: string, now: string, format:
         notes: {},
         pages: {},
         ticks: {},
+        pitch: null,
+        filedOn: null,
         quiz: EMPTY_QUIZ,
         revision: 0,
         counters: { thread: 0, message: 0, suggestion: 0, note: 0 },
