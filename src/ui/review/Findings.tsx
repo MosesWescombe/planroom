@@ -26,8 +26,8 @@ import { CheckIcon, LockIcon } from '../components/icons';
 import { InlineMarkdown, Markdown, plainTitle, TitleMarkdown } from '../components/Markdown';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { Modal } from '../components/Modal';
-import { AnchorLabel } from '../components/PathLabel';
 import { Rail } from '../components/Rail';
+import { RailEntryText } from '../components/RailEntry';
 import { buildTree, commonRoot, type Folder } from '../fileTree';
 import { plural } from '../format';
 import { useReadOnly } from '../readOnly';
@@ -593,12 +593,7 @@ function FindingList({ round }: { round: RoundRecord }) {
                     <li key={entry.key}>
                         <button type="button" className="nav-item" onClick={() => goTo(`item:${entry.key}`)}>
                             <span className="mono muted contents-number">{index + 1}</span>
-                            <span className="nav-text">
-                                {entry.anchor && <AnchorLabel anchor={entry.anchor} nameOnly className="nav-where" />}
-                                <span className="nav-name">
-                                    <TitleMarkdown source={entry.title} />
-                                </span>
-                            </span>
+                            <RailEntryText anchor={entry.anchor} title={entry.title} />
                             {entry.reacted && (
                                 <span className="state-mark state-answered" role="img" aria-label={`you chose ${entry.reacted}`}>
                                     <CheckIcon size={9} />

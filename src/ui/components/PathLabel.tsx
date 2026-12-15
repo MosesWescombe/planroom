@@ -29,7 +29,7 @@ export function PathLabel({
                 </span>
             )}
             <span className="path-name">
-                {name}
+                <span className="path-file">{name}</span>
                 {lines && <span className="path-lines">:{lines}</span>}
             </span>
         </span>

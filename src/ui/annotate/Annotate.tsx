@@ -17,9 +17,8 @@ import { DENSITIES, describeCodeAnchor, hostOf } from '../../shared/review';
 import { commentOnWhole } from '../comments/composer';
 import { FileTree, FOLD_OVER, treeOf } from '../components/FileTree';
 import { ChevronIcon } from '../components/icons';
-import { TitleMarkdown } from '../components/Markdown';
-import { AnchorLabel } from '../components/PathLabel';
 import { Rail } from '../components/Rail';
+import { RailEntryText } from '../components/RailEntry';
 import { plural } from '../format';
 import { useReadOnly } from '../readOnly';
 import { MovedChoices, SwitchToPullRequest } from '../review/Comments';
@@ -85,17 +84,14 @@ function SideList({ comments }: { comments: AnnotateComment[] }) {
                         <li key={comment.key} className={comment.dropped ? 'is-dropped' : undefined}>
                             {heading}
                             <a
-                                className="nav-item has-where"
+                                className="nav-item"
                                 href={`#${elementIdFor(comment.key)}`}
                                 onClick={(event) => {
                                     event.preventDefault();
                                     goTo(comment.key);
                                 }}
                             >
-                                {comment.anchor && <AnchorLabel anchor={comment.anchor} nameOnly className="nav-where" />}
-                                <span className="nav-name">
-                                    <TitleMarkdown source={comment.text.trim().split('\n')[0]!} />
-                                </span>
+                                <RailEntryText anchor={comment.anchor} title={comment.text.trim().split('\n')[0] ?? ''} />
                             </a>
                         </li>
                     );

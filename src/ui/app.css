@@ -1839,12 +1839,6 @@ input[type="checkbox"] {
 }
 
 /* A rail entry with its place in the code above its title. */
-.nav-item.has-where {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 2px;
-}
-
 .nav-text {
     display: flex;
     flex-direction: column;
@@ -3401,11 +3395,21 @@ button.rail-strip-item {
 }
 
 /* A rail's label: the name and lines alone, cut at the end if even they do not fit. */
+/* In a rail, a long file name is cut before its lines are. */
 .nav-where .path-name {
+    display: flex;
     flex-shrink: 1;
+    min-width: 0;
+}
+
+.nav-where .path-file {
     min-width: 0;
     overflow: hidden;
     text-overflow: ellipsis;
+}
+
+.nav-where .path-lines {
+    flex-shrink: 0;
 }
 
 .path-lines {
