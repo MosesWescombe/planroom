@@ -1,5 +1,5 @@
 import upperFirst from 'lodash/upperFirst';
-import { memo, useRef, useState } from 'react';
+import { memo, useMemo, useRef, useState } from 'react';
 import { describeAnchor } from '../../shared/anchors';
 import { openComments, RESOLVED, type ThreadScope, threadScope } from '../../shared/derive';
 import type { ActivityEntry, AgentStatus } from '../../shared/view';
@@ -11,6 +11,7 @@ import { isSeen, useSeen } from '../seen';
 import { type Connection, deepEqual, useConnection, useSelector } from '../store';
 import { type PanelTab, quietly, useActions, useBusy, useUiState } from '../ui';
 import { Attachments, usePastes } from './Attachments';
+import { type ActivityRun, foldRuns, runTitle } from './activityRuns';
 import { ActivityIcon, CommentIcon, PanelIcon, ReviewIcon, SendIcon } from './icons';
 import { MarkdownEditor } from './MarkdownEditor';
 import { type PaneSize, ResizeHandle, useStoredWidth } from './Resizer';
@@ -132,6 +133,28 @@ function YoursEntry({ entry, now }: EntryProps) {
     );
 }
 
+/** A run of your own alike actions: one muted line that opens to each of them. */
+function RunEntry({ run, now }: { run: ActivityRun; now: number }) {
+    const [newest] = run.entries;
+    return (
+        <li className="activity-yours activity-run is-expandable">
+            <details>
+                <summary>
+                    <span className="activity-head">
+                        <span className="activity-title">{runTitle(run)}</span>
+                        {newest && <When entry={newest} now={now} />}
+                    </span>
+                </summary>
+                <ol className="activity activity-run-entries">
+                    {run.entries.map((entry) => (
+                        <YoursEntry key={entry.id} entry={entry} now={now} />
+                    ))}
+                </ol>
+            </details>
+        </li>
+    );
+}
+
 const DOTS: Record<string, string> = { attention: 'dot-agent', closed: 'dot-closed' };
 
 /** Any other change: bold with a filled dot until what it links to has been on screen, then quiet. */
@@ -156,6 +179,7 @@ function ChangeEntry({ entry, now, seen }: EntryProps & { seen: boolean }) {
 /** The Activity tab: what the agent is on now, then the feed, newest first. */
 const Activity = memo(function Activity() {
     const activity = useSelector((view) => view.activity);
+    const feed = useMemo(() => foldRuns(activity), [activity]);
     const seen = useSeen();
     const now = useNow();
     return (
@@ -165,8 +189,10 @@ const Activity = memo(function Activity() {
                 <p className="empty">Nothing yet. The agent&apos;s changes and yours appear here as they happen.</p>
             ) : (
                 <ol className="activity">
-                    {activity.map((entry) =>
-                        entry.kind === 'question' ? (
+                    {feed.map((entry) =>
+                        'stem' in entry ? (
+                            <RunEntry key={`run-${entry.entries[0]?.id}`} run={entry} now={now} />
+                        ) : entry.kind === 'question' ? (
                             <QuestionEntry key={entry.id} entry={entry} now={now} />
                         ) : entry.kind === 'yours' ? (
                             <YoursEntry key={entry.id} entry={entry} now={now} />

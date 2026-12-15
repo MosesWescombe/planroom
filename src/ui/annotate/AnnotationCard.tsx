@@ -8,6 +8,7 @@ import { commentOnWhole, openComposer } from '../comments/composer';
 import { MAX_QUOTE, type SelectionBox } from '../comments/selection';
 import { CheckIcon, WarningIcon } from '../components/icons';
 import { BitbucketMarkdown } from '../components/Markdown';
+import { AnchorLabel } from '../components/PathLabel';
 import { BitbucketComment, CommentEditor } from '../review/BitbucketComment';
 import { elementIdFor, quietly, useActions, useBusy } from '../ui';
 
@@ -433,12 +434,7 @@ export function SuggestionCard({
     return (
         <article className="bb-card annotation-suggestion" id={elementIdFor(target)}>
             <header className="bb-file-head">
-                <span className="mono truncate">
-                    {suggestion.anchor.file}
-                    {suggestion.anchor.start === undefined
-                        ? ''
-                        : `:${suggestion.anchor.start}${suggestion.anchor.end && suggestion.anchor.end !== suggestion.anchor.start ? `-${suggestion.anchor.end}` : ''}`}
-                </span>
+                <AnchorLabel anchor={suggestion.anchor} />
                 <span className="chip">Suggestion</span>
             </header>
             <ChangeExcerpt n={snapshot} anchor={suggestion.anchor} target={target} editable={editable} rework={rework} />

@@ -4,6 +4,7 @@ import { fetchDiff } from '../api';
 import { type CodeRow, parsePatch } from '../code/CodeViewer';
 import { BitbucketMarkdown } from '../components/Markdown';
 import { MarkdownEditor } from '../components/MarkdownEditor';
+import { AnchorLabel } from '../components/PathLabel';
 import { useSelector } from '../store';
 
 /**
@@ -124,7 +125,7 @@ export function BitbucketComment({
     return (
         <article className={`bb-card${summary ? ' is-summary' : ''}`} id={id}>
             <header className="bb-file-head">
-                <span className="mono truncate">{anchor ? describeCodeAnchor(anchor) : 'On the pull request'}</span>
+                {anchor ? <AnchorLabel anchor={anchor} /> : <span>On the pull request</span>}
                 {tag}
             </header>
             {excerpt !== undefined ? excerpt : anchor && <DiffContext round={round} anchor={anchor} />}

@@ -1335,6 +1335,12 @@ input[type="checkbox"] {
     cursor: pointer;
 }
 
+/* A run of alike actions, opened: each one under the line that sums them up. */
+.activity .activity-run-entries {
+    gap: 6px;
+    padding: 8px 0 2px;
+}
+
 .activity-yours summary::-webkit-details-marker {
     display: none;
 }
@@ -1820,6 +1826,39 @@ input[type="checkbox"] {
     flex-grow: 1;
     min-width: 0;
     overflow-wrap: anywhere;
+}
+
+/* A rail's entries keep to two lines each, so a long list stays scannable; the entry it opens has the rest. */
+.contents .nav-name {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-height: 1.35;
+}
+
+/* A rail entry with its place in the code above its title. */
+.nav-item.has-where {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 2px;
+}
+
+.nav-text {
+    display: flex;
+    flex-direction: column;
+    flex-grow: 1;
+    gap: 2px;
+    min-width: 0;
+}
+
+.nav-where {
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.nav-where .path-name {
+    color: var(--ink-2);
 }
 
 .ring {
@@ -3176,42 +3215,200 @@ button.rail-strip-item {
     color: var(--ink-2);
 }
 
+/* The fileTree block: a tree from the folder the files share, one line per file, folders foldable and counted. */
 .file-tree {
     display: flex;
     flex-direction: column;
-    gap: 2px;
+    gap: 6px;
     font-family: var(--font-mono);
     font-size: 13px;
 }
 
+.file-tree-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 12px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--line);
+}
+
 .file-root {
     color: var(--muted);
-    padding: 4px 0;
+    overflow-wrap: anywhere;
 }
 
-.file-row {
+.file-tally {
+    font-family: var(--font-ui);
+    font-size: 12px;
+    color: var(--muted);
+}
+
+.tree-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+
+.tree-list .tree-list {
+    margin-left: 7px;
+    padding-left: 12px;
+    border-left: 1px solid var(--line);
+}
+
+.tree-folder > summary {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 12px;
-    padding: 6px 8px 6px 16px;
-    border-radius: 6px;
-    flex-wrap: wrap;
+    gap: 6px;
+    padding: 3px 4px;
+    border-radius: 4px;
+    color: var(--ink-2);
+    list-style: none;
+    cursor: pointer;
 }
 
-.file-row.is-added {
-    background: var(--accent-wash);
+.tree-folder > summary::-webkit-details-marker {
+    display: none;
+}
+
+.tree-folder > summary:hover {
+    background: var(--sunken);
+}
+
+.tree-folder > summary > svg {
+    flex-shrink: 0;
+    transition: transform 120ms ease;
+}
+
+.tree-folder:not([open]) > summary > svg {
+    transform: rotate(-90deg);
+}
+
+.tree-folder-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tree-count {
+    margin-left: auto;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    color: var(--muted);
+}
+
+.tree-file {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-height: 26px;
+    padding: 2px 4px 2px 20px;
+    border-radius: 4px;
+}
+
+.tree-file:hover {
+    background: var(--sunken);
+}
+
+.tree-file-name {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.tree-note {
+    flex-shrink: 0;
+    margin-left: auto;
+    padding: 0 7px;
+    border-radius: 999px;
+    background: var(--agent-soft);
+    color: var(--agent-text);
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+/* A file's change as one letter in a small square, as git and most editors mark it: A, M, D or R. */
+.change-letter {
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    width: 18px;
+    height: 18px;
+    border-radius: 4px;
+    font-family: var(--font-ui);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.tree-note + .change-letter {
+    margin-left: 0;
+}
+
+.tree-file-name + .change-letter {
+    margin-left: auto;
+}
+
+.change-letter.change-added {
+    background: var(--accent-soft);
+}
+
+.change-letter.change-modified,
+.change-letter.change-renamed {
+    background: var(--agent-soft);
+}
+
+.change-letter.change-removed {
+    background: var(--sunken);
+    color: var(--muted);
+}
+
+.tree-file.is-removed .tree-file-name {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+
+/* A file path: the name and lines whole, the folder dimmed and cut from its start when the row is narrow. */
+.path-label {
+    display: inline-flex;
+    min-width: 0;
+    max-width: 100%;
+    font-family: var(--font-mono);
+}
+
+.path-folder {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    color: var(--muted);
+    font-weight: 400;
+}
+
+.path-name {
+    flex-shrink: 0;
+    white-space: nowrap;
+}
+
+/* A rail's label: the name and lines alone, cut at the end if even they do not fit. */
+.nav-where .path-name {
+    flex-shrink: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.path-lines {
+    color: var(--muted);
+    font-weight: 400;
 }
 
 .file-path {
     word-break: break-all;
-}
-
-.file-note {
-    flex-grow: 1;
-    font-family: var(--font-ui);
-    font-size: 12px;
-    color: var(--muted);
 }
 
 .change-mark,
@@ -3283,7 +3480,8 @@ button.rail-strip-item {
     white-space: nowrap;
 }
 
-.code-tools .button-text {
+.code-tools .button-text,
+.code-tools .button-link {
     min-height: 28px;
     padding: 0 8px;
     font-size: 12px;
@@ -4074,16 +4272,20 @@ button.rail-strip-item {
     box-shadow: 0 4px 12px var(--shadow);
 }
 
+/*
+ * One grid for the whole chart, each row on its subgrid, so every row's bar starts and ends at the same place while the
+ * label and value columns take only what they need: a chart half a column wide still has room for its bars.
+ */
 .bars {
-    display: flex;
-    flex-direction: column;
-    gap: 14px;
+    display: grid;
+    grid-template-columns: fit-content(40%) minmax(48px, 1fr) max-content;
+    gap: 14px 12px;
 }
 
 .bar-row {
     display: grid;
-    grid-template-columns: minmax(64px, 110px) minmax(0, 1fr) minmax(64px, 120px);
-    gap: 12px;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
     align-items: center;
     font-size: 14px;
 }
@@ -4892,8 +5094,11 @@ button.rail-strip-item {
 }
 
 .contents-number {
-    width: 18px;
+    flex-shrink: 0;
+    min-width: 2ch;
     font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
 }
 
 .contents .state-mark {
@@ -8676,6 +8881,12 @@ button.nav-item {
     border-bottom: 1px solid var(--line);
 }
 
+/* A comment on a long run of lines scrolls inside its card, so one card never fills the page. */
+.annotate-excerpt .code-lines {
+    max-height: 420px;
+    overflow-y: auto;
+}
+
 .annotate-widen {
     padding: 6px 12px;
     border-bottom: 1px solid var(--line);
@@ -8711,18 +8922,59 @@ button.nav-item {
     gap: 8px;
 }
 
-.annotate-file-list {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-    margin: 0;
-    padding: 0;
-    list-style: none;
+/* A file row's tools sit at its end; its changes open on a line of their own under it. */
+.annotate-file {
+    flex-wrap: wrap;
 }
 
-.annotate-file-list .row {
-    align-items: center;
+.annotate-file-tools {
+    display: flex;
     gap: 12px;
+    margin-left: auto;
+    font-family: var(--font-ui);
+}
+
+.annotate-file-changes {
+    flex-basis: 100%;
+    margin: 4px 0 8px;
+    font-family: var(--font-ui);
+}
+
+/* The code viewer has its own border here, so the excerpt adds no second line under it. */
+.annotate-file-changes .annotate-excerpt {
+    border-bottom: none;
+}
+
+.annotate-dropped-fold > summary {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 4px;
+    list-style: none;
+    cursor: pointer;
+}
+
+.annotate-dropped-fold > summary::-webkit-details-marker {
+    display: none;
+}
+
+.annotate-dropped-fold > summary h2 {
+    margin: 0;
+}
+
+.annotate-dropped-fold > summary > svg {
+    flex-shrink: 0;
+    transition: transform 120ms ease;
+}
+
+.annotate-dropped-fold:not([open]) > summary > svg {
+    transform: rotate(-90deg);
+}
+
+.annotate-dropped-fold[open] {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
 }
 
 .annotate-group {

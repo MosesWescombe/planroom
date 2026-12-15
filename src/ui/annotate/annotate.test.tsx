@@ -168,9 +168,9 @@ describe('the comment cards', () => {
         expect(why.textContent).not.toContain('export const third');
         expect(within(why).getByText('Why a1.')).toBeInTheDocument();
         const files = screen.getByRole('region', { name: 'Files with no comment' });
-        expect(within(files).getByText('src/policy.ts')).toBeInTheDocument();
-        expect(within(files).getByText('src/api.ts')).toBeInTheDocument();
-        expect(within(files).queryByText('src/retry.ts')).not.toBeInTheDocument();
+        expect(within(files).getByTitle('src/policy.ts')).toBeInTheDocument();
+        expect(within(files).getByTitle('src/api.ts')).toBeInTheDocument();
+        expect(within(files).queryByTitle('src/retry.ts')).not.toBeInTheDocument();
         await userEvent.click(within(why).getByRole('button', { name: 'Show the whole change' }));
         expect(why.textContent).toContain('export const third = 3;');
     });
@@ -245,7 +245,7 @@ describe('the comment cards', () => {
             within(side)
                 .getAllByRole('link')
                 .map((link) => link.textContent)
-        ).toEqual(['Why a4.', 'Why a3.', 'Why a1.', 'Keep it.', 'Why a2.']);
+        ).toEqual(['retry.ts:2Why a4.', 'retry.ts:5Why a3.', 'retry.ts:1Why a1.', 'api.ts:1Keep it.', 'retry.ts:9Why a2.']);
         expect(side.textContent).toMatch(/Out of scope 1.*Moved 1.*Why 1.*Yours 1.*Dropped 1/);
     });
 });

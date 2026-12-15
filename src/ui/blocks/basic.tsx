@@ -4,10 +4,12 @@ import { assetUrl, type CodeExcerpt, fetchExcerpt, RequestError } from '../api';
 import { CodeViewer } from '../code/CodeViewer';
 import { resolveLanguage } from '../code/highlight';
 import { commentOnWhole } from '../comments/composer';
+import { FileTree, FOLD_OVER, treeOf } from '../components/FileTree';
 import { LinkedText, QuestionLink } from '../components/LinkedText';
 import { InlineMarkdown, Markdown } from '../components/Markdown';
-import { formatValue } from '../format';
-import { useReducedMotion } from '../hooks';
+import type { Folder } from '../fileTree';
+import { formatValue, plural } from '../format';
+import { usePrinting, useReducedMotion } from '../hooks';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
 import { quietly, useActions, useBusy } from '../ui';
@@ -238,20 +240,70 @@ export function TimelineBlock({ config }: BlockProps<'timeline'>) {
     );
 }
 
-const CHANGE_LABELS = { added: 'ADDED', modified: 'MODIFIED', removed: 'REMOVED', renamed: 'RENAMED' } as const;
+/** How a change reads, in full and as the one letter a file row shows, as git and most editors mark it. */
+const CHANGES = {
+    added: { name: 'Added', letter: 'A' },
+    modified: { name: 'Modified', letter: 'M' },
+    removed: { name: 'Removed', letter: 'D' },
+    renamed: { name: 'Renamed', letter: 'R' }
+} as const;
 
-/** File paths with their change marks and notes. */
+type TreeFile = BlockConfigs['fileTree']['files'][number];
+
+/** Whether any file in `folder`, or in a folder under it, carries a note. */
+function hasNote(folder: Folder, byPath: ReadonlyMap<string, TreeFile>): boolean {
+    return folder.files.some((file) => byPath.get(file.path)?.note) || folder.folders.some((child) => hasNote(child, byPath));
+}
+
+/**
+ * File paths as a tree from the folder they share, folders compacted and foldable, one line per file with its note and
+ * its change as a letter. A long tree opens folded but for the folders with notes; a printed one opens whole.
+ */
 export function FileTreeBlock({ config }: BlockProps<'fileTree'>) {
+    const printing = usePrinting();
+    const byPath = new Map(config.files.map((file) => [file.path, file]));
+    const { root, top } = treeOf(config.files.map((file) => file.path));
+    const fold = !printing && config.files.length > FOLD_OVER;
+    const shownRoot = [config.root?.replace(/\/+$/, ''), root].filter(Boolean).join('/');
+    const tally = (Object.keys(CHANGES) as (keyof typeof CHANGES)[])
+        .map((change) => [change, config.files.filter((file) => file.change === change).length] as const)
+        .filter(([, count]) => count > 0);
     return (
         <div className="file-tree">
-            {config.root && <span className="file-root">{config.root}</span>}
-            {config.files.map((file) => (
-                <div key={file.path} className={`file-row${file.change === 'added' ? ' is-added' : ''}`}>
-                    <span className="file-path">{file.path}</span>
-                    {file.note && <span className="file-note">{file.note}</span>}
-                    {file.change && <span className={`change-mark change-${file.change}`}>{CHANGE_LABELS[file.change]}</span>}
-                </div>
-            ))}
+            <div className="file-tree-head">
+                {shownRoot && <span className="file-root">{shownRoot}/</span>}
+                <span className="file-tally">
+                    {plural(config.files.length, 'file')}
+                    {tally.map(([change, count]) => (
+                        <span key={change} className={`change-${change}`}>
+                            {' '}
+                            · {count} {CHANGES[change].name.toLowerCase()}
+                        </span>
+                    ))}
+                </span>
+            </div>
+            <FileTree
+                folder={top}
+                open={(folder) => !fold || hasNote(folder, byPath)}
+                renderFile={({ name, path }) => {
+                    const file = byPath.get(path);
+                    const change = file?.change ? CHANGES[file.change] : undefined;
+                    return (
+                        <li key={path} className={`tree-file${file?.change ? ` is-${file.change}` : ''}`}>
+                            <span className="tree-file-name" title={path}>
+                                {name}
+                            </span>
+                            {file?.note && <span className="tree-note">{file.note}</span>}
+                            {change && (
+                                <span className={`change-letter change-${file?.change}`} title={change.name}>
+                                    <span aria-hidden="true">{change.letter}</span>
+                                    <span className="visually-hidden">{change.name}</span>
+                                </span>
+                            )}
+                        </li>
+                    );
+                }}
+            />
         </div>
     );
 }

@@ -15,7 +15,10 @@ import {
 } from '../../shared/annotate';
 import { DENSITIES, describeCodeAnchor, hostOf } from '../../shared/review';
 import { commentOnWhole } from '../comments/composer';
+import { FileTree, FOLD_OVER, treeOf } from '../components/FileTree';
+import { ChevronIcon } from '../components/icons';
 import { TitleMarkdown } from '../components/Markdown';
+import { AnchorLabel } from '../components/PathLabel';
 import { Rail } from '../components/Rail';
 import { plural } from '../format';
 import { useReadOnly } from '../readOnly';
@@ -82,17 +85,15 @@ function SideList({ comments }: { comments: AnnotateComment[] }) {
                         <li key={comment.key} className={comment.dropped ? 'is-dropped' : undefined}>
                             {heading}
                             <a
-                                className="nav-item"
+                                className="nav-item has-where"
                                 href={`#${elementIdFor(comment.key)}`}
                                 onClick={(event) => {
                                     event.preventDefault();
                                     goTo(comment.key);
                                 }}
                             >
-                                <span
-                                    className="nav-name"
-                                    title={comment.anchor ? describeCodeAnchor(comment.anchor) : undefined}
-                                >
+                                {comment.anchor && <AnchorLabel anchor={comment.anchor} nameOnly className="nav-where" />}
+                                <span className="nav-name">
                                     <TitleMarkdown source={comment.text.trim().split('\n')[0]!} />
                                 </span>
                             </a>
@@ -187,12 +188,17 @@ function ScopeForm({ scope, onDone }: { scope: ScopeRecord | undefined; onDone: 
     );
 }
 
+/** How many of the scope's lines show before Show all; one more than this shows whole, as a toggle would hide only it. */
+const SCOPE_SHOWN = 4;
+
 /**
  * The scope card: what the ticket asks for, which decides what is out of scope. With no ticket it asks the author for
  * the link or the scope; an edit goes to the agent, which adds and withdraws out-of-scope comments to match.
  */
 function ScopeCard({ scope, editable }: { scope: ScopeRecord | undefined; editable: boolean }) {
     const [editing, setEditing] = useState(false);
+    const [allBullets, setAllBullets] = useState(false);
+    const trimmed = (scope?.bullets.length ?? 0) > SCOPE_SHOWN + 1 && !allBullets;
     if (editing) return <ScopeForm scope={scope} onDone={() => setEditing(false)} />;
     if (!scope)
         return (
@@ -230,10 +236,20 @@ function ScopeCard({ scope, editable }: { scope: ScopeRecord | undefined; editab
             {scope.title && <p className="strong">{scope.title}</p>}
             {scope.bullets.length > 0 && (
                 <ul className="annotate-scope-list">
-                    {scope.bullets.map((bullet, index) => (
+                    {(trimmed ? scope.bullets.slice(0, SCOPE_SHOWN) : scope.bullets).map((bullet, index) => (
                         <li key={index}>{bullet}</li>
                     ))}
                 </ul>
+            )}
+            {scope.bullets.length > SCOPE_SHOWN + 1 && (
+                <button
+                    type="button"
+                    className="button-link small"
+                    aria-expanded={allBullets}
+                    onClick={() => setAllBullets(!allBullets)}
+                >
+                    {allBullets ? 'Show fewer' : `Show all ${scope.bullets.length}`}
+                </button>
             )}
         </section>
     );
@@ -462,47 +478,63 @@ function UncommentedFiles({
 }) {
     const [open, setOpen] = useState<string>();
     if (files.length === 0) return null;
+    const { root, top } = treeOf(files);
+    const fold = files.length > FOLD_OVER;
     return (
         <section className="annotate-files" aria-label="Files with no comment">
             <h2 className="eyebrow">Files with no comment · {files.length}</h2>
-            <ul className="annotate-file-list">
-                {files.map((path) => (
-                    <li key={path} id={elementIdFor(changedFileTarget(path))}>
-                        <div className="row">
-                            <span className="mono grow truncate" data-anchor-target={changedFileTarget(path)}>
-                                {path}
+            <div className="file-tree">
+                {root && (
+                    <div className="file-tree-head">
+                        <span className="file-root">{root}/</span>
+                    </div>
+                )}
+                <FileTree
+                    folder={top}
+                    open={() => !fold}
+                    renderFile={({ name, path }) => (
+                        <li key={path} className="tree-file annotate-file" id={elementIdFor(changedFileTarget(path))}>
+                            <span className="tree-file-name" title={path} data-anchor-target={changedFileTarget(path)}>
+                                {name}
                             </span>
-                            <button
-                                type="button"
-                                className="button-link small"
-                                aria-expanded={open === path}
-                                onClick={() => setOpen(open === path ? undefined : path)}
-                            >
-                                {open === path ? 'Hide its changes' : 'Show its changes'}
-                            </button>
-                            {editable && rework && (
+                            <span className="annotate-file-tools">
                                 <button
                                     type="button"
                                     className="button-link small"
-                                    onClick={(event) => commentOnWhole(changedFileTarget(path), 'change', event.currentTarget)}
+                                    aria-expanded={open === path}
+                                    aria-label={`${open === path ? 'Hide' : 'Show'} the changes to ${path}`}
+                                    onClick={() => setOpen(open === path ? undefined : path)}
                                 >
-                                    Push back
+                                    {open === path ? 'Hide changes' : 'Changes'}
                                 </button>
+                                {editable && rework && (
+                                    <button
+                                        type="button"
+                                        className="button-link small"
+                                        onClick={(event) =>
+                                            commentOnWhole(changedFileTarget(path), 'change', event.currentTarget)
+                                        }
+                                    >
+                                        Push back
+                                    </button>
+                                )}
+                            </span>
+                            {open === path && (
+                                <div className="annotate-file-changes">
+                                    <ChangeExcerpt
+                                        n={snapshot}
+                                        anchor={{ file: path, side: 'new' }}
+                                        target={changedFileTarget(path)}
+                                        editable={editable}
+                                        rework={rework}
+                                        startWide
+                                    />
+                                </div>
                             )}
-                        </div>
-                        {open === path && (
-                            <ChangeExcerpt
-                                n={snapshot}
-                                anchor={{ file: path, side: 'new' }}
-                                target={changedFileTarget(path)}
-                                editable={editable}
-                                rework={rework}
-                                startWide
-                            />
-                        )}
-                    </li>
-                ))}
-            </ul>
+                        </li>
+                    )}
+                />
+            </div>
         </section>
     );
 }
@@ -584,9 +616,15 @@ export function Annotate() {
                     </section>
                     {dropped.length > 0 && (
                         <section className="annotate-dropped" aria-label="Dropped comments">
-                            <h2 className="eyebrow">Dropped · {dropped.length}</h2>
-                            <p className="small muted">These are never posted. Bring one back to post it.</p>
-                            {dropped.map(card)}
+                            {/* Folded, as the author has already said no to them; going to one from the rail unfolds it. */}
+                            <details className="annotate-dropped-fold">
+                                <summary>
+                                    <ChevronIcon />
+                                    <h2 className="eyebrow">Dropped · {dropped.length}</h2>
+                                    <span className="small muted">Never posted. Bring one back to post it.</span>
+                                </summary>
+                                {dropped.map(card)}
+                            </details>
                         </section>
                     )}
                     {suggested.length > 0 && (

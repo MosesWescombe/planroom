@@ -18,6 +18,7 @@ import { CodeViewer } from '../code/CodeViewer';
 import { CheckIcon, WarningIcon } from '../components/icons';
 import { BitbucketMarkdown, TitleMarkdown } from '../components/Markdown';
 import { Modal } from '../components/Modal';
+import { AnchorLabel } from '../components/PathLabel';
 import { Rail } from '../components/Rail';
 import { plural } from '../format';
 import { useReadOnly } from '../readOnly';
@@ -704,14 +705,15 @@ function CommentList({ comments }: { comments: DerivedComment[] }) {
                 {ordered.map((comment) => (
                     <li key={comment.key}>
                         <a
-                            className="nav-item"
+                            className="nav-item has-where"
                             href={`#comment-${comment.key}`}
                             onClick={(event) => {
                                 event.preventDefault();
                                 document.getElementById(`comment-${comment.key}`)?.scrollIntoView?.({ block: 'start' });
                             }}
                         >
-                            <span className="nav-name" title={comment.anchor ? describeCodeAnchor(comment.anchor) : undefined}>
+                            {comment.anchor && <AnchorLabel anchor={comment.anchor} nameOnly className="nav-where" />}
+                            <span className="nav-name">
                                 <TitleMarkdown source={railTitle(comment)} />
                             </span>
                         </a>

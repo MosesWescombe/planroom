@@ -26,14 +26,15 @@ import { CheckIcon, LockIcon } from '../components/icons';
 import { InlineMarkdown, Markdown, plainTitle, TitleMarkdown } from '../components/Markdown';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { Modal } from '../components/Modal';
+import { AnchorLabel } from '../components/PathLabel';
 import { Rail } from '../components/Rail';
+import { buildTree, commonRoot, type Folder } from '../fileTree';
 import { plural } from '../format';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useRecord, useSelector } from '../store';
 import { quietly, useActions, useBusy } from '../ui';
 import { useViewed } from '../viewed';
 import { BitbucketComment, CommentEditor, ContextFold } from './BitbucketComment';
-import { buildTree, commonRoot, type Folder } from './FileTreeSelect';
 import { useIsCurrentRound, useShownRound } from './hooks';
 
 /** What each kind of finding is called. */
@@ -565,6 +566,7 @@ function FindingList({ round }: { round: RoundRecord }) {
                     key: item.id,
                     createdAt: itemCreated(item),
                     title: item.title,
+                    anchor: item.anchor,
                     reacted: view.reactions[item.id]?.verdict
                 }))
                 .sort(byCreation),
@@ -591,8 +593,11 @@ function FindingList({ round }: { round: RoundRecord }) {
                     <li key={entry.key}>
                         <button type="button" className="nav-item" onClick={() => goTo(`item:${entry.key}`)}>
                             <span className="mono muted contents-number">{index + 1}</span>
-                            <span className="nav-name">
-                                <TitleMarkdown source={entry.title} />
+                            <span className="nav-text">
+                                {entry.anchor && <AnchorLabel anchor={entry.anchor} nameOnly className="nav-where" />}
+                                <span className="nav-name">
+                                    <TitleMarkdown source={entry.title} />
+                                </span>
                             </span>
                             {entry.reacted && (
                                 <span className="state-mark state-answered" role="img" aria-label={`you chose ${entry.reacted}`}>

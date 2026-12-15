@@ -603,8 +603,8 @@ describe('the findings', () => {
         render(<App store={storeWith(reviewView({ round: DONE, items }))} />);
         const rail = within(screen.getByRole('navigation', { name: 'Findings' }));
         expect(rail.getAllByRole('button').map((entry) => entry.textContent)).toEqual([
-            '1Finding I-2 title',
-            '2Finding I-1 title'
+            '1retry.ts:2Finding I-2 title',
+            '2retry.ts:2Finding I-1 title'
         ]);
     });
 
@@ -612,7 +612,7 @@ describe('the findings', () => {
         render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1', { draft: 'Cap it at **one**?' })] }))} />);
         await userEvent.click(screen.getByRole('button', { name: 'See the comment it drafts' }));
         const dialog = within(screen.getByRole('dialog', { name: 'The comment I-1 drafts' }));
-        expect(dialog.getByText('src/retry.ts:2')).toBeInTheDocument();
+        expect(dialog.getByTitle('src/retry.ts:2')).toBeInTheDocument();
         expect(dialog.getByText('one').tagName).toBe('STRONG');
         expect(dialog.getByText('- Claude')).toBeInTheDocument();
     });
@@ -622,7 +622,7 @@ describe('the findings', () => {
         render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1', { anchor, draft: 'One loop.' })] }))} />);
         await userEvent.click(screen.getByRole('button', { name: 'See the comment it drafts' }));
         const dialog = within(screen.getByRole('dialog', { name: 'The comment I-1 drafts' }));
-        expect(dialog.getByText('src/retry.ts:3-8')).toBeInTheDocument();
+        expect(dialog.getByTitle('src/retry.ts:3-8')).toBeInTheDocument();
         expect(dialog.getByText('Lines 3-8:')).toBeInTheDocument();
     });
 
@@ -643,7 +643,7 @@ describe('the findings', () => {
         render(<App store={storeWith(reviewView({ round: { ...DONE, index }, items: [finding] }))} />);
         await userEvent.click(screen.getByRole('button', { name: 'See the comment it drafts' }));
         const dialog = within(screen.getByRole('dialog', { name: 'The comment I-1 drafts' }));
-        expect(dialog.getByText('src/retry.ts')).toBeInTheDocument();
+        expect(dialog.getByTitle('src/retry.ts')).toBeInTheDocument();
         expect(dialog.getByText('On line 40:')).toBeInTheDocument();
         expect(dialog.getByText('export const limit = 3;')).toBeInTheDocument();
         expect(dialog.getByText('Make it a setting.')).toBeInTheDocument();
@@ -792,9 +792,9 @@ describe('the comments', () => {
         });
         const rail = within(screen.getByRole('navigation', { name: 'Comments' }));
         expect(rail.getAllByRole('link').map((entry) => entry.textContent)).toEqual([
-            'Finding I-2 title',
+            'b.ts:1Finding I-2 title',
             'Name it better',
-            'Finding I-1 title',
+            'a.ts:1Finding I-1 title',
             'Summary'
         ]);
     });

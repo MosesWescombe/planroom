@@ -1,4 +1,7 @@
-/** "now", "12s ago", "3m ago", "2h ago", or the date. */
+/**
+ * "just now", "12s ago", "3m ago", "2h ago", "3d ago" within the week, then the date day first, "22 Oct", with the year
+ * when it is not this one. Day first reads one way wherever the page is opened.
+ */
 export function relativeTime(iso: string | undefined, now = Date.now()): string {
     if (!iso) return '';
     const seconds = Math.round((now - Date.parse(iso)) / 1000);
@@ -7,7 +10,10 @@ export function relativeTime(iso: string | undefined, now = Date.now()): string 
     if (seconds < 60) return `${seconds}s ago`;
     if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
     if (seconds < 86_400) return `${Math.floor(seconds / 3600)}h ago`;
-    return new Date(iso).toLocaleDateString();
+    if (seconds < 7 * 86_400) return `${Math.floor(seconds / 86_400)}d ago`;
+    const date = new Date(iso);
+    const thisYear = date.getFullYear() === new Date(now).getFullYear();
+    return date.toLocaleDateString('en-NZ', { day: 'numeric', month: 'short', ...(thisYear ? {} : { year: 'numeric' }) });
 }
 
 /** 3000 -> "3,000", 0.0004 -> "0.0004" (a fraction keeps 3 significant digits), a missing value -> "-"; strings pass through. */
