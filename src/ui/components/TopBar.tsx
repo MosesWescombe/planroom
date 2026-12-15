@@ -10,6 +10,7 @@ import { useActions, useUiState } from '../ui';
 import { EndSessionButton } from './EndSession';
 import { DownloadIcon, MenuIcon, PanelIcon } from './icons';
 import { Modal } from './Modal';
+import { SameChangeLink } from './OpenSessions';
 import { PhaseTabs } from './PhaseTabs';
 import { SettingsButton } from './Settings';
 
@@ -117,6 +118,7 @@ export function TopBar() {
             </button>
             {review ? <ReviewTabs /> : !ask && !pitch && !annotate && <PhaseTabs />}
             <div className="topbar-end">
+                <SameChangeLink />
                 <ConnectionPill />
                 {!pitch && <ExportButton />}
                 <SettingsButton />

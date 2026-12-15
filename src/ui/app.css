@@ -571,6 +571,17 @@ input[type="checkbox"] {
     flex-shrink: 0;
 }
 
+/* A review's link to the annotations of the same change, or the other way round, beside the status pill. */
+.same-change {
+    flex-shrink: 0;
+    white-space: nowrap;
+    text-decoration: none;
+}
+
+.same-change::after {
+    content: " ↗" / "";
+}
+
 .plan-switch:hover,
 .plan-switch:hover .change-id {
     color: var(--ink);

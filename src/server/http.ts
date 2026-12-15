@@ -8,10 +8,11 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import { htmlConfig, repoPath } from '../shared/blocks.js';
 import { FRAME_CSP, frameDocument } from '../shared/review.js';
 import type { Revision } from '../shared/revisions.js';
-import type { Patch, PlanListing, StreamMessage, View } from '../shared/view.js';
+import type { OpenSessions, Patch, PlanListing, StreamMessage, View } from '../shared/view.js';
 import { RejectedError } from './draft.js';
 import { isErrno } from './fsutil.js';
 import { ChangeLockedError } from './lock.js';
+import { listOpenSessions } from './openSessions.js';
 import type { DrawnCard } from './pitch/draw.js';
 import { listPlans, listPlansElsewhere, otherRepos } from './plans.js';
 import { plansDirOf } from './registry.js';
@@ -261,6 +262,16 @@ export async function startPageServer(options: PageServerOptions): Promise<PageS
                 readOnly: options.readOnly ?? false
             };
             res.json(listing);
+        } catch (error) {
+            sendError(res, error);
+        }
+    });
+
+    router.get('/api/sessions', async (_req, res) => {
+        try {
+            const plansRoot = options.registryFile ? await plansDirOf(options.registryFile, options.repoRoot) : undefined;
+            const sessions: OpenSessions = { sessions: await listOpenSessions(options.repoRoot, plansRoot) };
+            res.json(sessions);
         } catch (error) {
             sendError(res, error);
         }

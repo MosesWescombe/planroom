@@ -78,6 +78,13 @@ export const reviewTarget = z.discriminatedUnion('kind', [
 ]);
 export type ReviewTarget = z.infer<typeof reviewTarget>;
 
+/** One key per pull request or branch, the same for a review and an annotation of it. */
+export function targetKey(target: ReviewTarget): string {
+    return target.kind === 'pr'
+        ? `pr:${[target.host, target.workspace, target.project ?? '', target.repo, target.number].join('/')}`
+        : `branch:${target.branch}`;
+}
+
 /** One file the change touches, with its line counts. */
 export const changedFile = z.object({
     path: z.string(),

@@ -3,7 +3,7 @@ import type { PagePhase } from './derive.js';
 import type { ReviewPreferences } from './review.js';
 import type { RevisionMeta } from './revisions.js';
 import type { SpecDelta } from './specDelta.js';
-import type { PlanFormat, SessionState } from './state.js';
+import type { PlanFormat, SessionKind, SessionState } from './state.js';
 
 /**
  * What the page receives: a snapshot on connect, then patches. The view mirrors the
@@ -135,6 +135,25 @@ export interface PlanSummary {
     updatedAt: string;
     /** The page URL of another Claude session that has the plan open right now. */
     liveUrl?: string;
+}
+
+/** A page of this repo's that another Claude session has open right now: a plan, an ask, a review, an annotation or a pitch. */
+export interface OpenSession {
+    kind: SessionKind;
+    /** Its change, ask, review, annotation or pitch id. */
+    id: string;
+    title: string;
+    /** Its live page, served by the session that holds it. */
+    url: string;
+    /** A review's or an annotation's pull request or branch, as `targetKey` writes it, so the two can find each other. */
+    on?: string;
+    /** When that session opened it. */
+    startedAt: string;
+}
+
+/** What `/api/sessions` answers: every page of this repo another Claude session has open. */
+export interface OpenSessions {
+    sessions: OpenSession[];
 }
 
 /** The plans in another repo Planroom has run in. Those open read-only here, and to work on from a Claude session there. */

@@ -8,6 +8,7 @@ import { describeError, useActions, useBusy } from '../ui';
 import { ChevronIcon, Logo } from './icons';
 import { Modal } from './Modal';
 import { Notices } from './Notices';
+import { OpenSessionList, useOpenSessions } from './OpenSessions';
 
 /** Where a plan stands, in words. */
 const STATUS_LABEL: Record<PlanStatus, string> = {
@@ -177,6 +178,18 @@ function PlanListing({ current, onLoadFailed }: { current?: CurrentPlan; onLoadF
     );
 }
 
+/** The asks, reviews, annotations and pitches other sessions have open in this repo; open plans are in the list above. */
+function AlsoOpen() {
+    const others = useOpenSessions()?.filter((session) => session.kind !== 'plan');
+    if (!others?.length) return null;
+    return (
+        <section className="nav-group" aria-label="Also open in this repo">
+            <h3 className="nav-heading">Also open in this repo</h3>
+            <OpenSessionList sessions={others} />
+        </section>
+    );
+}
+
 /** The plan list as a dialog over a plan's page, which it marks. */
 function PlanList({ onClose }: { onClose: () => void }) {
     const changeId = useSelector((view) => view.changeId);
@@ -185,6 +198,7 @@ function PlanList({ onClose }: { onClose: () => void }) {
         <Modal label="Plans" onClose={onClose} className="dialog dialog-narrow">
             <h2 className="dialog-title">Plans</h2>
             <PlanListing current={{ changeId, ...(elsewhere ? { elsewhere } : {}) }} onLoadFailed={onClose} />
+            <AlsoOpen />
         </Modal>
     );
 }

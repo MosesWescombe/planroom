@@ -5,6 +5,7 @@ import { readSetting, writeSetting } from '../local';
 import { QuizButton } from '../quiz/Quiz';
 import { useSelector } from '../store';
 import { Logo, PanelIcon } from './icons';
+import { OpenSessionsSwitch } from './OpenSessions';
 import { PlanSwitcher } from './PlanSwitcher';
 import { type PaneSize, ResizeHandle, useStoredWidth } from './Resizer';
 
@@ -12,9 +13,9 @@ const COLLAPSED_KEY = 'planroom:rail-collapsed';
 const RAIL_SIZE: PaneSize = { key: 'planroom:rail-width', initial: 272, min: 200, maxShare: 0.4 };
 
 /**
- * Planroom's mark and name with the change id under them, heading the rail level with the top row. The change id opens
- * the plan switcher; an ask's or a review's id opens nothing, since switching plans would end it. The collapsed rail keeps only the
- * mark, which names the change on hover.
+ * Planroom's mark and name with the change id under them, heading the rail level with the top row. A plan's id opens the
+ * plan switcher; any other page's id lists the pages other sessions have open, since switching plans would end it. The
+ * collapsed rail keeps only the mark, which names the change on hover.
  */
 function Brand({ compact = false }: { compact?: boolean }) {
     const unswitchable = useSelector((view) => view.kind !== 'plan');
@@ -34,7 +35,7 @@ function Brand({ compact = false }: { compact?: boolean }) {
                 <Logo />
                 <span className="brand-name">Planroom</span>
             </div>
-            {unswitchable ? <span className="change-id">{path}</span> : <PlanSwitcher />}
+            {unswitchable ? <OpenSessionsSwitch label={path} title={path} /> : <PlanSwitcher />}
         </div>
     );
 }

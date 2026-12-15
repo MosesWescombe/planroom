@@ -3,7 +3,7 @@ import type { Issue } from '../shared/issues';
 import type { CardPart } from '../shared/pitch';
 import type { FolderListing, Handoff, SearchResult } from '../shared/review';
 import type { Revision } from '../shared/revisions';
-import type { PlanListing, StreamMessage } from '../shared/view';
+import type { OpenSession, OpenSessions, PlanListing, StreamMessage } from '../shared/view';
 
 export type { Handoff, SearchResult };
 
@@ -142,6 +142,11 @@ export async function uploadAsset(image: Blob): Promise<string> {
 /** Every plan in this repo and in the other repos Planroom has run in, most recently changed first, and how they open. */
 export async function fetchPlans(): Promise<PlanListing> {
     return json(await fetch('api/plans'));
+}
+
+/** Every page of this repo that another Claude session has open now, most recently opened first. */
+export async function fetchOpenSessions(): Promise<OpenSession[]> {
+    return (await json<OpenSessions>(await fetch('api/sessions'))).sessions;
 }
 
 /**
