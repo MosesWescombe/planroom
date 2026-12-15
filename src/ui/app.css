@@ -7313,7 +7313,6 @@ button.nav-item {
 
 .dialog-note {
     width: min(780px, 100%);
-    overflow: visible;
 }
 
 .note-where {
@@ -7681,15 +7680,12 @@ button.nav-item {
     white-space: nowrap;
 }
 
+/* Fixed to the window, placed by placePopup, so the scrolling dialog it opens in cannot cut it off. */
 .file-tree-popup {
-    position: absolute;
+    position: fixed;
     z-index: 10;
-    top: 100%;
-    left: 0;
     min-width: 260px;
-    max-height: 320px;
     overflow: auto;
-    margin-top: 4px;
     padding: 8px;
     border: 1px solid var(--line);
     border-radius: 6px;
