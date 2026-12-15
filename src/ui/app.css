@@ -992,7 +992,8 @@ input[type="checkbox"] {
 .panel {
     position: relative;
     width: var(--panel);
-    max-width: 60vw;
+    /* Never squeezes the page under 480px beside an open rail, though never under the panel's own 280px either. */
+    max-width: max(280px, min(60vw, calc(100vw - var(--rail) - 480px)));
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
@@ -1878,6 +1879,11 @@ input[type="checkbox"] {
 
 .ring-empty {
     border: 1.5px solid var(--line-strong);
+}
+
+/* A group of info cards only: nothing to answer, so no ring to fill. */
+.ring-info {
+    border: 1.5px dotted var(--line-strong);
 }
 
 .ring-part {
@@ -8927,7 +8933,13 @@ button.nav-item {
     flex-wrap: wrap;
 }
 
+/* From no width, so a long name is cut rather than pushing its tools onto a line of their own. */
+.annotate-file > .tree-file-name {
+    flex: 1 1 0;
+}
+
 .annotate-file-tools {
+    flex-shrink: 0;
     display: flex;
     gap: 12px;
     margin-left: auto;

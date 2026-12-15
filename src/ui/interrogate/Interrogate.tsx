@@ -19,6 +19,7 @@ import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
 import { quietly, useActions, useBusy, useUiState } from '../ui';
 import { QuestionCard } from './QuestionCard';
+import { railSections } from './railSections';
 
 /** The element id of a group's header, safe for any group path. */
 function groupAnchor(path: string): string {
@@ -30,8 +31,9 @@ function jumpToGroup(path: string) {
     document.getElementById(groupAnchor(path))?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 }
 
-/** Resolved-over-total ring: full when done, a pie while partly done, empty before. */
+/** Resolved-over-total ring: full when done, a pie while partly done, empty before, dotted for a group that asks nothing. */
 function ProgressRing({ resolved, total }: { resolved: number; total: number }) {
+    if (total === 0) return <span className="ring ring-info" aria-hidden="true" />;
     if (total > 0 && resolved === total) {
         return (
             <span className="ring ring-done" aria-hidden="true">
@@ -160,7 +162,6 @@ function DirectionLinks() {
 export const Navigator = memo(function Navigator({ scope = null }: { scope?: QuestionScope }) {
     const progress = useSelector((view) => groupProgress(view, scope), deepEqual);
     const { setDrawer } = useActions();
-    const headings = [...new Set(progress.groups.map((group) => group.heading))];
     const percent = progress.total ? Math.round((progress.resolved / progress.total) * 100) : 0;
     return (
         <nav className="rail" aria-label="Question navigator">
@@ -182,29 +183,31 @@ export const Navigator = memo(function Navigator({ scope = null }: { scope?: Que
                     <span style={{ width: `${percent}%` }} />
                 </div>
             </div>
-            {headings.map((heading) => (
-                <div key={heading} className="nav-group">
-                    <div className="nav-heading">{heading}</div>
-                    {progress.groups
-                        .filter((group) => group.heading === heading)
-                        .map((group) => (
-                            <a
-                                key={group.path}
-                                className="nav-item"
-                                href={`#${groupAnchor(group.path)}`}
-                                onClick={(event) => {
-                                    event.preventDefault();
-                                    setDrawer(undefined);
-                                    jumpToGroup(group.path);
-                                }}
-                            >
-                                <ProgressRing resolved={group.resolved} total={group.total} />
-                                <span className="nav-name">{group.name}</span>
+            {railSections(progress.groups).map((section) => (
+                <div key={section.groups[0]?.path} className="nav-group">
+                    {section.heading && <div className="nav-heading">{section.heading}</div>}
+                    {section.groups.map((group) => (
+                        <a
+                            key={group.path}
+                            className="nav-item"
+                            href={`#${groupAnchor(group.path)}`}
+                            onClick={(event) => {
+                                event.preventDefault();
+                                setDrawer(undefined);
+                                jumpToGroup(group.path);
+                            }}
+                        >
+                            <ProgressRing resolved={group.resolved} total={group.total} />
+                            <span className="nav-name">{group.name}</span>
+                            {group.total > 0 ? (
                                 <span className="mono muted">
                                     {group.resolved}/{group.total}
                                 </span>
-                            </a>
-                        ))}
+                            ) : (
+                                <span className="small muted">Info</span>
+                            )}
+                        </a>
+                    ))}
                 </div>
             ))}
             <Suggestions />
@@ -213,37 +216,34 @@ export const Navigator = memo(function Navigator({ scope = null }: { scope?: Que
     );
 });
 
-/** The collapsed navigator: overall resolved over total, then one ring per group, a gap between headings. */
+/** The collapsed navigator: overall resolved over total, then one ring per group, a gap between rail sections. */
 const NavigatorStrip = memo(function NavigatorStrip({ scope }: { scope: QuestionScope }) {
     const progress = useSelector((view) => groupProgress(view, scope), deepEqual);
-    const headings = [...new Set(progress.groups.map((group) => group.heading))];
     return (
         <nav className="rail-strip" aria-label="Question progress">
             <span className="mono small" title={`${progress.resolved} of ${progress.total} questions resolved`}>
                 {progress.resolved}/{progress.total}
             </span>
-            {headings.map((heading) => (
-                <div key={heading} className="rail-strip-group">
-                    {progress.groups
-                        .filter((group) => group.heading === heading)
-                        .map((group) => {
-                            const label = `${group.name}, ${group.resolved} of ${group.total} resolved`;
-                            return (
-                                <a
-                                    key={group.path}
-                                    className="rail-strip-item"
-                                    href={`#${groupAnchor(group.path)}`}
-                                    aria-label={label}
-                                    title={label}
-                                    onClick={(event) => {
-                                        event.preventDefault();
-                                        jumpToGroup(group.path);
-                                    }}
-                                >
-                                    <ProgressRing resolved={group.resolved} total={group.total} />
-                                </a>
-                            );
-                        })}
+            {railSections(progress.groups).map((section) => (
+                <div key={section.groups[0]?.path} className="rail-strip-group">
+                    {section.groups.map((group) => {
+                        const label = `${group.name}, ${group.resolved} of ${group.total} resolved`;
+                        return (
+                            <a
+                                key={group.path}
+                                className="rail-strip-item"
+                                href={`#${groupAnchor(group.path)}`}
+                                aria-label={label}
+                                title={label}
+                                onClick={(event) => {
+                                    event.preventDefault();
+                                    jumpToGroup(group.path);
+                                }}
+                            >
+                                <ProgressRing resolved={group.resolved} total={group.total} />
+                            </a>
+                        );
+                    })}
                 </div>
             ))}
         </nav>
@@ -271,7 +271,8 @@ function GroupHeader({ path, heading, name, ids }: { path: string; heading: stri
     return (
         <div id={groupAnchor(path)} className="group-header" data-scroll-anchor>
             <div className="group-title">
-                <span className="eyebrow">{heading}</span>
+                {/* A group with no subgroup is its own heading: the eyebrow would only repeat its name. */}
+                {heading.toLowerCase() !== name.toLowerCase() && <span className="eyebrow">{heading}</span>}
                 <h2>{name}</h2>
             </div>
             <span className="muted small">{parts.join(' · ')}</span>
