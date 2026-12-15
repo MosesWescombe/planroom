@@ -1108,7 +1108,7 @@ describe('reading and commenting', () => {
 
         const callers = within(piece('src/jobs/email.ts:4'));
         selectCode(await line(piece('src/jobs/email.ts:4'), 'send(job, policy)'), 'policy');
-        await userEvent.click(callers.getByRole('button', { name: 'Comment' }));
+        await userEvent.click(await callers.findByRole('button', { name: 'Comment' }));
         await userEvent.click(callers.getByRole('checkbox', { name: 'Only here, not every place of the repeat' }));
         typeInto(callers.getByRole('textbox', { name: 'Your comment on line 4' }), 'Email only');
         await userEvent.click(callers.getByRole('button', { name: 'Add comment' }));
@@ -1133,7 +1133,7 @@ describe('reading and commenting', () => {
         expect(code).not.toHaveClass('is-selected');
 
         selectCode(code, 'policy.maxAttempts');
-        await userEvent.click(send.getByRole('button', { name: 'Comment' }));
+        await userEvent.click(await send.findByRole('button', { name: 'Comment' }));
         const box = send.getByRole('dialog', { name: 'Comment on line 8' });
         expect(box).toHaveClass('composer');
         expect(within(box).getByRole('textbox', { name: 'Your comment on line 8' })).toHaveFocus();
@@ -1147,7 +1147,7 @@ describe('reading and commenting', () => {
         render(<App store={storeWith(readView())} />);
         const send = within(piece('src/send.ts:1-11'));
         selectCode(await line(piece('src/send.ts:1-11'), 'policy.maxAttempts'), 'policy.maxAttempts');
-        await userEvent.click(send.getByRole('button', { name: 'Ask the agent' }));
+        await userEvent.click(await send.findByRole('button', { name: 'Ask the agent' }));
         const composer = within(screen.getByRole('dialog', { name: 'Comment' }));
         expect(composer.getByText('policy.maxAttempts')).toHaveClass('is-code');
         typeInto(composer.getByRole('textbox', { name: 'Comment' }), 'Can it be zero?');
