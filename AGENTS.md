@@ -14,7 +14,8 @@ not implement them unless asked.
 - `src/ui`: the React 19 page, built by Vite into `dist/ui`.
 - `skills/`, `agents/`: the planroom (planning) and planroom-ask (questions) skills and their two subagents, shipped
   in the package and linked into `~/.claude` by `planroom install`, beside one MCP server each. Each skill's
-  `references/blocks.md` is generated: run `pnpm generate:blocks-doc`, never edit it.
+  `references/blocks.md`, and the loop rules between the markers in each `SKILL.md`, are generated: run
+  `pnpm generate:blocks-doc`, never edit them.
 - `openspec/`: this repo's own OpenSpec changes. The CLI is a pinned devDependency, so run it as `pnpm exec openspec`.
 
 ## Rules
