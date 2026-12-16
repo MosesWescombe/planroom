@@ -832,6 +832,31 @@ describe('phase 1 stages, assumptions and directions', () => {
         expect(document.getElementById('q-Q-6')).toBeNull();
     });
 
+    it("a direction's tab and its overview card show its trade-off; the tab folds its supporting blocks away", async () => {
+        const blocks = [{ type: 'callout', config: { tone: 'note', title: 'Edge config', body: 'One plugin per route.' } }];
+        const view = makeView({
+            questions: [
+                questionRecord('Q-3', 'answered', {
+                    group: 'explore/approach',
+                    input: 'directions',
+                    options: [options[0]!, { ...options[1]!, blocks }],
+                    answer: { choices: ['gateway'], version: 1, at: NOW }
+                })
+            ],
+            patch: AGREED
+        });
+        renderWith(storeWith(view), <DirectionsTab />, 'directions');
+        expect(screen.getByRole('region', { name: 'Gateway plugin' })).toHaveTextContent('Trade-off: Ties us to the gateway');
+        const user = userEvent.setup();
+        await user.click(within(screen.getByRole('navigation', { name: 'Directions' })).getByRole('button', { name: /Gateway/ }));
+        const head = instance(document.querySelector('.page-head'), HTMLElement);
+        expect(head).toHaveTextContent('Trade-off: Ties us to the gateway');
+        const folded = instance(head.querySelector('details.direction-blocks'), HTMLDetailsElement);
+        expect(folded).not.toHaveAttribute('open');
+        expect(within(folded).getByText('Supporting detail (1)').tagName).toBe('SUMMARY');
+        expect(folded).toHaveTextContent('One plugin per route.');
+    });
+
     it('go ahead with a direction from its tab, carrying its unresolved questions after a confirm', async () => {
         const view = investigating(['redis', 'gateway'], [questionRecord('Q-5', 'open', { direction: 'redis' })]);
         renderWith(storeWith(view), <DirectionsTab />, 'directions');

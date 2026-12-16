@@ -11,6 +11,7 @@ import {
 } from '../../shared/derive';
 import { isInfo } from '../../shared/questions';
 import type { View } from '../../shared/view';
+import { BlockView } from '../blocks/Block';
 import { CheckIcon, PlusIcon } from '../components/icons';
 import { InlineMarkdown, Markdown } from '../components/Markdown';
 import { MarkdownEditor } from '../components/MarkdownEditor';
@@ -520,9 +521,17 @@ export function DirectionSwitcher() {
     );
 }
 
-/** A direction tab's heading: the direction and its description, from the directions question. */
+/**
+ * A direction tab's heading: the direction, its description and trade-off, then its supporting blocks folded away, all
+ * from the directions question, so the tab says what the direction is without going back to that card.
+ */
 function DirectionHead({ id }: { id: string }) {
-    const option = useSelector((view) => directionsQuestion(view)?.options?.find((candidate) => candidate.id === id), deepEqual);
+    const head = useSelector((view) => {
+        const question = directionsQuestion(view);
+        return { questionId: question?.id ?? '', option: question?.options?.find((candidate) => candidate.id === id) };
+    }, deepEqual);
+    const { option, questionId } = head;
+    const blocks = option?.blocks ?? [];
     return (
         <header className="page-head">
             <div className="eyebrow">PHASE 2 · DIRECTION</div>
@@ -531,6 +540,16 @@ function DirectionHead({ id }: { id: string }) {
                 <div className="lede">
                     <Markdown source={option.detail} />
                 </div>
+            )}
+            {option?.tradeoff && <p className="option-tradeoff">Trade-off: {option.tradeoff}</p>}
+            {blocks.length > 0 && (
+                <details className="direction-blocks">
+                    <summary>Supporting detail ({blocks.length})</summary>
+                    {/* The same ids as on the directions card, so the block is the one the user saw there. */}
+                    {blocks.map((block, index) => (
+                        <BlockView key={index} block={{ ...block, id: `${questionId}-${id}-${index}` }} placement="question" />
+                    ))}
+                </details>
             )}
         </header>
     );
@@ -661,7 +680,10 @@ function DirectionsOverview() {
     const title = useSelector((view) => view.title);
     const cards = useSelector((view) => {
         const options = directionsQuestion(view)?.options ?? [];
-        return directionTabs(view).map((tab) => ({ ...tab, detail: options.find((option) => option.id === tab.id)?.detail }));
+        return directionTabs(view).map((tab) => {
+            const option = options.find((candidate) => candidate.id === tab.id);
+            return { ...tab, detail: option?.detail, tradeoff: option?.tradeoff };
+        });
     }, deepEqual);
     const open = useSelector(
         (view) =>
@@ -702,6 +724,7 @@ function DirectionsOverview() {
                                     <Markdown source={card.detail} />
                                 </div>
                             )}
+                            {card.tradeoff && <p className="option-tradeoff">Trade-off: {card.tradeoff}</p>}
                             <div className="direction-card-foot">
                                 <span className="row">
                                     <ProgressRing resolved={card.resolved} total={card.total} />

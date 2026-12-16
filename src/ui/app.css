@@ -2588,6 +2588,18 @@ button.rail-strip-item {
     border-style: dashed;
 }
 
+/* A direction tab's supporting blocks, folded under its heading until asked for. */
+.direction-blocks > summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-2);
+}
+
+.direction-blocks[open] > summary {
+    margin-bottom: 12px;
+}
+
 .choice-chip.is-own {
     border-style: dashed;
     color: var(--ink-2);

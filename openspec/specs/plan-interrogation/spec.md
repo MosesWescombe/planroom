@@ -203,8 +203,10 @@ them as the answer with a button that says how many it investigates, such as "In
 
 Once directions are picked, the Directions tab SHALL open, with a row under the top row holding an overview tab and one
 tab per direction that is investigated or has questions, each with its own resolved-over-total progress. The overview
-SHALL show the directions side by side, each with its description, its progress and whether it is recommended, chosen
-or dropped, then the shared questions still open until the interrogation completes. A question that names a direction
+SHALL show the directions side by side, each with its description, its trade-off, its progress and whether it is
+recommended, chosen or not explored, then the shared questions still open until the interrogation completes. A
+direction's own tab SHALL head its questions with the direction's description and trade-off, and its supporting
+blocks folded away until opened. A question that names a direction
 SHALL appear on that direction's tab; a question that names none SHALL appear on Interrogate. A link to a question
 SHALL open the tab it is on. A new question MUST name only a direction the user picked, and every question's direction MUST be one the
 directions question offers.
