@@ -1,4 +1,5 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
+import type { ThreadMessage } from '../../shared/records';
 import { useAgentReachable } from '../agentStatus';
 import { BlockView } from '../blocks/Block';
 import { useAnchorState } from '../comments/anchorStatus';
@@ -48,6 +49,87 @@ function Avatar({ author }: { author: 'user' | 'agent' }) {
     ) : (
         <span className="avatar avatar-user" aria-label="You">
             You
+        </span>
+    );
+}
+
+/**
+ * Edit and Delete for the user's own latest message, while the agent has not replied or started on it. Editing keeps
+ * its unsent words in this browser; deleting asks first, and takes the thread with it when the message is its `only`
+ * one.
+ */
+function OwnMessageTools({ threadId, message, only }: { threadId: string; message: ThreadMessage; only: boolean }) {
+    const { send } = useActions();
+    const [busy, track] = useBusy();
+    const canSend = useCanSend();
+    const sendKey = useSendKey();
+    const [text, setText, clearText] = useTextDraft(`edit:${message.id}`, message.text);
+    const [editing, setEditing] = useState(() => text !== message.text);
+    const save = () => {
+        if (busy || !canSend || (!text.trim() && !message.attachments?.length)) return;
+        quietly(
+            track(send({ type: 'thread.edit', threadId, messageId: message.id, text: text.trim() })).then(() => {
+                clearText();
+                setEditing(false);
+            })
+        );
+    };
+    const remove = () => {
+        const what = only ? 'comment' : 'reply';
+        if (!window.confirm(`Delete your ${what}? The agent has not answered it yet.`)) return;
+        quietly(track(send({ type: 'thread.delete', threadId, messageId: message.id })));
+    };
+    if (editing)
+        return (
+            <form
+                className="reply-form"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    save();
+                }}
+            >
+                <label className="visually-hidden" id={`edit-${message.id}-label`} htmlFor={`edit-${message.id}`}>
+                    Edit your message
+                </label>
+                <MarkdownEditor
+                    id={`edit-${message.id}`}
+                    labelId={`edit-${message.id}-label`}
+                    rows={2}
+                    value={text}
+                    onChange={setText}
+                    autoFocus
+                />
+                <div className="row-end">
+                    <span className="small muted send-hint">{sendHint(sendKey)}</span>
+                    <button
+                        type="button"
+                        className="button-text"
+                        onClick={() => {
+                            if (text !== message.text && !confirmDiscard(text)) return;
+                            clearText();
+                            setEditing(false);
+                        }}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        className="button-primary button-small"
+                        disabled={busy || !canSend || (!text.trim() && !message.attachments?.length)}
+                    >
+                        Save
+                    </button>
+                </div>
+            </form>
+        );
+    return (
+        <span className="row thread-own-tools">
+            <button type="button" className="button-link small" onClick={() => setEditing(true)}>
+                Edit
+            </button>
+            <button type="button" className="button-link small" disabled={busy || !canSend} onClick={remove}>
+                Delete
+            </button>
         </span>
     );
 }
@@ -143,6 +225,10 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
                             </ul>
                         )}
                         <span className="thread-time">{relativeTime(message.at, now)}</span>
+                        {/* Your latest message stays yours to change until the agent replies or starts on it. */}
+                        {!readOnly && awaiting && !agentOn && message.id === thread.messages.at(-1)?.id && (
+                            <OwnMessageTools threadId={thread.id} message={message} only={thread.messages.length === 1} />
+                        )}
                     </div>
                 </div>
             ))}
@@ -302,6 +388,13 @@ export function ThreadDialog({
     onShow?: () => void;
 }) {
     const scope = useSelector(storageScope);
+    // A thread the user deleted closes its dialog.
+    const exists = useSelector((view) => Object.hasOwn(view.threads, id));
+    const close = useRef(onClose);
+    close.current = onClose;
+    useEffect(() => {
+        if (!exists) close.current();
+    }, [exists]);
     const lastAt = useSelector((view) => {
         const thread = view.threads[id];
         return thread && (thread.messages.at(-1)?.at ?? thread.updatedAt);

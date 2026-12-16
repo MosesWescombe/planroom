@@ -332,6 +332,15 @@ export const pageRequest = z.discriminatedUnion('type', [
     z.object({ type: z.literal('comment.create'), anchor, intent: commentIntent, ...message }).refine(...saysSomething),
     z.object({ type: z.literal('thread.reply'), threadId: z.string().min(1), ...message }).refine(...saysSomething),
     z.object({ type: z.literal('comment.resolve'), threadId: z.string().min(1) }),
+    /** Rewrite your own latest message in a thread, until the agent replies to it. */
+    z.object({
+        type: z.literal('thread.edit'),
+        threadId: z.string().min(1),
+        messageId: z.string().min(1),
+        text: z.string().trim().max(8000)
+    }),
+    /** Take back your own latest message in a thread, until the agent replies to it; the thread goes with its only one. */
+    z.object({ type: z.literal('thread.delete'), threadId: z.string().min(1), messageId: z.string().min(1) }),
     z.object({ type: z.literal('message.send'), ...message }).refine(...saysSomething),
     z.object({ type: z.literal('review.mark'), sectionId: recordId, reviewed: z.boolean() }),
     z.object({ type: z.literal('checklist.tick'), blockId: recordId, item: z.string().min(1), done: z.boolean() }),
@@ -540,6 +549,8 @@ export const ASK_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<PageReque
     'comment.create',
     'thread.reply',
     'comment.resolve',
+    'thread.edit',
+    'thread.delete',
     'message.send',
     'ask.done'
 ]);
@@ -549,6 +560,8 @@ export const REVIEW_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<PageRe
     'comment.create',
     'thread.reply',
     'comment.resolve',
+    'thread.edit',
+    'thread.delete',
     'message.send',
     'quiz.request',
     'session.end',
@@ -561,6 +574,8 @@ export const PITCH_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<PageReq
     'comment.create',
     'thread.reply',
     'comment.resolve',
+    'thread.edit',
+    'thread.delete',
     'message.send',
     'session.end',
     'session.reopen',
@@ -575,6 +590,8 @@ export const ANNOTATE_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<Page
     'comment.create',
     'thread.reply',
     'comment.resolve',
+    'thread.edit',
+    'thread.delete',
     'message.send',
     'note.save',
     'note.delete',
@@ -658,6 +675,13 @@ export const loggedEvent = z.discriminatedUnion('type', [
     }),
     logged.extend({ type: z.literal('thread.reply'), threadId: z.string(), text: z.string(), ...pasted }),
     logged.extend({ type: z.literal('comment.resolve'), threadId: z.string() }),
+    /** The user rewrote their message `messageId` before you replied: answer `text`, the message as it is now. */
+    logged.extend({ type: z.literal('thread.edit'), threadId: z.string(), messageId: z.string(), text: z.string() }),
+    /**
+     * The user took back their message `messageId` before you replied: do not answer it. `thread` is true when it was
+     * the thread's only message, so the thread is gone.
+     */
+    logged.extend({ type: z.literal('thread.delete'), threadId: z.string(), messageId: z.string(), thread: z.boolean() }),
     logged.extend({ type: z.literal('message.send'), threadId: z.string(), text: z.string(), ...pasted }),
     logged.extend({ type: z.literal('checklist.tick'), blockId: z.string(), item: z.string(), done: z.boolean() }),
     logged.extend({

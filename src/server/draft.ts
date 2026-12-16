@@ -95,6 +95,13 @@ export class Draft {
         this.patches.set(`threads:${record.id}`, { field: 'threads', id: record.id, value: record });
     }
 
+    /** Remove a comment thread, and send the page the patch that deletes it. */
+    removeThread(id: string): void {
+        this.state.threads = this.own('threads', this.state.threads);
+        delete this.state.threads[id];
+        this.patches.set(`threads:${id}`, { field: 'threads', id, value: null });
+    }
+
     /** Replace a checklist block's ticks and record the page patch. */
     putTicks(blockId: string, ticks: Record<string, boolean>): void {
         this.state.checklistTicks = this.own('checklistTicks', this.state.checklistTicks);

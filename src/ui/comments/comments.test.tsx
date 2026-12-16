@@ -319,6 +319,42 @@ describe('commenting on any selected text', () => {
 });
 
 describe('threads', () => {
+    it('your comment stays yours to edit or delete until the agent replies or starts on it', async () => {
+        const store = storeWith(makeView({ threads: [commentThread('C-1', 'section:s1')] }));
+        renderWith(store, <Thread id="C-1" />);
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'Edit' }));
+        typeInto(screen.getByLabelText('Edit your message'), 'Please change the limit');
+        await user.click(screen.getByRole('button', { name: 'Save' }));
+        await waitFor(() =>
+            expect(posted).toEqual([{ type: 'thread.edit', threadId: 'C-1', messageId: 'C-1.1', text: 'Please change the limit' }])
+        );
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
+        await user.click(screen.getByRole('button', { name: 'Delete' }));
+        expect(confirm).toHaveBeenCalledWith('Delete your comment? The agent has not answered it yet.');
+        await waitFor(() => expect(posted.at(-1)).toEqual({ type: 'thread.delete', threadId: 'C-1', messageId: 'C-1.1' }));
+        confirm.mockRestore();
+
+        act(() =>
+            store.apply([{ field: 'agent', value: { mode: 'waiting', queued: 0, working: true, doing: 'replying', thread: 'C-1' } }])
+        );
+        expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+        const replied = commentThread('C-1', 'section:s1', {
+            messages: [
+                { id: 'C-1.1', author: 'user', text: 'Please change', at: NOW },
+                { id: 'C-1.2', author: 'agent', text: 'Changed it.', at: NOW }
+            ]
+        });
+        act(() =>
+            store.apply([
+                { field: 'agent', value: { mode: 'waiting', queued: 0 } },
+                { field: 'threads', id: 'C-1', value: replied }
+            ])
+        );
+        expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    });
+
     it('quoted text removed: the thread shows as detached with its original quote', () => {
         renderWith(
             storeWith(
