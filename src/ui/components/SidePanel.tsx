@@ -363,7 +363,7 @@ function MessageBox({ formRef }: { formRef: React.RefObject<HTMLFormElement | nu
     );
 }
 
-const PANEL_SIZE: PaneSize = { key: 'planroom:panel-width', initial: 528, min: 280, maxShare: 0.6 };
+const PANEL_SIZE: PaneSize = { key: 'planroom:panel-width', initial: 380, min: 280, maxShare: 0.6, wideMax: 320 };
 
 /** The side panel: review (Phase 3), activity and comments, with the message box. Collapses to an icon strip. */
 export function SidePanel() {

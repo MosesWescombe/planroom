@@ -1,5 +1,5 @@
 /* Planroom. Colours are the theme tokens applied by theme.ts as custom properties;
-   sizes follow the handoff: top bar 56, tabs 64, navigator 272, panel 528 (56 collapsed),
+   sizes follow the handoff: top bar 56, tabs 64, navigator 272, panel 380 (56 collapsed),
    radii 8 / 10 / 14. */
 
 :root {
@@ -9,9 +9,23 @@
     --topbar: 56px;
     --tabs: 64px;
     --rail: 272px;
-    --panel: 528px;
+    --panel: 380px;
     --target: 36px;
     --page-width: 920px;
+    /* The stacking scale, lowest first. The first five lift a part above its neighbours inside one block or pane. */
+    --z-raised: 1;
+    --z-handle: 2;
+    --z-sticky-head: 3;
+    --z-sticky-file: 4;
+    --z-sticky: 5;
+    --z-tooltip: 5;
+    --z-popover: 10;
+    --z-scrim: 25;
+    --z-drawer: 30;
+    --z-floating: 45;
+    --z-modal: 50;
+    --z-composer: 55;
+    --z-toast: 60;
 }
 
 /* The top bar's page width choice, set on the root by pageWidth.ts. */
@@ -428,10 +442,11 @@ p {
     flex-shrink: 0;
 }
 
+/* Every text field and select takes the field border, which keeps 3:1 against the page so the box can be found. */
 textarea,
 input[type="text"],
 select {
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
     background: var(--surface);
     padding: 8px 10px;
@@ -974,7 +989,7 @@ input[type="checkbox"] {
     position: fixed;
     left: 16px;
     bottom: 16px;
-    z-index: 60;
+    z-index: var(--z-toast);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1036,7 +1051,7 @@ input[type="checkbox"] {
     top: 0;
     bottom: 0;
     width: 8px;
-    z-index: 2;
+    z-index: var(--z-handle);
     cursor: col-resize;
     touch-action: none;
 }
@@ -1146,7 +1161,7 @@ input[type="checkbox"] {
 .agent-now {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: var(--z-raised);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1746,7 +1761,7 @@ input[type="checkbox"] {
     gap: 8px;
     margin: 16px 20px 20px;
     padding: 12px 14px;
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 12px;
     background: var(--surface);
     flex-shrink: 0;
@@ -2582,7 +2597,7 @@ button.rail-strip-item {
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px;
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
 }
 
@@ -2768,7 +2783,7 @@ button.rail-strip-item {
 .phase-gate {
     position: sticky;
     bottom: 20px;
-    z-index: 5;
+    z-index: var(--z-sticky);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -2842,7 +2857,7 @@ button.rail-strip-item {
     gap: 2px;
     opacity: 0;
     transition: opacity 120ms;
-    z-index: 1;
+    z-index: var(--z-raised);
     background: var(--surface);
     border-radius: 8px;
 }
@@ -2898,8 +2913,8 @@ button.rail-strip-item {
     flex-direction: column;
     gap: 10px;
     padding: 20px;
-    background: var(--agent-wash);
-    border: 1px solid var(--agent-border);
+    background: var(--danger-soft);
+    border: 1px solid var(--danger);
     border-radius: 14px;
 }
 
@@ -2909,7 +2924,7 @@ button.rail-strip-item {
     gap: 8px;
     font-size: 14px;
     font-weight: 600;
-    color: var(--agent-text);
+    color: var(--danger);
 }
 
 .issue-list {
@@ -3587,7 +3602,7 @@ button.rail-strip-item {
 /* Stays put on horizontal scroll. */
 .code-gutter {
     position: sticky;
-    z-index: 2;
+    z-index: var(--z-handle);
     left: 0;
     display: flex;
     align-items: center;
@@ -3778,6 +3793,14 @@ button.rail-strip-item {
     box-shadow: 0 0 0 3px var(--surface);
 }
 
+/* A hit area 30px across around the 22px pin, so it is easy to click without looking bigger. */
+.pin::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+}
+
 .pin-list {
     margin: 0;
     padding-left: 20px;
@@ -3884,6 +3907,36 @@ button.rail-strip-item {
 }
 
 /* diagrams */
+
+/*
+ * A diagram or chart too wide to draw at its smallest readable size scrolls sideways (FigureScroll). Room above and
+ * below, taken back by the margins, keeps a pin or label that spills past the picture's edge from being clipped.
+ */
+.figure-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: 12px;
+    margin-block: -12px;
+    overscroll-behavior-x: contain;
+}
+
+.figure-scroll.fade-end {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+.figure-scroll.fade-start {
+    mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+}
+
+.figure-scroll.fade-start.fade-end {
+    mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+
+.figure-scroll-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--muted);
+}
 
 .diagram {
     display: block;
@@ -4212,8 +4265,8 @@ button.rail-strip-item {
 .side-error {
     padding: 12px;
     border-radius: 8px;
-    background: var(--agent-wash);
-    color: var(--agent-text);
+    background: var(--danger-soft);
+    color: var(--danger);
     font-size: 13px;
 }
 
@@ -4299,7 +4352,7 @@ button.rail-strip-item {
 
 .tooltip {
     position: absolute;
-    z-index: 5;
+    z-index: var(--z-tooltip);
     pointer-events: none;
     padding: 6px 10px;
     border-radius: 6px;
@@ -4671,8 +4724,9 @@ button.rail-strip-item {
     font-weight: 600;
 }
 
+/* Grey rather than a series colour, but still 3:1 against the surface in both themes. */
 .gantt-task.is-done .gantt-bar {
-    fill: var(--line-strong);
+    fill: var(--closed);
 }
 
 .gantt-task.is-done .gantt-label {
@@ -4751,7 +4805,7 @@ button.rail-strip-item {
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 50;
+    z-index: var(--z-modal);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4765,7 +4819,7 @@ button.rail-strip-item {
     flex-direction: column;
     gap: 18px;
     width: min(520px, 100%);
-    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
     overflow-y: auto;
     padding: 32px;
     border-radius: 16px;
@@ -4796,9 +4850,10 @@ button.rail-strip-item {
     padding-top: 12px;
 }
 
-/* An image or diagram full screen: the dialog takes the height, and the zoom viewport scrolls inside it. */
+/* An image or diagram full screen: the dialog fills the screen, and the zoom viewport scrolls inside it. */
 .fullscreen-zoom {
-    height: calc(100vh - 48px);
+    width: 100%;
+    height: calc(100dvh - 48px);
     overflow: hidden;
 }
 
@@ -4812,9 +4867,17 @@ button.rail-strip-item {
 
 .zoom-tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 2px;
     align-self: flex-start;
+}
+
+/* How to pan and zoom, beside the zoom buttons. */
+.zoom-hint {
+    margin-left: 10px;
+    font-size: 12px;
+    color: var(--muted);
 }
 
 .zoom-level {
@@ -5083,7 +5146,7 @@ button.rail-strip-item {
 
 .step-mark {
     position: relative;
-    z-index: 1;
+    z-index: var(--z-raised);
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -5116,8 +5179,8 @@ button.rail-strip-item {
 }
 
 .step-mark.is-failed {
-    background: var(--agent-soft);
-    color: var(--agent-text);
+    background: var(--danger-soft);
+    color: var(--danger);
 }
 
 /* ------------------------------------------------------------ phase 2 */
@@ -5219,10 +5282,12 @@ button.rail-strip-item {
 }
 
 .doc {
+    /* The card's side padding, which pictures bleed into. */
+    --doc-pad-x: 56px;
     display: flex;
     flex-direction: column;
     gap: 44px;
-    padding: 48px 56px;
+    padding: 48px var(--doc-pad-x);
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 16px;
@@ -5356,6 +5421,14 @@ button.rail-strip-item {
 
 .section-row > .section-block + .section-block {
     margin-top: 0;
+}
+
+/*
+ * A diagram, chart or image on a line of its own takes the card's whole width, not just the text's: it bleeds into
+ * the card's side padding, 16px short of its edge. Pictures side by side in a row stay in their columns.
+ */
+.doc-section > .section-block > .block[data-zoom-label] {
+    margin-inline: min(0px, calc(16px - var(--doc-pad-x)));
 }
 
 .section-note {
@@ -5562,8 +5635,8 @@ button.rail-strip-item {
 }
 
 .validation.is-failed {
-    border-color: var(--agent-border);
-    background: var(--agent-wash);
+    border-color: var(--danger);
+    background: var(--danger-soft);
 }
 
 .validation-head {
@@ -5579,7 +5652,7 @@ button.rail-strip-item {
 }
 
 .validation.is-failed .validation-head svg {
-    color: var(--agent);
+    color: var(--danger);
 }
 
 .command {
@@ -5846,7 +5919,7 @@ button.rail-strip-item {
 .selection-toolbar {
     position: fixed;
     /* Over an open dialog, so text in one can be commented on too. */
-    z-index: 55;
+    z-index: var(--z-composer);
     display: flex;
     gap: 2px;
     padding: 4px;
@@ -5876,7 +5949,7 @@ button.rail-strip-item {
 .composer {
     position: fixed;
     /* Over an open dialog, whose buttons open it too ("Ask the agent" on a finding). */
-    z-index: 55;
+    z-index: var(--z-composer);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -6008,7 +6081,8 @@ button.rail-strip-item {
     }
 
     .doc {
-        padding: 24px 18px;
+        --doc-pad-x: 18px;
+        padding: 24px var(--doc-pad-x);
         gap: 32px;
     }
 
@@ -6056,7 +6130,7 @@ button.rail-strip-item {
         position: fixed;
         top: 0;
         bottom: 0;
-        z-index: 30;
+        z-index: var(--z-drawer);
         width: min(340px, 88vw);
         max-width: none;
         visibility: hidden;
@@ -6089,7 +6163,7 @@ button.rail-strip-item {
         display: block;
         position: fixed;
         inset: 0;
-        z-index: 25;
+        z-index: var(--z-scrim);
         border: none;
         background: var(--scrim);
     }
@@ -6264,6 +6338,7 @@ button.rail-strip-item {
 }
 
 .segment {
+    position: relative;
     flex: 1 1 0;
     height: 8px;
     min-width: 8px;
@@ -6271,6 +6346,13 @@ button.rail-strip-item {
     border: none;
     border-radius: 4px;
     background: var(--line);
+}
+
+/* A hit area 24px tall, and across the gaps, around the 8px bar, so it is easy to click without looking bigger. */
+.segment::before {
+    content: "";
+    position: absolute;
+    inset: -8px -1.5px;
 }
 
 .segment.is-read {
@@ -7034,7 +7116,7 @@ button.nav-item {
 }
 
 .field-input {
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
     background: var(--surface);
     padding: 8px 10px;
@@ -7054,7 +7136,7 @@ button.nav-item {
 }
 
 .finding.is-blocker {
-    border-left: 4px solid var(--agent);
+    border-left: 4px solid var(--danger);
 }
 
 .finding-meta {
@@ -7065,8 +7147,8 @@ button.nav-item {
 }
 
 .severity-blocker {
-    background: var(--agent);
-    color: var(--surface);
+    background: var(--danger);
+    color: var(--danger-ink);
 }
 
 .severity-important {
@@ -7232,7 +7314,7 @@ button.nav-item {
 }
 
 .markdown-editor .cm-editor {
-    border: 1px solid var(--line);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
     background: var(--surface);
 }
@@ -7620,7 +7702,7 @@ button.nav-item {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    color: var(--agent-text);
+    color: var(--danger);
 }
 
 .note-form {
@@ -7889,6 +7971,7 @@ button.nav-item {
     }
 
     .doc {
+        --doc-pad-x: 0px;
         gap: 36px;
     }
 
@@ -8006,7 +8089,7 @@ button.nav-item {
 /* Fixed to the window, placed by placePopup, so the scrolling dialog it opens in cannot cut it off. */
 .file-tree-popup {
     position: fixed;
-    z-index: 10;
+    z-index: var(--z-popover);
     min-width: 260px;
     overflow: auto;
     padding: 8px;
@@ -8101,7 +8184,7 @@ button.nav-item {
 /* The drawn caret, since read-only text shows none; it passes under the gutter when the code scrolls sideways. */
 .code-caret {
     position: absolute;
-    z-index: 1;
+    z-index: var(--z-raised);
     width: 2px;
     margin-left: -1px;
     background: var(--ink);
@@ -8135,7 +8218,7 @@ button.nav-item {
    marker, placed and kept inside the window by the script; it scrolls for long code. */
 .was-popover {
     position: fixed;
-    z-index: 45;
+    z-index: var(--z-floating);
     inset: auto;
     width: 560px;
     max-width: calc(100vw - 24px);
@@ -8256,7 +8339,7 @@ button.nav-item {
 .piece-head {
     position: sticky;
     top: 0;
-    z-index: 3;
+    z-index: var(--z-sticky-head);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -8317,7 +8400,7 @@ button.nav-item {
 .piece-file-head {
     position: sticky;
     top: 0;
-    z-index: 4;
+    z-index: var(--z-sticky-file);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -8980,12 +9063,14 @@ button.nav-item {
     outline-offset: 2px;
 }
 
-/* A dropped comment stays on the page, greyed, so it can be brought back. */
+/* A dropped comment stays on the page, struck through in muted text on a dashed card, so it can be brought back. */
 .annotation-card.is-dropped .bb-card {
-    opacity: 0.55;
+    border-style: dashed;
+    background: var(--sunken);
 }
 
 .annotation-card.is-dropped .bb-body {
+    color: var(--muted);
     text-decoration: line-through;
 }
 

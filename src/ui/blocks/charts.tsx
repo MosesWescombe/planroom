@@ -5,6 +5,7 @@ import { InlineMarkdown } from '../components/Markdown';
 import { formatValue } from '../format';
 import type { BlockProps } from './Block';
 import { dayLabel, ganttTicks, layoutSankey, type SankeyLayout, scheduleGantt } from './layout';
+import { FigureScroll } from './scroller';
 import { stagger } from './stagger';
 
 /**
@@ -278,69 +279,74 @@ export function LineBlock({ config }: BlockProps<'line'>) {
                 </span>
             }
         >
-            <svg className="line-chart" viewBox={`0 0 ${PLOT.width} ${height}`} role="img" aria-label={summary}>
-                {ticks.map((tick) => (
-                    <g key={tick}>
-                        <line
-                            x1={PLOT.left}
-                            x2={PLOT.width - PLOT.right}
-                            y1={yAt(tick)}
-                            y2={yAt(tick)}
-                            className={tick === 0 ? 'axis-line' : 'grid-line'}
-                        />
-                        <text x={PLOT.left - 8} y={yAt(tick) + 4} textAnchor="end" className="axis-label">
-                            {formatValue(tick)}
-                        </text>
-                    </g>
-                ))}
-                {config.x.map((x, index) =>
-                    index % labelEvery === 0 || index === config.x.length - 1 ? (
-                        <text key={index} x={xAt(index)} y={height - 8} textAnchor="middle" className="axis-label">
-                            {String(x)}
-                        </text>
-                    ) : null
-                )}
-                {marks.length > 0 && (
-                    // Every line first, so a line rising to a higher row passes behind the labels it crosses.
-                    <g className="annotation">
-                        {marks.map((mark) => (
+            <FigureScroll width={PLOT.width}>
+                <svg className="line-chart" viewBox={`0 0 ${PLOT.width} ${height}`} role="img" aria-label={summary}>
+                    {ticks.map((tick) => (
+                        <g key={tick}>
                             <line
-                                key={`${mark.x}-${mark.text}`}
-                                x1={mark.at}
-                                x2={mark.at}
-                                y1={plotTop - LABEL.gap - mark.rise}
-                                y2={plotTop + innerHeight}
+                                x1={PLOT.left}
+                                x2={PLOT.width - PLOT.right}
+                                y1={yAt(tick)}
+                                y2={yAt(tick)}
+                                className={tick === 0 ? 'axis-line' : 'grid-line'}
                             />
-                        ))}
-                        {marks.map((mark) => (
-                            <text key={`${mark.x}-${mark.text}`} x={mark.at + LABEL.gap} y={plotTop - LABEL.gap - mark.rise}>
-                                {mark.text}
+                            <text x={PLOT.left - 8} y={yAt(tick) + 4} textAnchor="end" className="axis-label">
+                                {formatValue(tick)}
                             </text>
-                        ))}
-                    </g>
-                )}
-                {config.series.map((series, seriesIndex) => (
-                    <g key={series.name} className={`line-series series-${(seriesIndex % 6) + 1}`}>
-                        {segments(series.values).map((points, index) => (
-                            <polyline key={index} points={points.join(' ')} />
-                        ))}
-                        {series.values.map((value, index) =>
-                            value === null ? null : (
-                                <circle
-                                    key={index}
-                                    cx={xAt(index)}
-                                    cy={yAt(value)}
-                                    r="4"
-                                    onMouseMove={(event) =>
-                                        show(event, `${series.name} · ${String(config.x[index])}: ${formatValue(value)}${unit}`)
-                                    }
-                                    onMouseLeave={hide}
+                        </g>
+                    ))}
+                    {config.x.map((x, index) =>
+                        index % labelEvery === 0 || index === config.x.length - 1 ? (
+                            <text key={index} x={xAt(index)} y={height - 8} textAnchor="middle" className="axis-label">
+                                {String(x)}
+                            </text>
+                        ) : null
+                    )}
+                    {marks.length > 0 && (
+                        // Every line first, so a line rising to a higher row passes behind the labels it crosses.
+                        <g className="annotation">
+                            {marks.map((mark) => (
+                                <line
+                                    key={`${mark.x}-${mark.text}`}
+                                    x1={mark.at}
+                                    x2={mark.at}
+                                    y1={plotTop - LABEL.gap - mark.rise}
+                                    y2={plotTop + innerHeight}
                                 />
-                            )
-                        )}
-                    </g>
-                ))}
-            </svg>
+                            ))}
+                            {marks.map((mark) => (
+                                <text key={`${mark.x}-${mark.text}`} x={mark.at + LABEL.gap} y={plotTop - LABEL.gap - mark.rise}>
+                                    {mark.text}
+                                </text>
+                            ))}
+                        </g>
+                    )}
+                    {config.series.map((series, seriesIndex) => (
+                        <g key={series.name} className={`line-series series-${(seriesIndex % 6) + 1}`}>
+                            {segments(series.values).map((points, index) => (
+                                <polyline key={index} points={points.join(' ')} />
+                            ))}
+                            {series.values.map((value, index) =>
+                                value === null ? null : (
+                                    <circle
+                                        key={index}
+                                        cx={xAt(index)}
+                                        cy={yAt(value)}
+                                        r="4"
+                                        onMouseMove={(event) =>
+                                            show(
+                                                event,
+                                                `${series.name} · ${String(config.x[index])}: ${formatValue(value)}${unit}`
+                                            )
+                                        }
+                                        onMouseLeave={hide}
+                                    />
+                                )
+                            )}
+                        </g>
+                    ))}
+                </svg>
+            </FigureScroll>
         </ChartFrame>
     );
 }
@@ -524,71 +530,73 @@ export function GanttBlock({ config }: BlockProps<'gantt'>) {
     };
     return (
         <ChartFrame table={table} tip={tip}>
-            <svg
-                className="gantt"
-                viewBox={`0 0 ${GANTT.width} ${height}`}
-                role="img"
-                aria-label={`Gantt chart: ${tasks.map(describe).join('; ')}`}
-            >
-                {ticks.map((tick) => (
-                    <g key={tick.day}>
-                        <line x1={xAt(tick.day)} x2={xAt(tick.day)} y1={GANTT.head - 6} y2={height} className="grid-line" />
-                        <text x={xAt(tick.day)} y={GANTT.head - 10} textAnchor="middle" className="axis-label">
-                            {tick.label}
-                        </text>
-                    </g>
-                ))}
-                {tasks.flatMap((task) =>
-                    task.after.map((id) => {
-                        const before = tasks.find((other) => other.id === id);
-                        const fromY = middleOf.get(id);
-                        const toY = middleOf.get(task.id);
-                        if (!before || fromY === undefined || toY === undefined) return null;
-                        const x1 = xAt(before.end);
-                        const x2 = xAt(task.start);
-                        return (
-                            <path
-                                key={`${id}-${task.id}`}
-                                className="gantt-link"
-                                d={`M${x1},${fromY} C${x1 + 14},${fromY} ${x2 - 14},${toY} ${x2},${toY}`}
-                            />
-                        );
-                    })
-                )}
-                {rows.map((row) =>
-                    row.kind === 'group' ? (
-                        <text key={`g-${row.label}-${row.y}`} x={0} y={row.y + 16} className="gantt-group">
-                            {row.label.toUpperCase()}
-                        </text>
-                    ) : (
-                        <g
-                            key={row.task.id}
-                            className={`gantt-task${row.task.status ? ` is-${row.task.status}` : ''}`}
-                            onMouseMove={(event) => show(event, describe(row.task))}
-                            onMouseLeave={hide}
-                        >
-                            <text x={0} y={row.y + GANTT.row / 2 + 4} className="gantt-label">
-                                {row.task.label}
+            <FigureScroll width={GANTT.width}>
+                <svg
+                    className="gantt"
+                    viewBox={`0 0 ${GANTT.width} ${height}`}
+                    role="img"
+                    aria-label={`Gantt chart: ${tasks.map(describe).join('; ')}`}
+                >
+                    {ticks.map((tick) => (
+                        <g key={tick.day}>
+                            <line x1={xAt(tick.day)} x2={xAt(tick.day)} y1={GANTT.head - 6} y2={height} className="grid-line" />
+                            <text x={xAt(tick.day)} y={GANTT.head - 10} textAnchor="middle" className="axis-label">
+                                {tick.label}
                             </text>
-                            {row.task.milestone ? (
-                                <path
-                                    className="gantt-milestone"
-                                    d={`M${xAt(row.task.start)},${row.y + 6} l8,8 l-8,8 l-8,-8 z`}
-                                />
-                            ) : (
-                                <rect
-                                    className="gantt-bar"
-                                    x={xAt(row.task.start)}
-                                    y={row.y + (GANTT.row - GANTT.bar) / 2}
-                                    width={Math.max(2, xAt(row.task.end) - xAt(row.task.start))}
-                                    height={GANTT.bar}
-                                    rx={3}
-                                />
-                            )}
                         </g>
-                    )
-                )}
-            </svg>
+                    ))}
+                    {tasks.flatMap((task) =>
+                        task.after.map((id) => {
+                            const before = tasks.find((other) => other.id === id);
+                            const fromY = middleOf.get(id);
+                            const toY = middleOf.get(task.id);
+                            if (!before || fromY === undefined || toY === undefined) return null;
+                            const x1 = xAt(before.end);
+                            const x2 = xAt(task.start);
+                            return (
+                                <path
+                                    key={`${id}-${task.id}`}
+                                    className="gantt-link"
+                                    d={`M${x1},${fromY} C${x1 + 14},${fromY} ${x2 - 14},${toY} ${x2},${toY}`}
+                                />
+                            );
+                        })
+                    )}
+                    {rows.map((row) =>
+                        row.kind === 'group' ? (
+                            <text key={`g-${row.label}-${row.y}`} x={0} y={row.y + 16} className="gantt-group">
+                                {row.label.toUpperCase()}
+                            </text>
+                        ) : (
+                            <g
+                                key={row.task.id}
+                                className={`gantt-task${row.task.status ? ` is-${row.task.status}` : ''}`}
+                                onMouseMove={(event) => show(event, describe(row.task))}
+                                onMouseLeave={hide}
+                            >
+                                <text x={0} y={row.y + GANTT.row / 2 + 4} className="gantt-label">
+                                    {row.task.label}
+                                </text>
+                                {row.task.milestone ? (
+                                    <path
+                                        className="gantt-milestone"
+                                        d={`M${xAt(row.task.start)},${row.y + 6} l8,8 l-8,8 l-8,-8 z`}
+                                    />
+                                ) : (
+                                    <rect
+                                        className="gantt-bar"
+                                        x={xAt(row.task.start)}
+                                        y={row.y + (GANTT.row - GANTT.bar) / 2}
+                                        width={Math.max(2, xAt(row.task.end) - xAt(row.task.start))}
+                                        height={GANTT.bar}
+                                        rx={3}
+                                    />
+                                )}
+                            </g>
+                        )
+                    )}
+                </svg>
+            </FigureScroll>
         </ChartFrame>
     );
 }
@@ -611,44 +619,46 @@ export function SankeyBlock({ config }: BlockProps<'sankey'>) {
     const summary = `Sankey${config.unit ? ` in ${config.unit}` : ''}: ${config.flows.map((flow) => `${flow.from} to ${flow.to} ${formatValue(flow.value)}`).join('; ')}`;
     return (
         <ChartFrame table={table} tip={tip} note={config.unit ? <span className="small muted">{config.unit}</span> : undefined}>
-            <svg
-                className={`sankey${focus ? ' has-focus' : ''}`}
-                viewBox={`0 0 ${layout.width} ${layout.height}`}
-                role="img"
-                aria-label={summary}
-                onMouseLeave={() => {
-                    setFocus(undefined);
-                    hide();
-                }}
-            >
-                {layout.links.map((link, index) => (
-                    <path
-                        key={`${link.from}-${link.to}`}
-                        className={`sankey-link series-${link.colour + 1}${lit(link, index) ? ' is-lit' : ''}`}
-                        d={link.path}
-                        strokeWidth={link.width}
-                        onMouseEnter={() => setFocus({ link: index })}
-                        onMouseMove={(event) => show(event, `${link.from} → ${link.to}: ${formatValue(link.value)}${unit}`)}
-                    />
-                ))}
-                {layout.nodes.map((node) => (
-                    <g
-                        key={node.name}
-                        className={`sankey-node series-${node.colour + 1}${focus && 'node' in focus && focus.node === node.name ? ' is-lit' : ''}`}
-                        onMouseEnter={() => setFocus({ node: node.name })}
-                        onMouseMove={(event) => show(event, `${node.name}: ${formatValue(node.value)}${unit}`)}
-                    >
-                        <rect x={node.x0} y={node.y0} width={node.x1 - node.x0} height={Math.max(1, node.y1 - node.y0)} />
-                        <text
-                            x={node.labelLeft ? node.x0 - 6 : node.x1 + 6}
-                            y={(node.y0 + node.y1) / 2 + 4}
-                            textAnchor={node.labelLeft ? 'end' : 'start'}
+            <FigureScroll width={layout.width}>
+                <svg
+                    className={`sankey${focus ? ' has-focus' : ''}`}
+                    viewBox={`0 0 ${layout.width} ${layout.height}`}
+                    role="img"
+                    aria-label={summary}
+                    onMouseLeave={() => {
+                        setFocus(undefined);
+                        hide();
+                    }}
+                >
+                    {layout.links.map((link, index) => (
+                        <path
+                            key={`${link.from}-${link.to}`}
+                            className={`sankey-link series-${link.colour + 1}${lit(link, index) ? ' is-lit' : ''}`}
+                            d={link.path}
+                            strokeWidth={link.width}
+                            onMouseEnter={() => setFocus({ link: index })}
+                            onMouseMove={(event) => show(event, `${link.from} → ${link.to}: ${formatValue(link.value)}${unit}`)}
+                        />
+                    ))}
+                    {layout.nodes.map((node) => (
+                        <g
+                            key={node.name}
+                            className={`sankey-node series-${node.colour + 1}${focus && 'node' in focus && focus.node === node.name ? ' is-lit' : ''}`}
+                            onMouseEnter={() => setFocus({ node: node.name })}
+                            onMouseMove={(event) => show(event, `${node.name}: ${formatValue(node.value)}${unit}`)}
                         >
-                            {node.name} <tspan className="sankey-value">{formatValue(node.value)}</tspan>
-                        </text>
-                    </g>
-                ))}
-            </svg>
+                            <rect x={node.x0} y={node.y0} width={node.x1 - node.x0} height={Math.max(1, node.y1 - node.y0)} />
+                            <text
+                                x={node.labelLeft ? node.x0 - 6 : node.x1 + 6}
+                                y={(node.y0 + node.y1) / 2 + 4}
+                                textAnchor={node.labelLeft ? 'end' : 'start'}
+                            >
+                                {node.name} <tspan className="sankey-value">{formatValue(node.value)}</tspan>
+                            </text>
+                        </g>
+                    ))}
+                </svg>
+            </FigureScroll>
         </ChartFrame>
     );
 }

@@ -1,6 +1,7 @@
 import clamp from 'lodash/clamp';
 import { type PointerEvent as ReactPointerEvent, useEffect, useState } from 'react';
 import { readSetting, writeSetting } from '../local';
+import { useWidePage } from '../pageWidth';
 
 /** A pane the user can resize: where its width is remembered, its default and minimum, and its largest share of the window. */
 export interface PaneSize {
@@ -9,28 +10,35 @@ export interface PaneSize {
     min: number;
     /** The most of the window the pane may take, so the page keeps room. */
     maxShare: number;
+    /** The widest the pane shows while the page width is Wide, so Wide gives the main column more room. */
+    wideMax?: number;
 }
 
 const KEY_STEP = 24;
 
-/** The widest a pane may be at the current window size. */
-function maxWidth(size: PaneSize): number {
-    return Math.round(window.innerWidth * size.maxShare);
+/** The widest a pane may be at the current window size, and at the page width when `wide`. */
+function maxWidth(size: PaneSize, wide = false): number {
+    const share = Math.round(window.innerWidth * size.maxShare);
+    return wide && size.wideMax !== undefined ? Math.min(share, size.wideMax) : share;
 }
 
-/** A width held between the pane's minimum and its largest share of the window, in whole pixels. */
-function clampWidth(size: PaneSize, width: number): number {
-    return Math.round(clamp(width, size.min, maxWidth(size)));
+/** A width held between the pane's minimum and its widest, in whole pixels. */
+function clampWidth(size: PaneSize, width: number, wide = false): number {
+    return Math.round(clamp(width, size.min, maxWidth(size, wide)));
 }
 
-/** A pane's width, remembered per browser. */
+/**
+ * A pane's width, remembered per browser. While the page width is Wide the pane shows no wider than its `wideMax`,
+ * but the remembered width is kept, so it comes back once the page leaves Wide.
+ */
 export function useStoredWidth(size: PaneSize): [number, (width: number) => void] {
+    const wide = useWidePage();
     const [width, setWidth] = useState(() => {
         const stored = Number(readSetting(size.key));
         return stored ? clampWidth(size, stored) : size.initial;
     });
     useEffect(() => writeSetting(size.key, width === size.initial ? undefined : String(width)), [size.key, size.initial, width]);
-    return [width, (next) => setWidth(clampWidth(size, next))];
+    return [clampWidth(size, width, wide), (next) => setWidth(clampWidth(size, next))];
 }
 
 /**
@@ -50,6 +58,7 @@ export function ResizeHandle({
     width: number;
     setWidth: (width: number) => void;
 }) {
+    const wide = useWidePage();
     // Moving away from the pane widens it.
     const grow = edge === 'right' ? 1 : -1;
     const onPointerDown = (event: ReactPointerEvent) => {
@@ -74,7 +83,7 @@ export function ResizeHandle({
             aria-label={label}
             aria-valuenow={width}
             aria-valuemin={size.min}
-            aria-valuemax={maxWidth(size)}
+            aria-valuemax={maxWidth(size, wide)}
             tabIndex={0}
             title="Drag to resize, double-click to reset"
             className={`resize-handle resize-${edge}`}

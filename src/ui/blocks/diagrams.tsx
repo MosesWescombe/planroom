@@ -26,6 +26,7 @@ import {
     TABLE
 } from './layout';
 import { type Pins, usePins } from './pins';
+import { FigureScroll } from './scroller';
 
 let diagramCount = 0;
 
@@ -316,82 +317,84 @@ export function GraphDiagram({
     const hovered = useMemo(() => (focus === undefined ? undefined : neighbours(layout, focus)), [layout, focus]);
     const lit = hovered ?? highlight;
     return (
-        <svg
-            className={`diagram${lit ? ' has-focus' : ''}`}
-            viewBox={`0 0 ${layout.width} ${layout.height}`}
-            style={{ maxWidth: layout.width }}
-            role="img"
-            aria-label={label ?? describeGraph(layout)}
-        >
-            <Markers ids={ids} />
-            {layout.groups.map((group) => (
-                <g key={group.label} className="dg-group">
-                    <rect x={group.x} y={group.y} width={group.width} height={group.height} rx="12" />
-                    <text x={group.x + 12} y={group.y + 16} className="dg-group-label">
-                        {group.label.toUpperCase()}
-                    </text>
-                </g>
-            ))}
-            {layout.edges.map((edge) => (
-                <g
-                    key={edge.id}
-                    className={`dg-link${
-                        hovered
-                            ? edge.from === focus || edge.to === focus
-                                ? ' is-lit'
-                                : ''
-                            : lit?.has(edge.from) && lit.has(edge.to)
-                              ? ' is-lit'
-                              : ''
-                    }`}
-                >
-                    <path
-                        className={`dg-edge${edge.dashed ? ' is-dashed' : ''}${edge.tone === 'plain' ? '' : ` is-${edge.tone}`}`}
-                        d={curvePath(edge.points)}
-                        {...edgeMarkers(edge, ids)}
-                    />
-                    {edge.label && edge.labelAt && (
-                        <text
-                            x={edge.labelAt.x}
-                            y={edge.labelAt.y + 4}
-                            textAnchor="middle"
-                            className={`dg-edge-label${edge.tone === 'fallback' ? ' is-fallback' : ''}`}
-                        >
-                            {edge.label}
+        <FigureScroll width={layout.width}>
+            <svg
+                className={`diagram${lit ? ' has-focus' : ''}`}
+                viewBox={`0 0 ${layout.width} ${layout.height}`}
+                style={{ maxWidth: layout.width }}
+                role="img"
+                aria-label={label ?? describeGraph(layout)}
+            >
+                <Markers ids={ids} />
+                {layout.groups.map((group) => (
+                    <g key={group.label} className="dg-group">
+                        <rect x={group.x} y={group.y} width={group.width} height={group.height} rx="12" />
+                        <text x={group.x + 12} y={group.y + 16} className="dg-group-label">
+                            {group.label.toUpperCase()}
                         </text>
-                    )}
-                </g>
-            ))}
-            {layout.nodes.map((node) => (
-                <g
-                    key={node.id}
-                    className={`dg-node is-${node.tone}${node.strong ? ' is-strong' : ''}${node.shape === 'table' ? ' is-table' : ''}${lit?.has(node.id) ? ' is-lit' : ''}`}
-                    onMouseEnter={() => setFocus(node.id)}
-                    onMouseLeave={() => setFocus(undefined)}
-                >
-                    {node.shape === 'table' ? (
-                        <TableNode node={node} />
-                    ) : (
-                        <>
-                            <NodeShapeOf node={node} />
-                            <NodeText node={node} />
-                        </>
-                    )}
-                </g>
-            ))}
-            {pins &&
-                layout.nodes.map((node) => {
-                    const pin = pins.get(node.id);
-                    return pin ? (
-                        <PinBadge
-                            key={`pin-${node.id}`}
-                            x={node.x + node.width / 2 - 2}
-                            y={node.y - node.height / 2 + 2}
-                            pin={pin}
+                    </g>
+                ))}
+                {layout.edges.map((edge) => (
+                    <g
+                        key={edge.id}
+                        className={`dg-link${
+                            hovered
+                                ? edge.from === focus || edge.to === focus
+                                    ? ' is-lit'
+                                    : ''
+                                : lit?.has(edge.from) && lit.has(edge.to)
+                                  ? ' is-lit'
+                                  : ''
+                        }`}
+                    >
+                        <path
+                            className={`dg-edge${edge.dashed ? ' is-dashed' : ''}${edge.tone === 'plain' ? '' : ` is-${edge.tone}`}`}
+                            d={curvePath(edge.points)}
+                            {...edgeMarkers(edge, ids)}
                         />
-                    ) : null;
-                })}
-        </svg>
+                        {edge.label && edge.labelAt && (
+                            <text
+                                x={edge.labelAt.x}
+                                y={edge.labelAt.y + 4}
+                                textAnchor="middle"
+                                className={`dg-edge-label${edge.tone === 'fallback' ? ' is-fallback' : ''}`}
+                            >
+                                {edge.label}
+                            </text>
+                        )}
+                    </g>
+                ))}
+                {layout.nodes.map((node) => (
+                    <g
+                        key={node.id}
+                        className={`dg-node is-${node.tone}${node.strong ? ' is-strong' : ''}${node.shape === 'table' ? ' is-table' : ''}${lit?.has(node.id) ? ' is-lit' : ''}`}
+                        onMouseEnter={() => setFocus(node.id)}
+                        onMouseLeave={() => setFocus(undefined)}
+                    >
+                        {node.shape === 'table' ? (
+                            <TableNode node={node} />
+                        ) : (
+                            <>
+                                <NodeShapeOf node={node} />
+                                <NodeText node={node} />
+                            </>
+                        )}
+                    </g>
+                ))}
+                {pins &&
+                    layout.nodes.map((node) => {
+                        const pin = pins.get(node.id);
+                        return pin ? (
+                            <PinBadge
+                                key={`pin-${node.id}`}
+                                x={node.x + node.width / 2 - 2}
+                                y={node.y - node.height / 2 + 2}
+                                pin={pin}
+                            />
+                        ) : null;
+                    })}
+            </svg>
+        </FigureScroll>
     );
 }
 
@@ -422,66 +425,70 @@ export function SequenceDiagram({
         .map((message) => `${layout.actors[message.from]?.label} to ${layout.actors[message.to]?.label}, ${message.text}`)
         .join('; ')}`;
     return (
-        <svg
-            className={`diagram${highlight ? ' has-focus' : ''}`}
-            viewBox={`0 0 ${layout.width} ${layout.height}`}
-            style={{ maxWidth: layout.width }}
-            role="img"
-            aria-label={label}
-        >
-            <Markers ids={ids} />
-            {layout.actors.map((actor) => (
-                <g key={actor.label} className={`dg-node is-actor is-${actor.tone}`}>
-                    <rect className="dg-shape" x={actor.x - actor.width / 2} y={4} width={actor.width} height={28} rx="6" />
-                    <text x={actor.x} y={23} textAnchor="middle" className="dg-label">
-                        {actor.label}
-                    </text>
-                    <line x1={actor.x} y1={32} x2={actor.x} y2={layout.height} className="dg-lifeline" />
-                </g>
-            ))}
-            {layout.messages.map((message, index) => {
-                const from = layout.actors[message.from];
-                const to = layout.actors[message.to];
-                if (!from || !to) return null;
-                const lit = highlight?.has(index) ? ' is-lit' : '';
-                if (from === to) {
-                    const x = from.x;
+        <FigureScroll width={layout.width}>
+            <svg
+                className={`diagram${highlight ? ' has-focus' : ''}`}
+                viewBox={`0 0 ${layout.width} ${layout.height}`}
+                style={{ maxWidth: layout.width }}
+                role="img"
+                aria-label={label}
+            >
+                <Markers ids={ids} />
+                {layout.actors.map((actor) => (
+                    <g key={actor.label} className={`dg-node is-actor is-${actor.tone}`}>
+                        <rect className="dg-shape" x={actor.x - actor.width / 2} y={4} width={actor.width} height={28} rx="6" />
+                        <text x={actor.x} y={23} textAnchor="middle" className="dg-label">
+                            {actor.label}
+                        </text>
+                        <line x1={actor.x} y1={32} x2={actor.x} y2={layout.height} className="dg-lifeline" />
+                    </g>
+                ))}
+                {layout.messages.map((message, index) => {
+                    const from = layout.actors[message.from];
+                    const to = layout.actors[message.to];
+                    if (!from || !to) return null;
+                    const lit = highlight?.has(index) ? ' is-lit' : '';
+                    if (from === to) {
+                        const x = from.x;
+                        return (
+                            <g key={index} className={`dg-message${lit}`}>
+                                <polyline
+                                    className="dg-edge"
+                                    points={`${x},${message.y - 8} ${x + 28},${message.y - 8} ${x + 28},${message.y + 6} ${x + 3},${message.y + 6}`}
+                                    markerEnd={`url(#${ids.plain})`}
+                                />
+                                <text className="dg-edge-label is-message">
+                                    <MessageLines lines={message.lines} x={x + 34} last={message.y + 2} />
+                                </text>
+                            </g>
+                        );
+                    }
+                    const direction = to.x > from.x ? 1 : -1;
                     return (
                         <g key={index} className={`dg-message${lit}`}>
-                            <polyline
-                                className="dg-edge"
-                                points={`${x},${message.y - 8} ${x + 28},${message.y - 8} ${x + 28},${message.y + 6} ${x + 3},${message.y + 6}`}
+                            <line
+                                x1={from.x}
+                                y1={message.y}
+                                x2={to.x - direction * 2}
+                                y2={message.y}
+                                className={`dg-edge${message.reply ? ' is-dashed is-reply' : ''}`}
                                 markerEnd={`url(#${ids.plain})`}
                             />
-                            <text className="dg-edge-label is-message">
-                                <MessageLines lines={message.lines} x={x + 34} last={message.y + 2} />
+                            <text textAnchor="middle" className={`dg-edge-label is-message${message.reply ? ' is-reply' : ''}`}>
+                                <MessageLines lines={message.lines} x={(from.x + to.x) / 2} last={message.y - 7} />
                             </text>
                         </g>
                     );
-                }
-                const direction = to.x > from.x ? 1 : -1;
-                return (
-                    <g key={index} className={`dg-message${lit}`}>
-                        <line
-                            x1={from.x}
-                            y1={message.y}
-                            x2={to.x - direction * 2}
-                            y2={message.y}
-                            className={`dg-edge${message.reply ? ' is-dashed is-reply' : ''}`}
-                            markerEnd={`url(#${ids.plain})`}
-                        />
-                        <text textAnchor="middle" className={`dg-edge-label is-message${message.reply ? ' is-reply' : ''}`}>
-                            <MessageLines lines={message.lines} x={(from.x + to.x) / 2} last={message.y - 7} />
-                        </text>
-                    </g>
-                );
-            })}
-            {pins &&
-                layout.actors.map((actor) => {
-                    const pin = pins.get(actor.label);
-                    return pin ? <PinBadge key={`pin-${actor.label}`} x={actor.x + actor.width / 2 - 2} y={6} pin={pin} /> : null;
                 })}
-        </svg>
+                {pins &&
+                    layout.actors.map((actor) => {
+                        const pin = pins.get(actor.label);
+                        return pin ? (
+                            <PinBadge key={`pin-${actor.label}`} x={actor.x + actor.width / 2 - 2} y={6} pin={pin} />
+                        ) : null;
+                    })}
+            </svg>
+        </FigureScroll>
     );
 }
 
@@ -541,50 +548,52 @@ export function MindmapDiagram({ layout }: { layout: MindmapLayout }) {
         .map((node) => node.lines.join(' '))
         .join(', ')}`;
     return (
-        <svg
-            className={`diagram mindmap${lit ? ' has-focus' : ''}`}
-            viewBox={`0 0 ${layout.width} ${layout.height}`}
-            style={{ maxWidth: layout.width }}
-            role="img"
-            aria-label={label}
-        >
-            {layout.links.map((link) => (
-                <path
-                    key={link.to}
-                    className={`mm-link series-${(link.branch % 6) + 1}${lit?.has(link.to) && lit.has(link.from) ? ' is-lit' : ''}`}
-                    d={link.path}
-                />
-            ))}
-            {layout.nodes.map((node): ReactNode => {
-                const left = node.x - node.width / 2;
-                const top = node.y - node.height / 2;
-                const first = node.y - ((node.lines.length - 1) * 16) / 2 + 4;
-                const kind = node.depth === 0 ? 'is-root' : node.depth === 1 ? 'is-branch' : 'is-leaf';
-                return (
-                    <g
-                        key={node.id}
-                        className={`mm-node ${kind}${node.branch >= 0 ? ` series-${(node.branch % 6) + 1}` : ''}${node.emphasis ? ` is-${node.emphasis}` : ''}${lit?.has(node.id) ? ' is-lit' : ''}`}
-                        onMouseEnter={() => setFocus(node.id)}
-                        onMouseLeave={() => setFocus(undefined)}
-                    >
-                        <rect
-                            x={left}
-                            y={top}
-                            width={node.width}
-                            height={node.height}
-                            rx={node.depth === 1 ? 8 : node.height / 2}
-                        />
-                        <text textAnchor="middle">
-                            {node.lines.map((line, index) => (
-                                <tspan key={index} x={node.x} y={first + index * 16}>
-                                    {line}
-                                </tspan>
-                            ))}
-                        </text>
-                    </g>
-                );
-            })}
-        </svg>
+        <FigureScroll width={layout.width}>
+            <svg
+                className={`diagram mindmap${lit ? ' has-focus' : ''}`}
+                viewBox={`0 0 ${layout.width} ${layout.height}`}
+                style={{ maxWidth: layout.width }}
+                role="img"
+                aria-label={label}
+            >
+                {layout.links.map((link) => (
+                    <path
+                        key={link.to}
+                        className={`mm-link series-${(link.branch % 6) + 1}${lit?.has(link.to) && lit.has(link.from) ? ' is-lit' : ''}`}
+                        d={link.path}
+                    />
+                ))}
+                {layout.nodes.map((node): ReactNode => {
+                    const left = node.x - node.width / 2;
+                    const top = node.y - node.height / 2;
+                    const first = node.y - ((node.lines.length - 1) * 16) / 2 + 4;
+                    const kind = node.depth === 0 ? 'is-root' : node.depth === 1 ? 'is-branch' : 'is-leaf';
+                    return (
+                        <g
+                            key={node.id}
+                            className={`mm-node ${kind}${node.branch >= 0 ? ` series-${(node.branch % 6) + 1}` : ''}${node.emphasis ? ` is-${node.emphasis}` : ''}${lit?.has(node.id) ? ' is-lit' : ''}`}
+                            onMouseEnter={() => setFocus(node.id)}
+                            onMouseLeave={() => setFocus(undefined)}
+                        >
+                            <rect
+                                x={left}
+                                y={top}
+                                width={node.width}
+                                height={node.height}
+                                rx={node.depth === 1 ? 8 : node.height / 2}
+                            />
+                            <text textAnchor="middle">
+                                {node.lines.map((line, index) => (
+                                    <tspan key={index} x={node.x} y={first + index * 16}>
+                                        {line}
+                                    </tspan>
+                                ))}
+                            </text>
+                        </g>
+                    );
+                })}
+            </svg>
+        </FigureScroll>
     );
 }
 

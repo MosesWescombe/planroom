@@ -5,7 +5,12 @@ import { readSetting, writeSetting } from './local';
  * The page's design tokens, one set per theme. Light is the handoff's palette; dark
  * is designed to the same roles. Every token becomes a CSS custom property on the
  * root (`accentSoft` -> `--accent-soft`), and `TEXT_PAIRS` lists every text colour on
- * every background it is used on, for the WCAG AA contrast test.
+ * every background it is used on, for the WCAG AA contrast test. `NON_TEXT_PAIRS` does
+ * the same for borders, rings and chart marks, which need 3:1.
+ *
+ * The agent tokens mark the agent's activity only. Errors, failed checks and blockers
+ * use the danger tokens; `dangerInk` is text on a `danger` fill. Chart series differ
+ * in hue, the same order in both themes.
  */
 export const themes = {
     light: {
@@ -15,9 +20,10 @@ export const themes = {
         raised: '#E9E5DB',
         line: '#E2DDD2',
         lineStrong: '#CFC8BA',
+        fieldBorder: '#8A8376',
         ink: '#1D1C1A',
         ink2: '#4A4740',
-        muted: '#6B675E',
+        muted: '#68645B',
         accent: '#2B5A8C',
         accentSoft: '#E6EDF5',
         accentWash: '#F2F6FA',
@@ -29,19 +35,24 @@ export const themes = {
         agentWash: '#FBF3EA',
         agentBorder: '#E0B98F',
         agentText: '#8A4512',
+        danger: '#B3261E',
+        dangerInk: '#FFFEFB',
+        dangerSoft: '#FBEAE7',
+        warning: '#8A5A00',
+        success: '#2E6B30',
         comment: '#F5E6AE',
-        commentLine: '#D9A93A',
+        commentLine: '#A47A12',
         commentFocus: '#F0D98A',
-        commentFocusLine: '#B98A1E',
+        commentFocusLine: '#8A6510',
         selection: '#CFE0F3',
         closed: '#8A857B',
         shadow: 'rgba(29, 28, 26, 0.08)',
         scrim: 'rgba(29, 28, 26, 0.45)',
         series1: '#2B5A8C',
-        series2: '#A9C1DB',
-        series3: '#5F86B0',
+        series2: '#2F7F73',
+        series3: '#7B5AA6',
         series4: '#A5561A',
-        series5: '#D9A93A',
+        series5: '#B0457A',
         series6: '#8A857B',
         heat1: '#F2F6FA',
         heat2: '#E6EDF5',
@@ -63,6 +74,7 @@ export const themes = {
         raised: '#302E29',
         line: '#37342F',
         lineStrong: '#4C4942',
+        fieldBorder: '#7A766D',
         ink: '#EEEAE2',
         ink2: '#CBC5B9',
         muted: '#A49E92',
@@ -77,6 +89,11 @@ export const themes = {
         agentWash: '#2A2018',
         agentBorder: '#6E4828',
         agentText: '#F0B27E',
+        danger: '#F28B82',
+        dangerInk: '#2A0E0B',
+        dangerSoft: '#3D1B18',
+        warning: '#E5B454',
+        success: '#8FCB8F',
         comment: '#554515',
         commentLine: '#C9A13A',
         commentFocus: '#6E5A1D',
@@ -86,10 +103,10 @@ export const themes = {
         shadow: 'rgba(0, 0, 0, 0.35)',
         scrim: 'rgba(0, 0, 0, 0.6)',
         series1: '#7EA8D8',
-        series2: '#3F6A99',
-        series3: '#B7D0EC',
+        series2: '#5FBFB0',
+        series3: '#B79BE0',
         series4: '#D78C4C',
-        series5: '#D9B24A',
+        series5: '#E08AB8',
         series6: '#A49E92',
         heat1: '#18222D',
         heat2: '#1D2C3E',
@@ -135,6 +152,7 @@ export const TEXT_PAIRS: readonly (readonly [Token, Token])[] = [
     ['muted', 'paper'],
     ['muted', 'surface'],
     ['muted', 'sunken'],
+    ['muted', 'raised'],
     ['accent', 'paper'],
     ['accent', 'surface'],
     ['accentText', 'accentSoft'],
@@ -145,6 +163,16 @@ export const TEXT_PAIRS: readonly (readonly [Token, Token])[] = [
     ['agentText', 'agentSoft'],
     ['agentText', 'agentWash'],
     ['agentText', 'surface'],
+    ['danger', 'surface'],
+    ['danger', 'paper'],
+    ['danger', 'sunken'],
+    ['danger', 'dangerSoft'],
+    ['dangerInk', 'danger'],
+    ['ink', 'dangerSoft'],
+    ['warning', 'surface'],
+    ['warning', 'paper'],
+    ['success', 'surface'],
+    ['success', 'paper'],
     ['ink', 'agentWash'],
     ['ink2', 'agentWash'],
     ['ink', 'accentSoft'],
@@ -159,6 +187,28 @@ export const TEXT_PAIRS: readonly (readonly [Token, Token])[] = [
     ['paper', 'ink'],
     ['line', 'ink'],
     ...SYNTAX.flatMap((token) => CODE_BACKGROUNDS.map((background) => [token, background] as const))
+];
+
+/** Chart series, each drawn on the page's surface. */
+const SERIES: readonly Token[] = ['series1', 'series2', 'series3', 'series4', 'series5', 'series6'];
+
+/**
+ * Every [mark, background] token pair the page draws a non-text mark with, for the WCAG 3:1 non-text contrast test:
+ * form field borders, the focus ring, the comment underline, a blocker's edge, a done gantt bar and chart series.
+ */
+export const NON_TEXT_PAIRS: readonly (readonly [Token, Token])[] = [
+    ['fieldBorder', 'surface'],
+    ['fieldBorder', 'paper'],
+    ['fieldBorder', 'sunken'],
+    ['accent', 'surface'],
+    ['accent', 'paper'],
+    ['accent', 'sunken'],
+    ['commentLine', 'surface'],
+    ['commentLine', 'comment'],
+    ['commentFocusLine', 'commentFocus'],
+    ['danger', 'surface'],
+    ['closed', 'surface'],
+    ...SERIES.map((token) => [token, 'surface'] as const)
 ];
 
 /** `accentSoft` -> `accent-soft`, `ink2` -> `ink-2`, `series1` -> `series-1`. */

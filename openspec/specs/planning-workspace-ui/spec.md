@@ -65,13 +65,21 @@ count and a message action, widening the main column. The collapsed state SHALL 
 ### Requirement: The page layout is adjustable
 
 On a wide screen the navigator rail SHALL collapse to a strip, and the rail and the side panel SHALL each resize by
-dragging their inner edge or with the arrow keys on it, a double-click restoring the default. Settings SHALL offer a
-narrow, normal or wide main column. Each choice SHALL be remembered in that browser.
+dragging their inner edge or with the arrow keys on it, a double-click restoring the default. The side panel SHALL
+open 380 pixels wide by default. Settings SHALL offer a narrow, normal or wide main column. The wide column SHALL
+narrow the open side panel to at most 320 pixels, so the column is wider even with the rail and panel open, and the
+panel's remembered width SHALL come back once the column leaves wide. Each choice SHALL be remembered in that browser.
 
 #### Scenario: Adjust and reload
 
 - **WHEN** the user collapses the navigator, drags the side panel wider, chooses the wide column and reloads
 - **THEN** the navigator is still a strip, the panel keeps its width and the main column is still wide
+
+#### Scenario: Wide column beside an open panel
+
+- **WHEN** the page is 1440 pixels wide with the rail and a 404 pixel side panel open, and the user chooses Wide
+- **THEN** the side panel narrows to 320 pixels and the main column widens, and choosing Normal again puts the panel
+  back at 404 pixels
 
 ### Requirement: One top row beside the rail
 
@@ -91,12 +99,19 @@ status and settings, and the change id SHALL show in the navigator drawer.
 
 The page SHALL follow the operating system's colour scheme by default and offer a light, dark or system choice that is
 remembered in that browser. Every block, diagram, chart and highlight SHALL keep at least WCAG AA text contrast in both
-themes.
+themes. Text field borders, the focus ring, the comment underline and chart series SHALL keep at least 3:1 against
+their background, and adjacent chart series SHALL differ in hue. Errors, failed checks and blocker findings SHALL use
+danger colours, keeping the agent's colours for the agent's activity.
 
 #### Scenario: Dark system preference
 
 - **WHEN** the operating system prefers dark and the user has made no choice
 - **THEN** the page renders in the dark theme, including diagrams and chart series
+
+#### Scenario: A failed check beside agent activity
+
+- **WHEN** a proposal's validation fails while the agent is editing a section
+- **THEN** the failed check shows in the danger colour, and the agent's edit marker keeps the agent's colour
 
 ### Requirement: Narrow layout
 
