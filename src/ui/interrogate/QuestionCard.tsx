@@ -10,6 +10,7 @@ import {
     useState
 } from 'react';
 import { createPortal } from 'react-dom';
+import { statusLabel } from '../../shared/derive';
 import {
     type Answer,
     ASSUMPTION_HOLDS,
@@ -43,26 +44,26 @@ function optionLabel(question: QuestionRecord, index: number): string {
     return option ? (question.input === 'single' ? `${LETTERS[index]} · ${option.label}` : option.label) : '';
 }
 
-/** A question's status as a badge. An open assumption reads as unconfirmed. */
+/** A question's status as a badge, in the words `statusLabel` gives it. */
 function StatusBadge({ question }: { question: QuestionRecord }) {
+    const label = statusLabel(question);
     switch (question.status) {
         case 'answered':
-            return <span className="badge badge-answered">Answered</span>;
+            return <span className="badge badge-answered">{label}</span>;
         case 'needs-review':
-            return <span className="badge badge-attention">Needs review</span>;
+            return <span className="badge badge-attention">{label}</span>;
         case 'conflict':
             return (
                 <span className="badge badge-attention">
                     <WarningIcon size={11} />
-                    Needs a look
+                    {label}
                 </span>
             );
         case 'closed':
-            return <span className="badge badge-closed">Closed</span>;
         case 'merged':
-            return <span className="badge badge-closed">Merged</span>;
+            return <span className="badge badge-closed">{label}</span>;
         default:
-            return <span className="badge badge-open">{question.input === 'assumption' ? 'Unconfirmed' : 'Open'}</span>;
+            return <span className="badge badge-open">{label}</span>;
     }
 }
 
@@ -609,6 +610,11 @@ function Collapsed({ question, slot }: { question: QuestionRecord; slot: Clarifi
     );
 }
 
+/** Whether text already ends a sentence, so a full stop after it would be a second one. */
+export function endsSentence(text: string): boolean {
+    return /[.!?]["')\]]*$/.test(text.trim());
+}
+
 /** A question whose answer contradicts another: both answers, and which should win. */
 function Conflict({ question, slot }: { question: QuestionRecord; slot: ClarificationsSlot }) {
     const other = useRecord('questions', question.conflict?.with ?? '');
@@ -618,6 +624,8 @@ function Conflict({ question, slot }: { question: QuestionRecord; slot: Clarific
     const resolve = (choice: 'keep' | 'change-other') =>
         quietly(track(send({ type: 'conflict.resolve', questionId: question.id, choice })));
     const otherId = question.conflict?.with ?? '';
+    const otherAnswer = other?.answer ? describeAnswer(other, other.answer) : undefined;
+    const reason = question.conflict?.reason?.trim() ?? '';
     return (
         <article
             id={`q-${question.id}`}
@@ -639,15 +647,23 @@ function Conflict({ question, slot }: { question: QuestionRecord; slot: Clarific
                 {question.answer && <YourAnswer question={question} answer={question.answer} />}
                 <div className="conflict-box">
                     This contradicts <QuestionLink id={otherId} />
-                    {other?.answer ? (
+                    {otherAnswer !== undefined && (
                         <>
                             {', where you answered '}
                             <strong>
-                                <InlineMarkdown source={describeAnswer(other, other.answer)} />
+                                <InlineMarkdown source={otherAnswer} />
                             </strong>
                         </>
-                    ) : null}
-                    . <LinkedText text={question.conflict?.reason ?? ''} /> Which should win?
+                    )}
+                    {/* The answer or the reason may already end its sentence: never add a second full stop. */}
+                    {endsSentence(otherAnswer ?? '') ? ' ' : '. '}
+                    {reason && (
+                        <>
+                            <LinkedText text={reason} />
+                            {endsSentence(reason) ? ' ' : '. '}
+                        </>
+                    )}
+                    Which should win?
                 </div>
             </div>
             <ClarificationsHere slot={slot} />

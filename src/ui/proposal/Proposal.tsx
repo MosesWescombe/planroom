@@ -200,7 +200,7 @@ function FileViewer({ path }: { path: string }) {
 }
 
 /**
- * Phase 3: the OpenSpec change or Markdown plan the agent wrote, as it is on disk, updated live as the files change. It opens on submit
+ * Phase 4: the OpenSpec change or Markdown plan the agent wrote, as it is on disk, updated live as the files change. It opens on submit
  * with the agent's progress, which gives way to the review once the change validates.
  */
 export function Proposal() {
@@ -218,7 +218,7 @@ export function Proposal() {
                 <div className="main-inner">
                     {unlocked ? (
                         <header className="page-head">
-                            <div className="eyebrow">{markdown ? 'PHASE 3 · MARKDOWN PLAN' : 'PHASE 3 · OPENSPEC PROPOSAL'}</div>
+                            <div className="eyebrow">{markdown ? 'PHASE 4 · MARKDOWN PLAN' : 'PHASE 4 · OPENSPEC PROPOSAL'}</div>
                             <h1>{markdown ? 'Review the plan' : 'Review the proposed change'}</h1>
                         </header>
                     ) : (

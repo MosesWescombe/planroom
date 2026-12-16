@@ -15,6 +15,7 @@ import { CheckIcon, PlusIcon } from '../components/icons';
 import { InlineMarkdown, Markdown } from '../components/Markdown';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { Rail } from '../components/Rail';
+import { useReducedMotion } from '../hooks';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
 import { quietly, useActions, useBusy, useUiState } from '../ui';
@@ -26,9 +27,9 @@ function groupAnchor(path: string): string {
     return `group-${path.replace(/[^\w-]/g, '_')}`;
 }
 
-/** Scrolls the page to a group's header. */
-function jumpToGroup(path: string) {
-    document.getElementById(groupAnchor(path))?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+/** Scrolls the page to a group's header, smoothly unless the user asked for reduced motion. */
+function jumpToGroup(path: string, reducedMotion: boolean) {
+    document.getElementById(groupAnchor(path))?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
 }
 
 /** Resolved-over-total ring: full when done, a pie while partly done, empty before, dotted for a group that asks nothing. */
@@ -162,6 +163,7 @@ function DirectionLinks() {
 export const Navigator = memo(function Navigator({ scope = null }: { scope?: QuestionScope }) {
     const progress = useSelector((view) => groupProgress(view, scope), deepEqual);
     const { setDrawer } = useActions();
+    const reducedMotion = useReducedMotion();
     const percent = progress.total ? Math.round((progress.resolved / progress.total) * 100) : 0;
     return (
         <nav className="rail" aria-label="Question navigator">
@@ -194,7 +196,7 @@ export const Navigator = memo(function Navigator({ scope = null }: { scope?: Que
                             onClick={(event) => {
                                 event.preventDefault();
                                 setDrawer(undefined);
-                                jumpToGroup(group.path);
+                                jumpToGroup(group.path, reducedMotion);
                             }}
                         >
                             <ProgressRing resolved={group.resolved} total={group.total} />
@@ -219,6 +221,7 @@ export const Navigator = memo(function Navigator({ scope = null }: { scope?: Que
 /** The collapsed navigator: overall resolved over total, then one ring per group, a gap between rail sections. */
 const NavigatorStrip = memo(function NavigatorStrip({ scope }: { scope: QuestionScope }) {
     const progress = useSelector((view) => groupProgress(view, scope), deepEqual);
+    const reducedMotion = useReducedMotion();
     return (
         <nav className="rail-strip" aria-label="Question progress">
             <span className="mono small" title={`${progress.resolved} of ${progress.total} questions resolved`}>
@@ -237,7 +240,7 @@ const NavigatorStrip = memo(function NavigatorStrip({ scope }: { scope: Question
                                 title={label}
                                 onClick={(event) => {
                                     event.preventDefault();
-                                    jumpToGroup(group.path);
+                                    jumpToGroup(group.path, reducedMotion);
                                 }}
                             >
                                 <ProgressRing resolved={group.resolved} total={group.total} />
@@ -473,7 +476,7 @@ export function DirectionSwitcher() {
                         {tab.resolved}/{tab.total}
                     </span>
                     {tab.chosen && <span className="badge badge-accent">Chosen</span>}
-                    {!tab.investigated && !tab.chosen && <span className="badge badge-neutral">Dropped</span>}
+                    {!tab.investigated && !tab.chosen && <span className="badge badge-neutral">Not explored</span>}
                 </button>
             ))}
         </nav>
@@ -655,7 +658,7 @@ function DirectionsOverview() {
                                 <h2>{card.label}</h2>
                                 {card.recommended && <span className="badge badge-accent">Recommended</span>}
                                 {card.chosen && <span className="badge badge-accent">Chosen</span>}
-                                {!card.investigated && !card.chosen && <span className="badge badge-neutral">Dropped</span>}
+                                {!card.investigated && !card.chosen && <span className="badge badge-neutral">Not explored</span>}
                             </div>
                             {card.detail && (
                                 <div className="direction-card-detail">

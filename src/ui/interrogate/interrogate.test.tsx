@@ -340,6 +340,25 @@ describe('question cards', () => {
         await waitFor(() => expect(posted).toEqual([{ type: 'conflict.resolve', questionId: 'Q-12', choice: 'change-other' }]));
     });
 
+    it('conflict box: an answer that ends its own sentence gets no second full stop', () => {
+        const questions = [
+            questionRecord('Q-3', 'answered', {
+                options: undefined,
+                input: 'freeform',
+                answer: { text: 'The gateway ignores it.', version: 1, at: NOW }
+            }),
+            questionRecord('Q-12', 'conflict', {
+                answer: { choice: 'b', version: 1, at: NOW },
+                conflict: { with: 'Q-3', reason: 'Both cannot hold' }
+            })
+        ];
+        renderWith(storeWith(makeView({ questions })), <QuestionCard id="Q-12" />);
+        const box = instance(card('Q-12').querySelector('.conflict-box'), HTMLElement);
+        expect(box.textContent).toBe(
+            'This contradicts Q-3, where you answered The gateway ignores it. Both cannot hold. Which should win?'
+        );
+    });
+
     it('closed by agent: collapses to the reason with a Reopen action', async () => {
         renderWith(
             storeWith(

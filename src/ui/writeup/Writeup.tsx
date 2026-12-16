@@ -205,7 +205,7 @@ const SubmitBar = memo(function SubmitBar({ onOpen }: { onOpen: () => void }) {
     );
 });
 
-/** Phase 2: the write-up document built from the agent's sections and blocks. */
+/** Phase 3: the write-up document built from the agent's sections and blocks. */
 export function Writeup() {
     const head = useSelector(
         (view) => ({
@@ -229,7 +229,7 @@ export function Writeup() {
                     <article className="doc">
                         <header className="doc-head">
                             <div className="eyebrow">
-                                PHASE 2 · WRITE-UP
+                                PHASE 3 · WRITE-UP
                                 {head.revision > 0 && (
                                     <span className="mono">
                                         {' '}

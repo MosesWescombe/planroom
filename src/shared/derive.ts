@@ -25,6 +25,29 @@ export const RESOLVED: ReadonlySet<QuestionStatus> = new Set(['answered', 'close
 const BLOCKING: ReadonlySet<QuestionStatus> = new Set(['needs-review', 'conflict', 'streaming']);
 
 /**
+ * A question's status in the words its card's badge uses: "Needs review", not `needs-review`. An open assumption reads
+ * as unconfirmed.
+ */
+export function statusLabel(question: Pick<QuestionRecord, 'status' | 'input'>): string {
+    switch (question.status) {
+        case 'answered':
+            return 'Answered';
+        case 'needs-review':
+            return 'Needs review';
+        case 'conflict':
+            return 'Needs a look';
+        case 'closed':
+            return 'Closed';
+        case 'merged':
+            return 'Merged';
+        case 'streaming':
+            return 'Being written';
+        default:
+            return question.input === 'assumption' ? 'Unconfirmed' : 'Open';
+    }
+}
+
+/**
  * The agent-owned fields compared to decide whether an upsert changed what the user answered. `topic` only labels the
  * decision, so it is compared on its own.
  */
@@ -505,7 +528,11 @@ export function outstandingItems(state: PlanState): Outstanding[] {
         });
     }
     for (const question of phase1Gate(state, state.phases.phase1.direction).unresolved) {
-        items.push({ kind: 'question', ref: question.id, label: `${question.id} ${question.status}: ${question.title}` });
+        items.push({
+            kind: 'question',
+            ref: question.id,
+            label: `${question.id} ${statusLabel(question).toLowerCase()}: ${question.title}`
+        });
     }
     return items;
 }

@@ -7,7 +7,7 @@ import { deepEqual, useSelector } from '../store';
 import { quietly, useActions, useBusy } from '../ui';
 
 /**
- * Phase 3's review: the change at a glance, its task groups, and accept or request changes once the submitted change
+ * Phase 4's review: the change at a glance, its task groups, and accept or request changes once the submitted change
  * has validated.
  */
 export function ReviewPanel() {
