@@ -14,6 +14,7 @@ import {
     uncommentedFiles
 } from '../../shared/annotate';
 import { DENSITIES, describeCodeAnchor, hostOf } from '../../shared/review';
+import { useStatus } from '../agentStatus';
 import { commentOnWhole, INTENT_TITLES } from '../comments/composer';
 import { FileTree, FOLD_OVER, treeOf } from '../components/FileTree';
 import { ChevronIcon } from '../components/icons';
@@ -22,6 +23,7 @@ import { RailEntryText } from '../components/RailEntry';
 import { plural } from '../format';
 import { useReadOnly } from '../readOnly';
 import { MovedChoices, SwitchToPullRequest } from '../review/Comments';
+import { useUnseen } from '../seen';
 import { deepEqual, useSelector } from '../store';
 import { elementIdFor, quietly, useActions, useBusy } from '../ui';
 import { AnnotationCard, ChangeExcerpt, SuggestionCard } from './AnnotationCard';
@@ -334,7 +336,8 @@ function NotPushed({ annotate, editable }: { annotate: AnnotateRecord; editable:
 /**
  * Post, and how it went: Not pushed yet, the choices for comments on lines the PR changed since, "Posted 6 of 7" with
  * Retry, or the link once posted. Comments go up live, each one emailing the PR's reviewers. A branch with no PR copies
- * the comments as Markdown instead, or switches to its PR.
+ * the comments as Markdown instead, or switches to its PR. Before posting it says when the agent is still writing
+ * comments and how many the author has not opened yet, and never asks again on Post.
  */
 function PostBar({ annotate, comments, editable }: { annotate: AnnotateRecord; comments: AnnotateComment[]; editable: boolean }) {
     const postable = useSelector((view) => view.postable, deepEqual);
@@ -417,6 +420,7 @@ function PostBar({ annotate, comments, editable }: { annotate: AnnotateRecord; c
     }
     const behind = annotate.head?.state === 'behind' || posting?.state === 'behind';
     const failed = kept.filter((comment) => annotate.posts[comment.key]?.error);
+    const ready = !behind && posting?.state !== 'partial' && posting?.state !== 'error';
     return (
         <footer className="submit-bar">
             <div className="submit-text">
@@ -438,8 +442,9 @@ function PostBar({ annotate, comments, editable }: { annotate: AnnotateRecord; c
                             ? `${plural(failed.length, 'comment')} failed; Retry sends only ${failed.length === 1 ? 'that one' : 'those'}.`
                             : posting?.state === 'error'
                               ? posting.error
-                              : `They are published on ${hostName} at once and resolved, so they read as notes, not open questions. Each one emails the pull request's reviewers.`}
+                              : `They are published on ${hostName} at once and resolved, so they read as notes, not open questions. Each one emails the pull request's reviewers: post while the pull request is a draft, or before you add reviewers, to keep their inboxes quiet.`}
                 </span>
+                {ready && <BeforePosting comments={kept} />}
                 {annotate.switched && (
                     <span className="submit-detail">
                         Switched from {annotate.switched.branch}: each comment follows its lines to the pull request.
@@ -457,6 +462,23 @@ function PostBar({ annotate, comments, editable }: { annotate: AnnotateRecord; c
                 {posting?.state === 'partial' || posting?.state === 'error' ? 'Retry' : 'Post'}
             </button>
         </footer>
+    );
+}
+
+/**
+ * What the author may want to know before pressing Post: that the agent is still writing comments, and how many kept
+ * comments they have not had on screen yet, by the page's what-is-new tracking. Post is never blocked by either.
+ */
+function BeforePosting({ comments }: { comments: AnnotateComment[] }) {
+    const { busy } = useStatus();
+    const unseen = useUnseen();
+    const unopened = comments.filter((comment) => unseen.has(comment.key)).length;
+    if (!busy && unopened === 0) return null;
+    return (
+        <span className="submit-detail" role="status">
+            {busy && 'The agent is still writing comments. '}
+            {unopened > 0 && `${plural(unopened, 'comment')} not opened yet.`}
+        </span>
     );
 }
 

@@ -333,6 +333,28 @@ describe('posting', () => {
         expect(posted).toEqual([{ type: 'annotations.post' }]);
     });
 
+    it('before posting, says the agent is still writing and how many comments are not opened yet, and Post asks nothing more', async () => {
+        renderAnnotate(
+            { annotations: [annotation('a1', 'why', 2), annotation('a2', 'why', 3)] },
+            {
+                agent: { mode: 'push', working: true, queued: 0 },
+                activity: [
+                    { id: 2, at: NOW, title: 'Drafted a comment', ref: 'annotation:a2' },
+                    { id: 1, at: NOW, title: 'Drafted a comment', ref: 'annotation:a1' }
+                ]
+            }
+        );
+        expect(screen.getByText(/to keep their inboxes quiet/)).toBeInTheDocument();
+        expect(screen.getByText('The agent is still writing comments. 2 comments not opened yet.')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+        expect(posted).toEqual([{ type: 'annotations.post' }]);
+    });
+
+    it('says nothing more before posting once the agent is done and every comment has been opened', () => {
+        renderAnnotate({ annotations: [annotation('a1', 'why', 2)] });
+        expect(screen.queryByText(/still writing|not opened yet/)).not.toBeInTheDocument();
+    });
+
     it('counts a comment posted but not resolved as failed, so Retry resolves it', () => {
         renderAnnotate({
             annotate: {
