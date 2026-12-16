@@ -10,7 +10,7 @@ import { App } from '../App';
 import { CodeViewer, type LineSelection } from '../code/CodeViewer';
 import { rangeFromOffsets } from '../comments/selection';
 import { writeSetting } from '../local';
-import { editorLink } from './Readthrough';
+import { editorLink, UNDO_MS } from './Readthrough';
 import { forgetPlaces } from './readScroll';
 
 const SEND_PATCH = `diff --git a/src/send.ts b/src/send.ts
@@ -1180,11 +1180,22 @@ describe('reading and commenting', () => {
         await userEvent.click(shown.getByRole('button', { name: 'Edit' }));
         typeInto(shown.getByRole('textbox', { name: 'Edit the comment' }), 'Split it in two');
         await userEvent.click(shown.getByRole('button', { name: 'Save' }));
-        await userEvent.click(shown.getByRole('button', { name: 'Delete' }));
         expect(posted).toEqual([
-            { type: 'note.save', id: 'N-1', anchor: { file: 'src/send.ts', side: 'new' }, text: 'Split it in two' },
-            { type: 'note.delete', id: 'N-1' }
+            { type: 'note.save', id: 'N-1', anchor: { file: 'src/send.ts', side: 'new' }, text: 'Split it in two' }
         ]);
+        vi.useFakeTimers();
+        // Delete waits a few seconds, in which Undo brings the comment back and nothing is sent.
+        fireEvent.click(shown.getByRole('button', { name: 'Delete' }));
+        expect(shown.getByRole('status')).toHaveTextContent('Comment deleted.');
+        fireEvent.click(shown.getByRole('button', { name: 'Undo' }));
+        act(() => vi.advanceTimersByTime(UNDO_MS));
+        expect(shown.getByText('Split it')).toBeInTheDocument();
+        expect(posted).toHaveLength(1);
+        fireEvent.click(shown.getByRole('button', { name: 'Delete' }));
+        act(() => vi.advanceTimersByTime(UNDO_MS - 1));
+        expect(posted).toHaveLength(1);
+        act(() => vi.advanceTimersByTime(1));
+        expect(posted.at(-1)).toEqual({ type: 'note.delete', id: 'N-1' });
     });
 
     it('comments on every line a selection spans, and on a repeat example for every place unless only here', async () => {

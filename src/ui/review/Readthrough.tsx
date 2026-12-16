@@ -2,7 +2,17 @@ import { diffArrays } from 'diff';
 import clamp from 'lodash/clamp';
 import groupBy from 'lodash/groupBy';
 import sortBy from 'lodash/sortBy';
-import { memo, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import {
+    memo,
+    type ReactNode,
+    useCallback,
+    useEffect,
+    useId,
+    useMemo,
+    useRef,
+    useState,
+    useSyncExternalStore
+} from 'react';
 import { flushSync } from 'react-dom';
 import { describeAnchor } from '../../shared/anchors';
 import type { ContextBlock } from '../../shared/questions';
@@ -429,9 +439,58 @@ function SelectionBar({
     );
 }
 
+/** How long a deleted comment can be brought back before the delete is sent. */
+export const UNDO_MS = 6000;
+
+/**
+ * The reviewer's comments deleted but not sent as deleted yet, by id, each with its timer and the send it waits on. They
+ * live outside any component, so a delete still goes once the page or tab it was made on is left.
+ * ponytail: a reload inside the undo window keeps the comment, since the send waits in this page; send on `pagehide`
+ * with `keepalive` through the API if that bites.
+ */
+const pendingDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>; commit: () => void }>();
+const deleteListeners = new Set<() => void>();
+
+/** Tell every card watching a pending delete that the pending deletes changed. */
+function deletesChanged(): void {
+    for (const listener of deleteListeners) listener();
+}
+
+/** Delete comment `id` after `UNDO_MS` with `commit`, unless it is undone first. */
+function deleteLater(id: string, commit: () => void): void {
+    const run = () => {
+        pendingDeletes.delete(id);
+        deletesChanged();
+        commit();
+    };
+    pendingDeletes.set(id, { timer: setTimeout(run, UNDO_MS), commit: run });
+    deletesChanged();
+}
+
+/** Bring back comment `id`, deleted but not sent as deleted yet. */
+function undoDelete(id: string): void {
+    const pending = pendingDeletes.get(id);
+    if (!pending) return;
+    clearTimeout(pending.timer);
+    pendingDeletes.delete(id);
+    deletesChanged();
+}
+
+/** Whether comment `id` is deleted and waiting out its undo window. */
+function usePendingDelete(id: string): boolean {
+    return useSyncExternalStore(
+        (listener) => {
+            deleteListeners.add(listener);
+            return () => deleteListeners.delete(listener);
+        },
+        () => pendingDeletes.has(id)
+    );
+}
+
 /**
  * One of the reviewer's comments, under the line it is on, rendered as Bitbucket will post it. While the round takes
- * changes and the comment is not posted, Edit rewrites it in place and Delete removes it.
+ * changes and the comment is not posted, Edit rewrites it in place and Delete removes it, after a few seconds in which
+ * Undo brings it back.
  */
 function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
     const { send } = useActions();
@@ -441,7 +500,17 @@ function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
     const [editing, setEditing] = useState(() => text !== note.text);
     const id = useId();
     const { round } = reading;
+    const deleted = usePendingDelete(note.id);
     const canEdit = reading.editable && !round.postedAt && round.posts[`note:${note.id}`]?.id === undefined;
+    if (deleted)
+        return (
+            <div className="piece-note is-deleted row" role="status">
+                <span className="small muted">Comment deleted.</span>
+                <button type="button" className="button-link small" onClick={() => undoDelete(note.id)}>
+                    Undo
+                </button>
+            </div>
+        );
     const save = () =>
         quietly(
             track(send({ type: 'note.save', id: note.id, ...(note.anchor ? { anchor: note.anchor } : {}), text })).then(() => {
@@ -492,7 +561,7 @@ function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
                         type="button"
                         className="button-link small"
                         disabled={busy}
-                        onClick={() => quietly(track(send({ type: 'note.delete', id: note.id })))}
+                        onClick={() => deleteLater(note.id, () => quietly(send({ type: 'note.delete', id: note.id })))}
                     >
                         Delete
                     </button>

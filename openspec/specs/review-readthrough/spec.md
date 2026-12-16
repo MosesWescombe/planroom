@@ -328,7 +328,7 @@ While no field or dialog has the keys, the left and right arrows SHALL turn to t
 
 ### Requirement: The reviewer can comment on a line or a range
 
-The reviewer SHALL be able to select code in a piece, with the mouse or with Shift and the arrow keys, Home or End, or pick lines by clicking a line number and Shift-clicking another for a range, and write a comment under them. A line number SHALL show a small plus while its line is hovered. The comment SHALL be on every whole line the selection touches. A comment not added yet SHALL be kept in this browser for those lines, so it comes back when the reviewer picks them again or reloads, and Escape or Cancel SHALL ask before throwing typed text away. A comment, finding or question under a line SHALL show in the page's font, wrap to the width of the code's window and stay in view while the code scrolls sideways, and a comment SHALL render as Bitbucket will post it. On the example of a repeated edit the comment SHALL cover every place of the repeat unless the reviewer ticks "only here", which makes it about that place alone.
+The reviewer SHALL be able to select code in a piece, with the mouse or with Shift and the arrow keys, Home or End, or pick lines by clicking a line number and Shift-clicking another for a range, and write a comment under them. A line number SHALL show a small plus while its line is hovered. The comment SHALL be on every whole line the selection touches. A comment not added yet SHALL be kept in this browser for those lines, so it comes back when the reviewer picks them again or reloads, and Escape or Cancel SHALL ask before throwing typed text away. Deleting one of their own comments SHALL leave an Undo in its place for a few seconds, and only then SHALL the comment be deleted. A comment, finding or question under a line SHALL show in the page's font, wrap to the width of the code's window and stay in view while the code scrolls sideways, and a comment SHALL render as Bitbucket will post it. On the example of a repeated edit the comment SHALL cover every place of the repeat unless the reviewer ticks "only here", which makes it about that place alone.
 
 #### Scenario: Comment on a line
 
@@ -349,6 +349,11 @@ The reviewer SHALL be able to select code in a piece, with the mouse or with Shi
 
 - **WHEN** the reviewer types a comment on line 8, reloads the page and picks line 8 again
 - **THEN** the comment box holds what they typed, and Escape asks before discarding it
+
+#### Scenario: Undo a delete
+
+- **WHEN** the reviewer deletes their comment under line 8 and presses Undo within a few seconds
+- **THEN** the comment stays, and nothing is deleted
 
 #### Scenario: Select a range
 
