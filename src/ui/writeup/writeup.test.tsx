@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Revision } from '../../shared/revisions';
 import { revisionMeta } from '../../shared/revisions';
 import { blockRecord, commentThread, NOW, questionRecord, sectionRecord } from '../../test/fixtures';
@@ -124,6 +124,40 @@ describe('the write-up', () => {
         const strip = screen.getByRole('navigation', { name: 'Review progress' });
         expect(strip).toHaveTextContent('1/1');
         expect(within(strip).getByRole('link', { name: '§1 Limits by plan, reviewed' })).toBeInTheDocument();
+    });
+
+    it('contents: the entry for the section being read is marked current as the page scrolls', () => {
+        const observers: FakeObserver[] = [];
+        /** Records what it observes and lets the test say which elements cross the top band. */
+        class FakeObserver {
+            readonly targets: Element[] = [];
+            constructor(readonly callback: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+                observers.push(this);
+            }
+            observe(target: Element) {
+                this.targets.push(target);
+            }
+            disconnect() {}
+        }
+        vi.stubGlobal('IntersectionObserver', FakeObserver);
+        const view = writeupView();
+        view.sections.s5 = sectionRecord('s5', 2, [], { title: 'Rollout' });
+        renderWith(storeWith(view), <Writeup />, 'writeup');
+        const contents = screen.getByRole('navigation', { name: 'Contents' });
+        const entry = (name: RegExp) => within(contents).getByRole('link', { name });
+        expect(entry(/Limits by plan/)).not.toHaveAttribute('aria-current');
+        const spy = defined(observers.find((observer) => observer.targets.some((target) => target.id === 'section-s5')));
+        const cross = (id: string, isIntersecting: boolean) =>
+            act(() => spy.callback([{ target: instance(document.getElementById(id), HTMLElement), isIntersecting }]));
+        cross('section-s4', true);
+        expect(entry(/Limits by plan/)).toHaveAttribute('aria-current', 'true');
+        cross('section-s5', true);
+        expect(entry(/Limits by plan/)).toHaveAttribute('aria-current', 'true');
+        cross('section-s4', false);
+        expect(entry(/Rollout/)).toHaveAttribute('aria-current', 'true');
+        expect(entry(/Limits by plan/)).not.toHaveAttribute('aria-current');
+        cross('section-s5', false);
+        expect(entry(/Rollout/)).toHaveAttribute('aria-current', 'true');
     });
 
     it('ticking the review box tells the agent', async () => {

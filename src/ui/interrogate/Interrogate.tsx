@@ -22,6 +22,7 @@ import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
 import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy, useUiState } from '../ui';
+import { useScrollSpy } from '../writeup/scrollSpy';
 import { DisabledReason, UnsavableDrafts, useGateDrafts, withDrafts } from './Gate';
 import { QuestionCard } from './QuestionCard';
 import { railSections } from './railSections';
@@ -182,6 +183,7 @@ export const Navigator = memo(function Navigator({ scope = null }: { scope?: Que
     const progress = useSelector((view) => groupProgress(view, scope), deepEqual);
     const { setDrawer } = useActions();
     const reducedMotion = useReducedMotion();
+    const reading = useScrollSpy(progress.groups.map((group) => groupAnchor(group.path)));
     const percent = progress.total ? Math.round((progress.resolved / progress.total) * 100) : 0;
     return (
         <nav className="rail" aria-label="Question navigator">
@@ -211,6 +213,7 @@ export const Navigator = memo(function Navigator({ scope = null }: { scope?: Que
                             key={group.path}
                             className="nav-item"
                             href={`#${groupAnchor(group.path)}`}
+                            aria-current={reading === groupAnchor(group.path) ? 'true' : undefined}
                             onClick={(event) => {
                                 event.preventDefault();
                                 setDrawer(undefined);
@@ -272,7 +275,7 @@ const NavigatorStrip = memo(function NavigatorStrip({ scope }: { scope: Question
 });
 
 /** A group's heading, name and counts of its open, answered and closed questions, leaving info cards out. */
-function GroupHeader({ path, heading, name, ids }: { path: string; heading: string; name: string; ids: string[] }) {
+function GroupHeader({ heading, name, ids }: { heading: string; name: string; ids: string[] }) {
     const counts = useSelector((view) => {
         const statuses = ids.flatMap((id) => {
             const question = view.questions[id];
@@ -290,7 +293,7 @@ function GroupHeader({ path, heading, name, ids }: { path: string; heading: stri
         counts.closed && `${counts.closed} closed`
     ].filter(Boolean);
     return (
-        <div id={groupAnchor(path)} className="group-header" data-scroll-anchor>
+        <div className="group-header" data-scroll-anchor>
             <div className="group-title">
                 {/* A group with no subgroup is its own heading: the eyebrow would only repeat its name. */}
                 {heading.toLowerCase() !== name.toLowerCase() && <span className="eyebrow">{heading}</span>}
@@ -570,8 +573,8 @@ export function QuestionGroups({ scope }: { scope: QuestionScope }) {
     return (
         <>
             {groups.map((group) => (
-                <section key={group.path} className="question-group" aria-label={group.name}>
-                    <GroupHeader {...group} />
+                <section key={group.path} id={groupAnchor(group.path)} className="question-group" aria-label={group.name}>
+                    <GroupHeader heading={group.heading} name={group.name} ids={group.ids} />
                     {group.ids.map((id) => (
                         <QuestionCard key={id} id={id} />
                     ))}

@@ -228,6 +228,16 @@ changes within each changed block.
 - **WHEN** the user diffs revision 3 against revision 4
 - **THEN** the page lists §4's bar chart as changed, with the Enterprise row's old and new values marked
 
+### Requirement: The contents follow the reading
+
+The write-up's contents rail SHALL mark the section being read as current, following the page as it scrolls, and keep
+the last one marked while no section heads the screen.
+
+#### Scenario: Scrolling into the next section
+
+- **WHEN** the user scrolls from §1 until §2 reaches the top of the screen
+- **THEN** the contents mark §2 as current instead of §1
+
 ### Requirement: The submit gate lists what still needs the user
 
 The submit bar SHALL count unreviewed sections, unconfirmed assumptions, open comments and unresolved questions. The

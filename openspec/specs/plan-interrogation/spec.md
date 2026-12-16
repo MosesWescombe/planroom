@@ -109,6 +109,8 @@ and offer keeping this answer or changing the other question; the choice SHALL b
 The agent SHALL be able to close a question with a reason or merge it into another. Closed and merged cards SHALL
 collapse to show the reason or the target, and the user SHALL be able to reopen either, which returns it to `open` and
 notifies the agent. The user SHALL be able to suggest a new question, which is sent to the agent to add or decline.
+The suggestion's text SHALL be kept in the browser until it is sent, and closing the box with text in it SHALL ask
+first.
 
 #### Scenario: Closed by agent
 
@@ -123,7 +125,8 @@ notifies the agent. The user SHALL be able to suggest a new question, which is s
 ### Requirement: Progress is shown per group
 
 The navigator SHALL group questions by their group path and show resolved over total per group and overall, where
-resolved means answered, closed or merged. Selecting a group SHALL scroll to it.
+resolved means answered, closed or merged. Selecting a group SHALL scroll to it, without animation when the user
+prefers reduced motion, and the group being read SHALL be marked current in the navigator as the page scrolls.
 
 #### Scenario: Group counts
 
