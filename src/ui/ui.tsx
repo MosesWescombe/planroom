@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { type Handoff, type PageInput, postEvent, RequestError } from './api';
+import { useReducedMotion } from './hooks';
 import { readSetting, writeSetting } from './local';
 import { useStore } from './store';
 
@@ -126,8 +127,8 @@ function tabFor(target: Target): Tab | undefined {
     return TABS.find((tab) => target === `tab:${tab}`);
 }
 
-/** Scroll an element into view and focus it, once a tab switch has rendered. */
-function reveal(id: string): void {
+/** Scroll an element into view and focus it, once a tab switch has rendered; `still` jumps there with no animation. */
+function reveal(id: string, still: boolean): void {
     // Wait for a tab switch to render, then bring the element into view and focus it for keyboard users.
     window.requestAnimationFrame(() => {
         const element = document.getElementById(id);
@@ -138,7 +139,7 @@ function reveal(id: string): void {
         // So does a link to anything inside a fold, such as a dropped comment or a file in a folded folder.
         for (let outer = element.parentElement?.closest('details'); outer; outer = outer.parentElement?.closest('details'))
             outer.open = true;
-        element.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+        element.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' });
         if (!element.hasAttribute('tabindex')) element.setAttribute('tabindex', '-1');
         element.focus?.({ preventScroll: true });
     });
@@ -169,6 +170,9 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
     const [page, setPage] = useState(opened.page);
     const [notices, setNotices] = useState<Notice[]>([]);
     const noticeId = useRef(0);
+    // Read when a link is followed, so the actions stay stable while the preference can still change.
+    const reducedMotion = useRef(false);
+    reducedMotion.current = useReducedMotion();
 
     const settled = useRef(false);
     useEffect(() => {
@@ -242,7 +246,7 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
                     if (target.startsWith('page:')) setPage(target.slice(5));
                     setDrawer(undefined);
                 }
-                reveal(elementIdFor(target));
+                reveal(elementIdFor(target), reducedMotion.current);
             },
             send: async (request) => {
                 try {

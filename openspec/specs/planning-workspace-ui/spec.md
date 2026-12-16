@@ -107,3 +107,22 @@ with no horizontal page scroll and touch targets of at least 44 pixels.
 
 - **WHEN** the page is 390 pixels wide
 - **THEN** question cards fill the width, the navigator and panel open as drawers, and nothing scrolls sideways
+
+### Requirement: The page works from the keyboard
+
+The first Tab stop SHALL be a "Skip to content" link that moves focus to the open tab's main column. Opening a drawer on
+a narrow screen SHALL move focus into it and make the page around it inert, and closing it SHALL return focus to the
+toggle that opened it. Escape SHALL close only the innermost layer: a dialog over a drawer closes before the drawer. A
+dialog SHALL start focus on the control it marks as its main one, else its close button. A locked phase tab SHALL stay
+reachable by Tab, so its reason can be read, without opening. The side panel's tabs SHALL be one Tab stop that the arrow
+keys, Home and End move between.
+
+#### Scenario: Escape in a dialog opened from the drawer
+
+- **WHEN** the navigator drawer is open, the user opens Settings from it and presses Escape
+- **THEN** Settings closes, the drawer stays open, and a second Escape closes the drawer and returns focus to its toggle
+
+#### Scenario: Skipping the top row
+
+- **WHEN** the user presses Tab once on a fresh page and then Enter
+- **THEN** focus moves to the main column, past the top row and the navigator

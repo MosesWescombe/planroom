@@ -48,11 +48,15 @@ describe('connection status', () => {
 });
 
 describe('phase tabs', () => {
-    it('write-up locked: the tab is disabled and reads "After phase 2"', () => {
+    it('write-up locked: the tab reads "After phase 2", stays a Tab stop for its reason, and does not open', () => {
         renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
         const tab = screen.getByRole('button', { name: /Write-up/ });
-        expect(tab).toBeDisabled();
-        expect(tab).toHaveTextContent('After phase 2');
+        expect(tab).not.toBeDisabled();
+        expect(tab).toHaveAttribute('aria-disabled', 'true');
+        expect(tab).toHaveAccessibleName(/After phase 2/);
+        fireEvent.click(tab);
+        expect(tab).not.toHaveAttribute('aria-current');
+        expect(screen.getByRole('button', { name: /Interrogate/ })).toHaveAttribute('aria-current', 'page');
     });
 
     it('one top row: four phases, then status and settings; the brand and the change id head the rail', () => {
@@ -103,7 +107,7 @@ describe('phase tabs', () => {
         const store = storeWith(view);
         renderApp(store);
         expect(screen.getByRole('button', { name: /Interrogate/ })).toHaveTextContent('Explore · 0 of 2 resolved');
-        expect(screen.getByRole('button', { name: /Directions/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Directions/ })).toHaveAttribute('aria-disabled', 'true');
         expect(screen.queryByRole('navigation', { name: 'Directions' })).toBeNull();
 
         act(() => store.apply([{ field: 'questions', id: 'Q-3', value: offer(['redis', 'gateway']) }]));
@@ -362,6 +366,66 @@ describe('side panel', () => {
         expect(screen.getByLabelText('Page width')).toHaveValue('wide');
         expect(document.documentElement.dataset.width).toBe('wide');
         delete document.documentElement.dataset.width;
+    });
+});
+
+describe('keyboard and focus', () => {
+    it('skip link: the first Tab stop, it moves focus to the main column', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        const skip = screen.getByRole('link', { name: 'Skip to content' });
+        expect(document.querySelector('.app a, .app button')).toBe(skip);
+        fireEvent.click(skip);
+        expect(document.activeElement).toBe(document.getElementById('main'));
+    });
+
+    it('a drawer takes focus, makes the page around it inert, and gives focus back to its toggle on Escape', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        const toggle = screen.getByRole('button', { name: 'Open side panel' });
+        toggle.focus();
+        fireEvent.click(toggle);
+        const panel = screen.getByRole('complementary', { name: 'Side panel' });
+        expect(panel.contains(document.activeElement)).toBe(true);
+        expect(instance(document.querySelector('.topbar'), HTMLElement).inert).toBe(true);
+        expect(instance(document.getElementById('main'), HTMLElement).inert).toBe(true);
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(document.querySelector('.app')).toHaveAttribute('data-drawer', 'none');
+        expect(instance(document.querySelector('.topbar'), HTMLElement).inert).toBe(false);
+        expect(document.activeElement).toBe(toggle);
+    });
+
+    it('Escape in a dialog opened from a drawer closes only the dialog', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+        expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
+        expect(document.querySelector('.app')).toHaveAttribute('data-drawer', 'nav');
+    });
+
+    it('side panel tabs: one Tab stop, the arrow keys move between them', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        const activity = screen.getByRole('tab', { name: 'Activity' });
+        expect(activity).toHaveAttribute('tabindex', '0');
+        expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('tabindex', '-1');
+        activity.focus();
+        fireEvent.keyDown(activity, { key: 'ArrowRight' });
+        const comments = screen.getByRole('tab', { name: /Comments/ });
+        expect(comments).toHaveAttribute('aria-selected', 'true');
+        expect(document.activeElement).toBe(comments);
+        fireEvent.keyDown(comments, { key: 'Home' });
+        expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('dialog buttons say they open a dialog, and a dialog can start focus on its main control', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        const settings = screen.getByRole('button', { name: 'Settings' });
+        expect(settings).toHaveAttribute('aria-haspopup', 'dialog');
+        expect(settings).toHaveAttribute('title', 'Settings');
+        const exporter = screen.getByRole('button', { name: 'Export' });
+        expect(exporter).toHaveAttribute('aria-haspopup', 'dialog');
+        fireEvent.click(exporter);
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'PDF' }));
     });
 });
 

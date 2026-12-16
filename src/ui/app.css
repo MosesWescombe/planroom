@@ -68,7 +68,8 @@ button {
     cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
     cursor: not-allowed;
 }
 
@@ -120,6 +121,25 @@ p {
     clip: rect(0 0 0 0);
     white-space: nowrap;
     border: 0;
+}
+
+/* The first Tab stop: hidden until it has focus, then shown over the top left corner. */
+.skip-link {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 100;
+    padding: 8px 14px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 600;
+    text-decoration: none;
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
 }
 
 .muted {
@@ -233,6 +253,18 @@ p {
 
 .button-primary:disabled,
 .button-inverse:disabled {
+    background: var(--line);
+    color: var(--muted);
+}
+
+/* A button that ends or deletes something for good, such as End session. */
+.button-danger {
+    border: none;
+    background: var(--danger, #b3261e);
+    color: var(--danger-ink, #fffefb);
+}
+
+.button-danger:disabled {
     background: var(--line);
     color: var(--muted);
 }
@@ -753,7 +785,7 @@ input[type="checkbox"] {
     color: var(--ink);
 }
 
-.phase-tab:disabled .phase-title {
+.phase-tab[aria-disabled="true"] .phase-title {
     color: var(--ink-2);
 }
 

@@ -335,7 +335,14 @@ export function SettingsButton() {
     const sendKey = useSendKey();
     return (
         <>
-            <button type="button" className="icon-button" aria-label="Settings" onClick={() => setOpen(true)}>
+            <button
+                type="button"
+                className="icon-button"
+                aria-label="Settings"
+                title="Settings"
+                aria-haspopup="dialog"
+                onClick={() => setOpen(true)}
+            >
                 <SettingsIcon />
             </button>
             {open && (

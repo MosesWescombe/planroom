@@ -118,8 +118,10 @@ export function PhaseTabs() {
                     type="button"
                     className="phase-tab"
                     aria-current={tab === item.id ? 'page' : undefined}
-                    disabled={!item.unlocked}
+                    // Not `disabled`: a locked tab stays a Tab stop, so its name says what unlocks it.
+                    aria-disabled={!item.unlocked || undefined}
                     onClick={() => {
+                        if (!item.unlocked) return;
                         setTab(item.id);
                         if (item.id === 'proposal') setPanelTab('review');
                     }}

@@ -392,7 +392,7 @@ export function SidePanel() {
                     type="button"
                     className="icon-button"
                     aria-label="Expand side panel"
-                    title="Expand panel"
+                    title="Expand side panel"
                     onClick={() => setPanelCollapsed(false)}
                 >
                     <PanelIcon open={false} />
@@ -429,6 +429,25 @@ export function SidePanel() {
     }
 
     const labels: Record<PanelTab, string> = { review: 'Review', activity: 'Activity', comments: 'Comments' };
+    // The tabs are one Tab stop; the arrow keys, Home and End move between them, as the ARIA tabs pattern has it.
+    const onTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const at = tabsShown.indexOf(current);
+        const to =
+            event.key === 'ArrowRight'
+                ? (at + 1) % tabsShown.length
+                : event.key === 'ArrowLeft'
+                  ? (at - 1 + tabsShown.length) % tabsShown.length
+                  : event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? tabsShown.length - 1
+                      : -1;
+        const next = tabsShown[to];
+        if (!next) return;
+        event.preventDefault();
+        setPanelTab(next);
+        event.currentTarget.querySelector<HTMLElement>(`#panel-tab-${next}`)?.focus();
+    };
     // Its threads and messages are no text to comment on: they have replies of their own.
     return (
         <aside data-no-comment className="panel" aria-label="Side panel" style={narrow ? undefined : { width }}>
@@ -436,7 +455,7 @@ export function SidePanel() {
                 <ResizeHandle label="Resize side panel" edge="left" size={PANEL_SIZE} width={width} setWidth={setWidth} />
             )}
             <div className="panel-head">
-                <div role="tablist" aria-label="Side panel" className="panel-tabs">
+                <div role="tablist" aria-label="Side panel" className="panel-tabs" onKeyDown={onTabKey}>
                     {tabsShown.map((id) => (
                         <button
                             key={id}
@@ -445,6 +464,7 @@ export function SidePanel() {
                             id={`panel-tab-${id}`}
                             aria-selected={current === id}
                             aria-controls="panel-body"
+                            tabIndex={current === id ? 0 : -1}
                             className="panel-tab"
                             onClick={() => setPanelTab(id)}
                         >
@@ -457,7 +477,7 @@ export function SidePanel() {
                     type="button"
                     className="icon-button wide-only"
                     aria-label="Collapse side panel"
-                    title="Collapse panel"
+                    title="Collapse side panel"
                     onClick={() => setPanelCollapsed(true)}
                 >
                     <PanelIcon open />

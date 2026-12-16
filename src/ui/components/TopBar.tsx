@@ -69,7 +69,14 @@ function ExportButton() {
     };
     return (
         <>
-            <button type="button" className="icon-button" aria-label="Export" title="Export" onClick={() => setOpen(true)}>
+            <button
+                type="button"
+                className="icon-button"
+                aria-label="Export"
+                title="Export"
+                aria-haspopup="dialog"
+                onClick={() => setOpen(true)}
+            >
                 <DownloadIcon />
             </button>
             {open && (
@@ -83,7 +90,7 @@ function ExportButton() {
                         <button type="button" className="button-secondary" onClick={html}>
                             HTML
                         </button>
-                        <button type="button" className="button-primary" onClick={pdf}>
+                        <button type="button" className="button-primary" data-autofocus onClick={pdf}>
                             PDF
                         </button>
                     </div>
