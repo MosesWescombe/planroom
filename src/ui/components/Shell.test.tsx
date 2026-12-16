@@ -578,6 +578,17 @@ describe('activity feed', () => {
         expect(screen.getByRole('tab', { name: /^Comments\s*1\s*unread$/ })).toBeInTheDocument();
     });
 
+    it('a published deck stands out under its own title, not as a new question', () => {
+        const activity: ActivityEntry[] = [
+            { id: 1, at: NOW, title: 'Published Trade-offs', detail: '1 slide', ref: 'tab:walkthrough', kind: 'deck' }
+        ];
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] }, { activity })));
+        const panel = within(screen.getByRole('complementary', { name: 'Side panel' }));
+        expect(panel.getByText('Published Trade-offs')).toHaveClass('activity-eyebrow');
+        expect(panel.getByText('1 slide')).toBeInTheDocument();
+        expect(panel.queryByText(/New question/)).toBeNull();
+    });
+
     it('a screen reader hears agent replies and new changes as they arrive', () => {
         const store = storeWith(
             makeView({ questions: [questionRecord('Q-3')], threads: [commentThread('C-1', 'question:Q-3')] })

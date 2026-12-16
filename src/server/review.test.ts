@@ -361,6 +361,19 @@ describe('the deck', () => {
         expect((await emit([{ type: 'deck.publish' }])).isError).toBe(false);
         expect(chapters()).toEqual(['why', 'how', 'touches', 'tradeoffs']);
         expect((await emit([{ type: 'deck.publish' }])).body.issues[0].message).toMatch(/already published/);
+        // The feed tells each part apart from a new question, and counts its slides in words.
+        const published = session()
+            .view()
+            .activity.filter((entry) => entry.title.startsWith('Published'));
+        expect(published.map(({ title, detail, kind, ref }) => ({ title, detail, kind, ref }))).toEqual([
+            { title: 'Published Trade-offs', detail: '1 slide', kind: 'deck', ref: 'tab:walkthrough' },
+            {
+                title: 'Published the walkthrough',
+                detail: '3 slides, up to What it might impact',
+                kind: 'deck',
+                ref: 'tab:walkthrough'
+            }
+        ]);
     });
 
     it('changes, adds and reorders published slides and their blocks, marking each until the reviewer sees it', async () => {

@@ -2,6 +2,7 @@ import upperFirst from 'lodash/upperFirst';
 import { memo, useMemo, useRef, useState } from 'react';
 import { describeAnchor } from '../../shared/anchors';
 import { openComments, RESOLVED, type ThreadScope, threadScope } from '../../shared/derive';
+import type { QuestionStatus } from '../../shared/questions';
 import type { ActivityEntry } from '../../shared/view';
 import { useStatus } from '../agentStatus';
 import { useCanSend } from '../connection';
@@ -75,16 +76,27 @@ function When({ entry, now }: EntryProps) {
     );
 }
 
-/** A question the agent added: a card while it waits for an answer, a quiet line once resolved. */
+/** How a resolved question's status reads in the feed, in the words its card's badge uses. */
+const RESOLVED_WORDS: Partial<Record<QuestionStatus, string>> = { answered: 'answered', closed: 'closed', merged: 'merged' };
+
+/**
+ * A question the agent added: a card while it waits for an answer, a quiet line once resolved. A review's deck or
+ * read-through opening for reading stands out the same way, under its own title.
+ */
 function QuestionEntry({ entry, now }: EntryProps) {
     const status = useSelector((view) => (entry.ref ? view.questions[entry.ref]?.status : undefined));
     const resolved = status !== undefined && RESOLVED.has(status);
+    const deck = entry.kind === 'deck';
     return (
         <li className={`activity-question${resolved ? ' is-resolved' : ''}`}>
             <RefLink refId={entry.ref}>
                 <span className="activity-head">
                     <span className="activity-eyebrow">
-                        {resolved ? `${entry.title} · ${status}` : `New question · ${entry.ref ?? entry.title}`}
+                        {deck
+                            ? entry.title
+                            : resolved
+                              ? `${entry.title} · ${RESOLVED_WORDS[status] ?? status}`
+                              : `New question · ${entry.ref ?? entry.title}`}
                     </span>
                     <When entry={entry} now={now} />
                 </span>
@@ -185,7 +197,7 @@ const Activity = memo(function Activity() {
                     {feed.map((entry) =>
                         'stem' in entry ? (
                             <RunEntry key={`run-${entry.entries[0]?.id}`} run={entry} now={now} />
-                        ) : entry.kind === 'question' ? (
+                        ) : entry.kind === 'question' || entry.kind === 'deck' ? (
                             <QuestionEntry key={entry.id} entry={entry} now={now} />
                         ) : entry.kind === 'yours' ? (
                             <YoursEntry key={entry.id} entry={entry} now={now} />

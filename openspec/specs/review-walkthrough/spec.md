@@ -7,7 +7,7 @@ The Walkthrough tab of a review: a cohesive deck of slides the agent builds priv
 
 ### Requirement: Slides are staged and published in two parts
 
-The agent SHALL send each slide with `slide.upsert { id, chapter, order, title, blocks }` after the blocks it lists. Slides SHALL stay staged and invisible on the page until the agent publishes their part. The first `deck.publish` SHALL release Why, How it works and What it might impact at once. Trade-offs SHALL stay staged until the reviewer has sent their concerns on the impact map or skipped the walkthrough, and a second `deck.publish` SHALL then release it. A published part MAY still change, as the next requirement says.
+The agent SHALL send each slide with `slide.upsert { id, chapter, order, title, blocks }` after the blocks it lists. Slides SHALL stay staged and invisible on the page until the agent publishes their part. The first `deck.publish` SHALL release Why, How it works and What it might impact at once. Trade-offs SHALL stay staged until the reviewer has sent their concerns on the impact map or skipped the walkthrough, and a second `deck.publish` SHALL then release it. Each release SHALL stand out in the activity feed under its own title, such as "Published Trade-offs · 1 slide", linking to the walkthrough, never as a new question. A published part MAY still change, as the next requirement says.
 
 #### Scenario: Staged slides are not shown
 

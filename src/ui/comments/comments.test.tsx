@@ -327,7 +327,9 @@ describe('threads', () => {
         typeInto(screen.getByLabelText('Edit your message'), 'Please change the limit');
         await user.click(screen.getByRole('button', { name: 'Save' }));
         await waitFor(() =>
-            expect(posted).toEqual([{ type: 'thread.edit', threadId: 'C-1', messageId: 'C-1.1', text: 'Please change the limit' }])
+            expect(posted).toEqual([
+                { type: 'thread.edit', threadId: 'C-1', messageId: 'C-1.1', text: 'Please change the limit' }
+            ])
         );
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true);
         await user.click(screen.getByRole('button', { name: 'Delete' }));
@@ -336,7 +338,9 @@ describe('threads', () => {
         confirm.mockRestore();
 
         act(() =>
-            store.apply([{ field: 'agent', value: { mode: 'waiting', queued: 0, working: true, doing: 'replying', thread: 'C-1' } }])
+            store.apply([
+                { field: 'agent', value: { mode: 'waiting', queued: 0, working: true, doing: 'replying', thread: 'C-1' } }
+            ])
         );
         expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
         const replied = commentThread('C-1', 'section:s1', {
