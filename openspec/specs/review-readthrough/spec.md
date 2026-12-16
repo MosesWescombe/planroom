@@ -112,7 +112,7 @@ On a concept page and a test page alike, every piece of one file SHALL show in a
 
 ### Requirement: Each piece shows as it is now or as a diff
 
-Every piece SHALL be viewable in two ways, with a switch on each piece. *As it is now* SHALL show the code as it stands in the reviewed commit, highlight the line numbers that changed, show a marker where lines were removed, and show the code a change replaced, from a dot on its first line, or the lines a marker stands for, on click, as a code window highlighted and numbered as the lines were, in a box floating by the dot or marker that scrolls for long code and closes on Escape or a press outside it. *As a diff* SHALL show the familiar diff widened to the whole method or block. A code view setting of Auto, as it is now or as a diff SHALL choose the starting view: at Auto the agent picks per piece, a rewrite as it is now and a small tweak as a diff, and otherwise the setting fixes it for every piece. Auto SHALL be the starting setting.
+Every piece SHALL be viewable in two ways, with a switch on each piece. *As it is now* SHALL show the code as it stands in the reviewed commit, highlight the line numbers that changed, show a marker where lines were removed, and show the code a change replaced, from a dot on its first line, or the lines a marker stands for, on click, as a code window highlighted and numbered as the lines were, in a box floating by the dot or marker that scrolls for long code and closes on Escape or a press outside it. *As a diff* SHALL show the familiar diff widened to the whole method or block, each line numbered with its old and its new line number, a changed line marked with its sign, and the words that changed inside a changed line marked as well where the line pairs with the one it replaced. A Wrap button on every code window SHALL wrap long lines in every code window rather than scroll them sideways, remembered in this browser. A code view setting of Auto, as it is now or as a diff SHALL choose the starting view: at Auto the agent picks per piece, a rewrite as it is now and a small tweak as a diff, and otherwise the setting fixes it for every piece. Auto SHALL be the starting setting.
 
 #### Scenario: As it is now
 
@@ -128,6 +128,16 @@ Every piece SHALL be viewable in two ways, with a switch on each piece. *As it i
 
 - **WHEN** the reviewer switches a piece from as it is now to as a diff
 - **THEN** that piece shows as a diff and other pieces keep their views
+
+#### Scenario: Diff line numbers and changed words
+
+- **WHEN** the reviewer views a piece as a diff in which line 42 changed `3` to `policy.maxAttempts`
+- **THEN** the removed line shows its old number, the added line shows 42, and inside them only `3` and `policy.maxAttempts` are marked
+
+#### Scenario: Wrap long lines
+
+- **WHEN** the reviewer presses Wrap on a code window
+- **THEN** every code window wraps its long lines, and still does after a reload
 
 #### Scenario: Setting fixes the view
 
@@ -293,7 +303,7 @@ While no field or dialog has the keys, Page Down and Page Up SHALL bring the nex
 
 ### Requirement: The reviewer can comment on a line or a range
 
-The reviewer SHALL be able to select code in a piece, with the mouse or with Shift and the arrow keys, Home or End, and write a comment under it. The comment SHALL be on every whole line the selection touches. A comment, finding or question under a line SHALL show in the page's font, wrap to the width of the code's window and stay in view while the code scrolls sideways, and a comment SHALL render as Bitbucket will post it. On the example of a repeated edit the comment SHALL cover every place of the repeat unless the reviewer ticks "only here", which makes it about that place alone.
+The reviewer SHALL be able to select code in a piece, with the mouse or with Shift and the arrow keys, Home or End, or pick lines by clicking a line number and Shift-clicking another for a range, and write a comment under them. A line number SHALL show a small plus while its line is hovered. The comment SHALL be on every whole line the selection touches. A comment, finding or question under a line SHALL show in the page's font, wrap to the width of the code's window and stay in view while the code scrolls sideways, and a comment SHALL render as Bitbucket will post it. On the example of a repeated edit the comment SHALL cover every place of the repeat unless the reviewer ticks "only here", which makes it about that place alone.
 
 #### Scenario: Comment on a line
 
@@ -304,6 +314,11 @@ The reviewer SHALL be able to select code in a piece, with the mouse or with Shi
 
 - **WHEN** the reviewer's comment sits under a line wider than the code's window
 - **THEN** the comment wraps within the window and does not widen the code
+
+#### Scenario: Click a line number
+
+- **WHEN** the reviewer clicks the number of line 12, Shift-clicks the number of line 18 and writes a comment
+- **THEN** a comment covering lines 12 to 18 is queued
 
 #### Scenario: Select a range
 

@@ -126,12 +126,13 @@ change too, which agent review only needs. Your choice is kept as the next revie
 2. **Read-through.** Every changed line, one concept to a page in the order a reader needs, then the test pages, then
    a Housekeeping page for lock, generated and binary files and changes to spacing only. The server will not open it
    until every added and removed line is on a page. Each page opens with a plain summary, then each piece of code as it
-   is now (changed line numbers marked, what a line was in a popover, a marker where lines were removed) or as a diff.
+   is now (changed line numbers marked, what a line was in a popover, a marker where lines were removed) or as a diff
+   (old and new line numbers, the changed words marked); Wrap wraps long lines in every code window.
    A repeated edit shows one example and a line for each other place, flagging any that differs; moved code shows
    once, from where to where. Tests show as a title, pseudo code or the real code. Click a name to see everywhere it
    appears in the reviewed commit. Tick what you have read, or let a piece tick itself after 10 seconds on screen; the
-   side list shows how far you are on each page, and By file lists the pages each file is on. Click a line number or
-   drag across several to comment, or to ask Claude about them; its answer can add code to the page, marked as asked.
+   side list shows how far you are on each page, and By file lists the pages each file is on. Click a line number
+   (Shift-click another for a range) or drag across code to comment, or to ask Claude about it; its answer can add code to the page, marked as asked.
    Walk me through the code asks Claude for a code walk of a page: its code followed step by step in the order it runs,
    through the functions it calls, each step in plain words and pseudo code with the real code a switch away and a
    button to ask about it. Claude puts one up unasked where the flow is the point.

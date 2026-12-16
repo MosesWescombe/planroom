@@ -17,6 +17,8 @@ import { ChevronIcon } from '../components/icons';
 import { plural } from '../format';
 import { foldRanges, indentLevel } from './folding';
 import { highlightLines, type Token } from './highlight';
+import { diffWordSpans, markWords } from './wordDiff';
+import { setCodeWrap, useCodeWrap } from './wrap';
 
 /**
  * One line of the viewer: a diff line's kind (plain code is all context), its number in the new file
@@ -241,7 +243,8 @@ export function PseudoCode({ source, className, ...rest }: { source: string } & 
     );
 }
 
-const MARKERS: Partial<Record<CodeRow['kind'], string>> = { add: '+', remove: '−', hunk: '', gone: '' };
+/** The sign beside an added or removed line in the inline diff, after its old and new line numbers. */
+const SIGNS: Partial<Record<CodeRow['kind'], string>> = { add: '+', remove: '−' };
 
 /** The lines `rows` hold, as a selection: their new-side numbers, or their old-side ones when all were removed. */
 function selectionOf(rows: readonly CodeRow[]): LineSelection | undefined {
@@ -430,9 +433,12 @@ const COPY_LABELS: Record<CopyState, string> = { idle: 'Copy', copied: 'Copied',
  * side alone, or a diff as the code reads now, its added lines marked as in the diff, and the old code, what a change
  * replaced or the lines a marker stands for where lines were removed, in a code window floating from a dot on the
  * change's first line or from the marker. Folding follows indentation, so functions, blocks, objects and diff hunks
- * collapse under their first line. The page renders every line as text, so comments anchor in it like any other block. With `onSelect`, selecting code with the mouse, or with
+ * collapse under their first line. The inline diff numbers each line as its old and its new line, marks the words that
+ * changed inside a changed line, and every viewer wraps long lines while the Wrap setting is on. The page renders every
+ * line as text, so comments anchor in it like any other block. With `onSelect`, selecting code with the mouse, or with
  * Shift and the arrow keys, Home or End once the code has focus, picks the lines it touches and the code highlighted;
- * without Shift those keys move a drawn caret. With `onName`, clicking a name in the code reports it, and whether Ctrl
+ * without Shift those keys move a drawn caret. Clicking a line number picks its line, and Shift-clicking another picks
+ * the range between them. With `onName`, clicking a name in the code reports it, and whether Ctrl
  * or Cmd was held.
  */
 export function CodeViewer({
@@ -474,7 +480,14 @@ export function CodeViewer({
         const parsed = given ?? (format === 'code' ? plainRows(source, start) : parsePatch(source));
         return format === 'now' ? nowRows(parsed) : parsed;
     }, [given, source, format, start]);
-    const tokens = useMemo(() => highlightRows(rows, language), [rows, language]);
+    const tokens = useMemo(() => {
+        const highlighted = highlightRows(rows, language);
+        if (format !== 'diff') return highlighted;
+        // Inside a changed line, the words that changed from the line it replaced.
+        const words = diffWordSpans(rows);
+        return highlighted.map((line, index) => markWords(line, words[index]));
+    }, [rows, language, format]);
+    const wrap = useCodeWrap();
     const [view, setView] = useState<DiffView>('inline');
     const shown = useMemo(() => viewLines(rows, tokens, format === 'diff' ? view : 'inline'), [rows, tokens, view, format]);
     const folds = useMemo(
@@ -536,7 +549,44 @@ export function CodeViewer({
                   .filter(({ row }) => row.kind !== 'hunk' && row.kind !== 'gone')
                   .map(({ row }) => row.text)
                   .join('\n');
-    const lineLabel = (row: CodeRow) => (format === 'now' || view !== 'inline' ? row.number : (MARKERS[row.kind] ?? row.number));
+    // The inline diff numbers each line on both sides, as its old and its new line, with a sign for a changed one.
+    const bothSides = format === 'diff' && view === 'inline';
+    /** Clicking a line number picks that line; Shift-click picks every line from the last one clicked to this one. */
+    const lastClicked = useRef<number>(undefined);
+    const pickRows = (index: number, extend: boolean) => {
+        const root = rowsRef.current;
+        if (!root || !onSelect) return;
+        const from = extend && lastClicked.current !== undefined ? lastClicked.current : index;
+        if (!extend) lastClicked.current = index;
+        const [first, last] = [Math.min(from, index), Math.max(from, index)];
+        const picked = shown.slice(first, last + 1).filter(({ row }) => row.kind !== 'hunk' && row.kind !== 'gone');
+        const lines = selectionOf(picked.map(({ row }) => row));
+        const [start, end] = [root.querySelector(`[data-row="${first}"]`), root.querySelector(`[data-row="${last}"]`)];
+        if (!lines || !start || !end) return;
+        // The lines show selected as dragged code does, which also keeps the selection bar from closing on them.
+        window.getSelection()?.setBaseAndExtent(start, 0, end, end.childNodes.length);
+        const text = picked.map(({ row }) => row.text).join('\n');
+        const { top, left } = start.getBoundingClientRect();
+        onSelect(text.trim() ? { ...lines, text } : lines, { top, left, bottom: end.getBoundingClientRect().bottom });
+        drawCaret();
+    };
+    /** A line number, which picks its line where lines can be picked; nothing in a hunk header's place. */
+    const lineNumber = (number: number | undefined, index: number, row: CodeRow, className = 'line-number') =>
+        onSelect && row.kind !== 'hunk' && row.kind !== 'gone' ? (
+            // The keyboard picks lines with Shift and the arrow keys once the code has focus; this is the mouse's way.
+            // biome-ignore lint/a11y/useKeyWithClickEvents: as above
+            <span
+                className={`${className} is-pickable`}
+                title="Comment on this line, or Shift-click to pick a range"
+                // Keep any selection as it is until the click picks lines, rather than collapse or extend it natively.
+                onMouseDown={(event) => event.preventDefault()}
+                onClick={(event) => pickRows(index, event.shiftKey)}
+            >
+                {number}
+            </span>
+        ) : (
+            <span className={className}>{number}</span>
+        );
     // Read-only text has no caret to move, so the arrow keys, Home and End move the drawn one with `Selection.modify`,
     // and with Shift extend the selection. Keys pressed in a note's fields stay theirs.
     const moveCaret = (event: React.KeyboardEvent<HTMLDivElement>) => {
@@ -602,7 +652,17 @@ export function CodeViewer({
                             </button>
                         )}
                     </span>
-                    <span className="line-number">{lineLabel(row)}</span>
+                    {bothSides ? (
+                        <>
+                            {lineNumber(row.oldNumber, index, row, 'line-number is-old')}
+                            {lineNumber(row.number, index, row)}
+                            <span className="line-sign" aria-hidden="true">
+                                {SIGNS[row.kind]}
+                            </span>
+                        </>
+                    ) : (
+                        lineNumber(row.number, index, row)
+                    )}
                     {format === 'now' && row.was?.length ? (
                         <button
                             type="button"
@@ -672,7 +732,7 @@ export function CodeViewer({
     }
 
     return (
-        <div className={`code-viewer${format === 'now' ? ' is-now' : ''}`}>
+        <div className={`code-viewer${format === 'now' ? ' is-now' : ''}${wrap ? ' is-wrapped' : ''}`}>
             <div className="code-head">
                 {title && <span className="code-title">{title}</span>}
                 <span className="code-tools">
@@ -687,6 +747,15 @@ export function CodeViewer({
                             ))}
                         </span>
                     )}
+                    <button
+                        type="button"
+                        className="button-text"
+                        aria-pressed={wrap}
+                        title="Wrap long lines in every code window, remembered in this browser"
+                        onClick={() => setCodeWrap(!wrap)}
+                    >
+                        Wrap
+                    </button>
                     {folds.size > 0 && (
                         <button
                             type="button"

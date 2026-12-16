@@ -358,7 +358,7 @@ beforeEach(() => {
 afterEach(() => vi.useRealTimers());
 
 /** The rail's buttons by their text, leaving out its List by switch. */
-const railButtons = (rail: ReturnType<typeof within>) =>
+const railButtons = (rail: { getAllByRole: (role: 'button') => HTMLElement[] }) =>
     rail
         .getAllByRole('button')
         .filter((button) => !button.closest('.rail-switch'))
@@ -1059,6 +1059,21 @@ describe('reading and commenting', () => {
                 { type: 'read.tick', piece: 'send', read: true, how: 'auto' }
             ])
         );
+    });
+
+    it('picks a line for a comment from its line number, and a range with Shift-click', async () => {
+        render(<App store={storeWith(readView())} />);
+        const send = within(piece('src/send.ts:1-11'));
+        const number = async (text: string) =>
+            defined((await line(piece('src/send.ts:1-11'), text)).querySelector('.line-number'));
+        fireEvent.click(await number('policy.maxAttempts'));
+        expect(send.getByRole('toolbar', { name: 'Line 8 selected' })).toBeInTheDocument();
+        fireEvent.click(await number('policy: RetryPolicy'), { shiftKey: true });
+        expect(send.getByRole('toolbar', { name: 'Lines 3-8 selected' })).toBeInTheDocument();
+        await userEvent.click(send.getByRole('button', { name: 'Comment' }));
+        typeInto(send.getByRole('textbox', { name: 'Your comment on lines 3-8' }), 'One loop');
+        await userEvent.click(send.getByRole('button', { name: 'Add comment' }));
+        expect(posted[0]).toMatchObject({ anchor: { file: 'src/send.ts', side: 'new', start: 3, end: 8 } });
     });
 
     it('comments on a whole file from its header, and shows the comment under it', async () => {

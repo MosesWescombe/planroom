@@ -3675,6 +3675,83 @@ button.rail-strip-item {
     color: var(--agent-text);
 }
 
+/* The inline diff's old line number, then its new one, then the sign of a changed line. */
+.line-number.is-old {
+    margin-right: 4px;
+}
+
+.line-sign {
+    width: 14px;
+    text-align: center;
+    color: var(--muted);
+    user-select: none;
+}
+
+.code-line.is-add .line-sign {
+    color: var(--accent-text);
+}
+
+.code-line.is-remove .line-sign {
+    color: var(--agent-text);
+}
+
+/* A line number that picks its line for a comment: a small plus after the gutter while the line is hovered, as in a
+   code host's diff, over the sign of a changed line. */
+.line-number.is-pickable {
+    position: relative;
+    cursor: pointer;
+}
+
+.line-number.is-pickable:hover {
+    color: var(--accent-text);
+}
+
+.code-line:hover > .code-gutter > .line-number.is-pickable:not(.is-old)::after {
+    content: "+";
+    position: absolute;
+    top: 50%;
+    right: -14px;
+    width: 14px;
+    height: 14px;
+    border-radius: 4px;
+    background: var(--accent);
+    color: var(--on-accent);
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 14px;
+    text-align: center;
+    transform: translateY(-50%);
+}
+
+/* The words that changed inside a changed line, a stronger tint of the line's own colour. */
+.code-line.is-add .word-change {
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.code-line.is-remove .word-change {
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--agent-dot) 32%, transparent);
+}
+
+/* With Wrap on, long lines wrap inside the window rather than scroll sideways. */
+.code-viewer.is-wrapped .code-rows {
+    width: auto;
+}
+
+.code-viewer.is-wrapped .code-line {
+    white-space: pre-wrap;
+}
+
+.code-viewer.is-wrapped .line-text {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.code-viewer.is-wrapped .code-gutter {
+    align-items: flex-start;
+}
+
 :is(.code-lines, .pseudo-code) .hljs-keyword,
 :is(.code-lines, .pseudo-code) .hljs-selector-tag,
 :is(.code-lines, .pseudo-code) .hljs-doctag,

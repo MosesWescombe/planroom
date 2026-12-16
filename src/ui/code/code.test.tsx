@@ -1,13 +1,15 @@
-import { render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { checkBlockConfig } from '../../shared/blocks';
-import { makeView, renderWith, storeWith } from '../../test/harness';
+import { defined, makeView, renderWith, storeWith } from '../../test/harness';
 import { BlockView } from '../blocks/Block';
 import { Attachments } from '../components/Attachments';
 import { CodeViewer, nowRows, oldCodePlace, PseudoCode, parsePatch } from './CodeViewer';
 import { blockLength, foldRanges, indentLevel } from './folding';
 import { guessLanguage, highlightLines, looksLikeCode } from './highlight';
+import { diffWordSpans, markWords, WORD_CHANGE, wordChanges } from './wordDiff';
+import { setCodeWrap } from './wrap';
 
 const TS = [
     'export function take(key: string): boolean {',
@@ -189,7 +191,16 @@ describe('CodeViewer', () => {
         const { container } = render(<CodeViewer source={patch} format="diff" language="ts" label="Proposed change" />);
         const gutter = () => [...container.querySelectorAll('.line-number')].map((number) => number.textContent);
         expect(screen.getByRole('button', { name: 'Inline' })).toHaveAttribute('aria-pressed', 'true');
-        expect(gutter()).toEqual(['', '12', '−', '+', '+', '15']);
+        // Inline, each line shows its old and its new number, then the sign of a changed line.
+        expect(gutter()).toEqual(['', '', '12', '12', '13', '', '', '13', '', '14', '14', '15']);
+        expect([...container.querySelectorAll('.line-sign')].map((sign) => sign.textContent)).toEqual([
+            '',
+            '',
+            '−',
+            '+',
+            '+',
+            ''
+        ]);
 
         await user.click(screen.getByRole('button', { name: 'Original' }));
         expect(screen.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true');
@@ -229,6 +240,89 @@ describe('CodeViewer', () => {
         await user.click(screen.getByRole('button', { name: 'Copy' }));
         await screen.findByRole('button', { name: 'Copied' });
         expect(await navigator.clipboard.readText()).toBe('export const a = 1;\nexport const retries = 3;');
+    });
+});
+
+describe('word marks in a diff', () => {
+    it('marks the words a changed line changed, and none where the lines share too little', () => {
+        expect(wordChanges('send(job, 3)', 'send(job, policy)')).toEqual({ removed: [[10, 11]], added: [[10, 16]] });
+        expect(wordChanges('const a = 1;', 'return everything();')).toBeUndefined();
+        expect(wordChanges('same', 'same')).toBeUndefined();
+    });
+
+    it('pairs removed lines with the added lines after them, first with first', () => {
+        const rows = [
+            { kind: 'context', text: 'keep' },
+            { kind: 'remove', text: 'let a = 1;' },
+            { kind: 'remove', text: 'let b = 2;' },
+            { kind: 'add', text: 'let a = 10;' },
+            { kind: 'context', text: 'tail' }
+        ];
+        expect(diffWordSpans(rows)).toEqual([undefined, [[8, 9]], undefined, [[8, 10]], undefined]);
+    });
+
+    it('splits highlight tokens at the changed words and keeps their scopes', () => {
+        const tokens = [
+            { text: 'let', scopes: ['hljs-keyword'] },
+            { text: ' a = ', scopes: [] },
+            { text: '10', scopes: ['hljs-number'] }
+        ];
+        expect(markWords(tokens, [[4, 5]])).toEqual([
+            { text: 'let', scopes: ['hljs-keyword'] },
+            { text: ' ', scopes: [] },
+            { text: 'a', scopes: [WORD_CHANGE] },
+            { text: ' = ', scopes: [] },
+            { text: '10', scopes: ['hljs-number'] }
+        ]);
+    });
+
+    it('shows the changed words inside the lines of an inline diff', () => {
+        const patch = '@@ -1,2 +1,2 @@\n-const retries = 3;\n+const retries = 1;\n export default retries;';
+        const { container } = render(<CodeViewer source={patch} format="diff" language="ts" label="Change" />);
+        expect([...container.querySelectorAll('.is-remove .word-change')].map((mark) => mark.textContent)).toEqual(['3']);
+        expect([...container.querySelectorAll('.is-add .word-change')].map((mark) => mark.textContent)).toEqual(['1']);
+    });
+});
+
+describe('wrapping long lines', () => {
+    afterEach(() => setCodeWrap(false));
+
+    it('wraps every code window at once from one Wrap button, remembered in this browser', async () => {
+        const user = userEvent.setup();
+        const { container } = render(
+            <>
+                <CodeViewer source="const a = 1;" label="First" />
+                <CodeViewer source="const b = 2;" label="Second" />
+            </>
+        );
+        const [first] = screen.getAllByRole('button', { name: 'Wrap' });
+        expect(first).toHaveAttribute('aria-pressed', 'false');
+        await user.click(first!);
+        expect(container.querySelectorAll('.code-viewer.is-wrapped')).toHaveLength(2);
+        expect(document.cookie).toContain('planroom%3Acode-wrap=on');
+        await user.click(screen.getAllByRole('button', { name: 'Wrap' })[1]!);
+        expect(container.querySelectorAll('.code-viewer.is-wrapped')).toHaveLength(0);
+    });
+});
+
+describe('picking lines by their numbers', () => {
+    const patch = '@@ -1,4 +1,4 @@\n one\n-two\n+Two\n three\n four';
+
+    it('picks a line from its number and a range with Shift-click, as selecting its code would', () => {
+        const onSelect = vi.fn();
+        const { container } = render(<CodeViewer source={patch} format="diff" label="Change" onSelect={onSelect} />);
+        const number = (row: number) =>
+            defined(container.querySelectorAll('.code-line')[row]?.querySelector('.line-number:not(.is-old)'));
+        fireEvent.click(number(3));
+        expect(onSelect).toHaveBeenLastCalledWith({ side: 'new', start: 2, end: 2, text: 'Two' }, expect.anything());
+        expect(window.getSelection()?.toString()).toBe('Two');
+        fireEvent.click(number(5), { shiftKey: true });
+        expect(onSelect).toHaveBeenLastCalledWith({ side: 'new', start: 2, end: 4, text: 'Two\nthree\nfour' }, expect.anything());
+    });
+
+    it('leaves line numbers plain where lines cannot be picked', () => {
+        const { container } = render(<CodeViewer source={patch} format="diff" label="Change" />);
+        expect(container.querySelector('.line-number.is-pickable')).toBeNull();
     });
 });
 
