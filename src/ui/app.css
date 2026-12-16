@@ -8305,12 +8305,23 @@ button.nav-item {
 }
 
 .piece {
+    position: relative;
     display: flex;
     flex-direction: column;
     gap: 8px;
     padding: 12px;
     border: 1px solid var(--line);
     border-radius: 12px;
+}
+
+/* The marker at a piece's foot, which auto-tick waits to see on screen; out of the layout, so it adds no gap. */
+.piece-end {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 1px;
+    height: 1px;
+    pointer-events: none;
 }
 
 /* The read mark on a piece, a page, a rail heading or a rail row: a small filled tick. */

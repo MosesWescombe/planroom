@@ -2,17 +2,7 @@ import { diffArrays } from 'diff';
 import clamp from 'lodash/clamp';
 import groupBy from 'lodash/groupBy';
 import sortBy from 'lodash/sortBy';
-import {
-    memo,
-    type ReactNode,
-    useCallback,
-    useEffect,
-    useId,
-    useMemo,
-    useRef,
-    useState,
-    useSyncExternalStore
-} from 'react';
+import { memo, type ReactNode, useCallback, useEffect, useId, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { flushSync } from 'react-dom';
 import { describeAnchor } from '../../shared/anchors';
 import type { ContextBlock } from '../../shared/questions';
@@ -66,7 +56,7 @@ import { AgentNow } from '../components/SidePanel';
 import { ThreadDialog, ThreadRow } from '../components/Thread';
 import { buildTree, commonRoot, compactFolders, type Folder } from '../fileTree';
 import { plural } from '../format';
-import { useOnScreenFor, useReducedMotion } from '../hooks';
+import { useReadToEnd, useReducedMotion } from '../hooks';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
 import { confirmDiscard, useTextDraft } from '../textDraft';
@@ -162,9 +152,22 @@ function useFileRows(round: number, file: string): { rows?: CodeRow[]; error?: s
     return state;
 }
 
-/** Call `onTick` once `ref`'s element has been on screen for `AUTO_TICK_MS` while `active`. */
-function useAutoTick(ref: React.RefObject<HTMLElement | null>, active: boolean, onTick: () => void): void {
-    useOnScreenFor(ref, active, AUTO_TICK_MS, onTick);
+/**
+ * Call `onTick` once `ref`'s piece has been on screen for `AUTO_TICK_MS` while `active` and `end`, the marker at its
+ * foot, has been on screen too, so a long piece ticks only once it was read to its end.
+ */
+function useAutoTick(
+    ref: React.RefObject<HTMLElement | null>,
+    end: React.RefObject<HTMLElement | null>,
+    active: boolean,
+    onTick: () => void
+): void {
+    useReadToEnd(ref, end, active, AUTO_TICK_MS, onTick);
+}
+
+/** The marker at a piece's foot, which auto-tick waits to see on screen. */
+function PieceEnd({ end }: { end: React.RefObject<HTMLSpanElement | null> }) {
+    return <span ref={end} className="piece-end" aria-hidden="true" />;
 }
 
 /**
@@ -1080,6 +1083,7 @@ const PieceCard = memo(function PieceCard({
     additions: PageAddition[];
 }) {
     const ref = useRef<HTMLElement>(null);
+    const end = useRef<HTMLSpanElement>(null);
     const [override, setOverride] = useState<ShownView>();
     const [folded, setFolded] = useFold(ref, reading, piece.id);
     const tickable = useAutoTickable(reading, piece.id);
@@ -1088,7 +1092,7 @@ const PieceCard = memo(function PieceCard({
         if (tickable) tick(piece.id, true, 'auto');
     };
     // A folded piece shows no code, so its header and note on screen read nothing.
-    useAutoTick(ref, tickable && !folded, autoTick);
+    useAutoTick(ref, end, tickable && !folded, autoTick);
     useViewed(`piece:${reading.round.n}:${piece.id}`, ref, !folded);
     const read = usePieceRead(reading, piece);
     useFoldOffScreen(ref, read && !folded, () => setFolded(true));
@@ -1139,6 +1143,7 @@ const PieceCard = memo(function PieceCard({
                 ))}
                 <Additions page={page} additions={additions} />
             </div>
+            <PieceEnd end={end} />
         </article>
     );
 });
@@ -1161,11 +1166,12 @@ function TestCard({
     pseudo?: string;
 }) {
     const ref = useRef<HTMLElement>(null);
+    const end = useRef<HTMLSpanElement>(null);
     const [override, setOverride] = useState<TestView>();
     const [folded, setFolded] = useFold(ref, reading, piece.id);
     const tickable = useAutoTickable(reading, piece.id);
     const tick = useTick();
-    useAutoTick(ref, tickable && !folded, () => tick(piece.id, true, 'auto'));
+    useAutoTick(ref, end, tickable && !folded, () => tick(piece.id, true, 'auto'));
     useViewed(`piece:${reading.round.n}:${piece.id}`, ref, !folded);
     const read = usePieceRead(reading, piece);
     useFoldOffScreen(ref, read && !folded, () => setFolded(true));
@@ -1222,6 +1228,7 @@ function TestCard({
                     />
                 )}
             </div>
+            <PieceEnd end={end} />
         </article>
     );
 }

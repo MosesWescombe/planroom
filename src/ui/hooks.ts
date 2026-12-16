@@ -91,3 +91,35 @@ export function useOnScreenFor(ref: RefObject<HTMLElement | null>, active: boole
         };
     }, [ref, active, ms]);
 }
+
+/**
+ * Call `onRead` once `ref`'s element has been on screen for `ms` while `active`, as `useOnScreenFor` counts it, and
+ * `end`, a marker at the element's foot, has been on screen as well: a long element is read only once its end was
+ * reached. Either can come first.
+ */
+export function useReadToEnd(
+    ref: RefObject<HTMLElement | null>,
+    end: RefObject<HTMLElement | null>,
+    active: boolean,
+    ms: number,
+    onRead: () => void
+): void {
+    const latest = useRef(onRead);
+    latest.current = onRead;
+    const seen = useRef({ long: false, end: false });
+    useOnScreenFor(ref, active, ms, () => {
+        seen.current.long = true;
+        if (seen.current.end) latest.current();
+    });
+    useEffect(() => {
+        const element = end.current;
+        if (!active || !element || typeof IntersectionObserver === 'undefined') return undefined;
+        const observer = new IntersectionObserver((entries) => {
+            if (!entries[entries.length - 1]?.isIntersecting || seen.current.end) return;
+            seen.current.end = true;
+            if (seen.current.long) latest.current();
+        });
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [end, active]);
+}

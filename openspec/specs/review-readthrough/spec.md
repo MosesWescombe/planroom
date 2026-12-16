@@ -246,7 +246,7 @@ The Housekeeping page SHALL come last and SHALL list by file the known lock file
 
 ### Requirement: Reading is tracked and survives a reload
 
-The reviewer SHALL be able to tick a piece, or a whole page, as read. With auto-tick on, a piece SHALL tick itself once it has been on screen for 10 seconds or once the reviewer comments on it. Auto-tick SHALL be a setting that starts on. The page list SHALL show how much of each page has been read and the top of the page SHALL show how much of the whole change has been read. Ticks SHALL be saved with the review and SHALL be restored when the page reloads. Code on more than one page SHALL share its read status: a piece SHALL count as read on every page once each changed line it covers is on pieces ticked read, and unticking a piece, or anything else that unticks it, SHALL also untick every piece that shares a changed line with it.
+The reviewer SHALL be able to tick a piece, or a whole page, as read. With auto-tick on, a piece SHALL tick itself once it has been on screen for 10 seconds and its end has been on screen as well, or once the reviewer comments on it. Auto-tick SHALL be a setting that starts on. The page list SHALL show how much of each page has been read and the top of the page SHALL show how much of the whole change has been read. Ticks SHALL be saved with the review and SHALL be restored when the page reloads. Code on more than one page SHALL share its read status: a piece SHALL count as read on every page once each changed line it covers is on pieces ticked read, and unticking a piece, or anything else that unticks it, SHALL also untick every piece that shares a changed line with it.
 
 #### Scenario: Code on two pages
 
@@ -255,8 +255,13 @@ The reviewer SHALL be able to tick a piece, or a whole page, as read. With auto-
 
 #### Scenario: Auto-tick on time
 
-- **WHEN** auto-tick is on and a piece has been on screen for 10 seconds
+- **WHEN** auto-tick is on, a piece has been on screen for 10 seconds and its last line has been on screen
 - **THEN** the piece is ticked
+
+#### Scenario: Long piece not read to its end
+
+- **WHEN** auto-tick is on and the top of a piece three screens tall has been on screen for a minute, but never its end
+- **THEN** the piece is not ticked
 
 #### Scenario: Auto-tick on comment
 

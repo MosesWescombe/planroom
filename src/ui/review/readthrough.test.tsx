@@ -1032,13 +1032,31 @@ describe('reading and commenting', () => {
         expect(posted).toEqual([{ type: 'read.tick', piece: 'limit', read: false, how: 'manual' }]);
     });
 
-    it('auto-ticks a piece after ten seconds on screen, and never with auto-tick off', async () => {
+    it('auto-ticks a piece after ten seconds on screen once its end has been on screen too', async () => {
         render(<App store={storeWith(readView())} />);
         vi.useFakeTimers();
-        act(() => FakeObserver.show(piece('src/send.ts:1-11')));
+        const send = piece('src/send.ts:1-11');
+        act(() => FakeObserver.show(send));
         act(() => vi.advanceTimersByTime(9_000));
         expect(posted).toEqual([]);
         act(() => vi.advanceTimersByTime(1_000));
+        // Ten seconds of its top is not enough for a piece whose end was never on screen.
+        expect(posted).toEqual([]);
+        act(() => FakeObserver.show(defined(send.querySelector('.piece-end'))));
+        expect(posted).toEqual([{ type: 'read.tick', piece: 'send', read: true, how: 'auto' }]);
+    });
+
+    it('auto-ticks a piece read to its end once it has been on screen ten seconds', async () => {
+        render(<App store={storeWith(readView())} />);
+        vi.useFakeTimers();
+        const send = piece('src/send.ts:1-11');
+        act(() => {
+            FakeObserver.show(send);
+            FakeObserver.show(defined(send.querySelector('.piece-end')));
+        });
+        act(() => vi.advanceTimersByTime(9_999));
+        expect(posted).toEqual([]);
+        act(() => vi.advanceTimersByTime(1));
         expect(posted).toEqual([{ type: 'read.tick', piece: 'send', read: true, how: 'auto' }]);
     });
 
@@ -1054,7 +1072,10 @@ describe('reading and commenting', () => {
         expect(within(send).getByText('The send loop reads the limit.')).toBeVisible();
         expect(within(send).getByRole('button', { name: 'src/send.ts:1-11 read' })).toBeVisible();
         vi.useFakeTimers();
-        act(() => FakeObserver.show(send));
+        act(() => {
+            FakeObserver.show(send);
+            FakeObserver.show(defined(send.querySelector('.piece-end')));
+        });
         act(() => vi.advanceTimersByTime(60_000));
         expect(posted).toEqual([]);
         fireEvent.click(fold);
@@ -1081,7 +1102,10 @@ describe('reading and commenting', () => {
         const preferences = { ...DEFAULT_PREFERENCES, readthrough: { ...DEFAULT_PREFERENCES.readthrough, autoTick: false } };
         render(<App store={storeWith(readView({ preferences }))} />);
         vi.useFakeTimers();
-        act(() => FakeObserver.show(piece('src/send.ts:1-11')));
+        act(() => {
+            FakeObserver.show(piece('src/send.ts:1-11'));
+            FakeObserver.show(defined(piece('src/send.ts:1-11').querySelector('.piece-end')));
+        });
         act(() => vi.advanceTimersByTime(60_000));
         expect(posted).toEqual([]);
     });
