@@ -406,11 +406,12 @@ function DraftPreview({ item }: { item: ItemRecord }) {
 const Finding = memo(function Finding({ id, fold, focused }: { id: string; fold?: boolean; focused?: boolean }) {
     const item = useRecord('items', id);
     const reaction = useSelector((view) => view.reactions[id], deepEqual);
-    const editable = useSelector(
-        (view) =>
-            view.review?.rounds.at(-1)?.n === view.items[id]?.round &&
-            view.review.rounds.at(-1)?.posts[`item:${id}`]?.id === undefined
-    );
+    const editable = useSelector((view) => {
+        const last = view.review?.rounds.at(-1);
+        return (
+            last !== undefined && last.n === view.items[id]?.round && !last.postedAt && last.posts[`item:${id}`]?.id === undefined
+        );
+    });
     const readOnly = useReadOnly();
     const triage = useContext(TriageContext);
     const [expanded, setExpanded] = useState<boolean>();

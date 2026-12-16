@@ -874,7 +874,7 @@ describe('the findings', () => {
             'item:I-9': {
                 round: 1,
                 key: 'item:I-9',
-                post: { id: 3, body: 'Cap the **retries**' },
+                post: { id: 3, body: 'Cap the **retries**', at: NOW },
                 label: 'partly' as const,
                 replies: [{ author: 'Ana', text: 'Capped at three for now', at: NOW }]
             }
@@ -1064,9 +1064,9 @@ describe('the comments', () => {
                 previewing: true,
                 posting: { state: 'partial', at: NOW },
                 posts: {
-                    'item:I-1': { id: 7, body: 'x' },
-                    'item:I-2': { body: 'x', error: 'Rate limited' },
-                    'item:I-3': { body: 'x', dropped: true }
+                    'item:I-1': { id: 7, body: 'x', at: NOW },
+                    'item:I-2': { body: 'x', error: 'Rate limited', at: NOW },
+                    'item:I-3': { body: 'x', dropped: true, at: NOW }
                 }
             }
         });
