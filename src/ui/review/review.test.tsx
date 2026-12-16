@@ -1052,20 +1052,25 @@ describe('the comments', () => {
         expect(posted).toEqual([{ type: 'comments.post' }]);
     });
 
-    it('posts drafts on Bitbucket without asking, and marks a comment that failed in the rail', async () => {
+    it('posts drafts on Bitbucket without asking, marks a failed comment in the rail and says why one was not posted', async () => {
         const confirm = vi.fn(() => false);
         vi.stubGlobal('confirm', confirm);
         await comments({
             pr: true,
-            items: [item('I-1'), item('I-2')],
-            reactions: { 'I-1': { verdict: 'agree' }, 'I-2': { verdict: 'agree' } },
+            items: [item('I-1'), item('I-2'), item('I-3')],
+            reactions: { 'I-1': { verdict: 'agree' }, 'I-2': { verdict: 'agree' }, 'I-3': { verdict: 'agree' } },
             round: {
                 ...DONE,
                 previewing: true,
                 posting: { state: 'partial', at: NOW },
-                posts: { 'item:I-1': { id: 7, body: 'x' }, 'item:I-2': { body: 'x', error: 'Rate limited' } }
+                posts: {
+                    'item:I-1': { id: 7, body: 'x' },
+                    'item:I-2': { body: 'x', error: 'Rate limited' },
+                    'item:I-3': { body: 'x', dropped: true }
+                }
             }
         });
+        expect(screen.getByText('Not posted: its lines changed')).toBeInTheDocument();
         const rail = within(screen.getByRole('navigation', { name: 'Comments' }));
         expect(rail.getAllByRole('img', { name: 'failed to post' })).toHaveLength(1);
         await userEvent.click(screen.getByRole('button', { name: 'Retry' }));

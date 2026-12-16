@@ -202,7 +202,7 @@ function CommentCard({
                         {post.taskId !== undefined ? ', with its task' : ''}
                     </span>
                 )}
-                {post?.dropped && <span className="small muted">Dropped: its lines changed</span>}
+                {post?.dropped && <span className="small muted">Not posted: its lines changed</span>}
                 {post?.error && (
                     <span className="small error-text" role="alert">
                         <WarningIcon size={13} /> {post.error}
