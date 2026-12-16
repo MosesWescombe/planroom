@@ -3587,6 +3587,7 @@ button.rail-strip-item {
 }
 
 .fold-toggle {
+    position: relative;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -3603,6 +3604,28 @@ button.rail-strip-item {
 .fold-toggle:hover {
     background: var(--raised);
     color: var(--ink);
+}
+
+/* Small controls keep their look but take a press across at least 24 by 24 pixels. */
+.fold-toggle::after,
+.was-toggle::after,
+.page-number::after,
+.segment::after {
+    content: "";
+    position: absolute;
+    inset: -3px;
+}
+
+.was-toggle::after {
+    inset: -8px;
+}
+
+.page-number::after {
+    inset: -3px 0;
+}
+
+.segment::after {
+    inset: -8px 0;
 }
 
 .fold-toggle[aria-expanded="false"] svg {
@@ -5153,10 +5176,16 @@ button.rail-strip-item {
     color: var(--on-accent);
 }
 
-/* A read page's numbers in the rail, and a heading whose pages are all read, in dark blue in place of a tick. */
+/* A read page's numbers in the rail, and a heading whose pages are all read, in dark blue, a read page with a tick. */
 .nav-heading.is-read,
 .contents .is-read {
     color: var(--accent-text);
+}
+
+.contents .read-count {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
 }
 
 /* A page the agent is still writing: a turning arc beside its title in the rail, and around its number folded. */
@@ -6212,25 +6241,31 @@ button.rail-strip-item {
 }
 
 .segment {
+    position: relative;
     flex: 1 1 0;
     height: 8px;
     min-width: 8px;
     padding: 0;
     border: none;
     border-radius: 4px;
-    background: var(--line);
+    background: transparent;
+    box-shadow: inset 0 0 0 1px var(--line-strong);
 }
 
+/* A slide not seen yet is an outline; one seen is filled, so the bar does not rest on colour alone. */
 .segment.is-read {
     background: var(--accent-soft);
+    box-shadow: none;
 }
 
 .segment.is-changed {
     background: var(--agent-dot);
+    box-shadow: none;
 }
 
 .segment.is-current {
     background: var(--accent);
+    box-shadow: none;
 }
 
 .slide-frame {
@@ -8019,6 +8054,7 @@ button.nav-item {
 }
 
 .was-toggle {
+    position: relative;
     width: 8px;
     height: 8px;
     margin-left: 4px;
@@ -8614,6 +8650,7 @@ button.nav-item {
 }
 
 .page-number {
+    position: relative;
     min-width: 24px;
     padding: 1px 6px;
     border: 1px solid var(--line);
@@ -8639,6 +8676,13 @@ button.nav-item {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--on-accent);
+}
+
+/* A tick as well as the fill, so a read page does not rest on colour alone. */
+.page-number.is-read::before {
+    content: "\2713";
+    margin-right: 2px;
+    font-size: 10px;
 }
 
 .page-number.is-read[aria-current="step"] {

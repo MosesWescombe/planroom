@@ -1825,9 +1825,10 @@ function ReadContents({
                                         </RailTitle>
                                         {page.written ? (
                                             <span
-                                                className={`mono small ${page.done ? 'is-read' : 'muted'}`}
+                                                className={`mono small read-count ${page.done ? 'is-read' : 'muted'}`}
                                                 aria-label={`${page.read} of ${page.total} read`}
                                             >
+                                                {page.done && <CheckIcon size={11} />}
                                                 {page.read}/{page.total}
                                             </span>
                                         ) : (
@@ -1851,7 +1852,12 @@ function ReadContents({
                                         {pages.length + 1}
                                     </span>
                                     <span className="nav-name">Housekeeping</span>
-                                    {housekeeping && <span className="visually-hidden">read</span>}
+                                    {housekeeping && (
+                                        <span className="read-count is-read">
+                                            <CheckIcon size={11} />
+                                            <span className="visually-hidden">read</span>
+                                        </span>
+                                    )}
                                 </button>
                             </li>
                         </ol>
