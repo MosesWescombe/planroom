@@ -1213,13 +1213,13 @@ describe('reading and commenting', () => {
         expect(posted).toEqual([
             { type: 'note.save', id: 'N-1', anchor: { file: 'src/send.ts', side: 'new' }, text: 'Split it in two' }
         ]);
-        // Delete goes at once, with an undo for a few seconds that saves the comment again, as the Comments tab does.
+        // Delete goes at once, with an undo for a few seconds that brings the comment back, as the Comments tab does.
         await userEvent.click(shown.getByRole('button', { name: 'Delete' }));
         expect(posted.at(-1)).toEqual({ type: 'note.delete', id: 'N-1' });
         const notice = await screen.findByRole('status', { name: '' });
         expect(notice).toHaveTextContent('Comment deleted.');
         await userEvent.click(within(notice).getByRole('button', { name: 'Undo' }));
-        expect(posted.at(-1)).toEqual({ type: 'note.save', anchor: { file: 'src/send.ts', side: 'new' }, text: 'Split it' });
+        expect(posted.at(-1)).toEqual({ type: 'note.restore', id: 'N-1' });
         await waitFor(() => expect(screen.queryByText('Comment deleted.')).not.toBeInTheDocument());
     });
 

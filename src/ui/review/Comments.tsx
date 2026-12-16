@@ -15,7 +15,7 @@ import {
     unreacted
 } from '../../shared/review';
 import { CodeViewer } from '../code/CodeViewer';
-import { CheckIcon, CloseIcon, WarningIcon } from '../components/icons';
+import { CheckIcon, WarningIcon } from '../components/icons';
 import { BitbucketMarkdown, TitleMarkdown } from '../components/Markdown';
 import { Modal } from '../components/Modal';
 import { Rail } from '../components/Rail';
@@ -30,6 +30,7 @@ import { BitbucketComment, CommentEditor } from './BitbucketComment';
 import { FileTreeSelect } from './FileTreeSelect';
 import { EARLIER_LABEL_NAMES, KIND_NAMES } from './Findings';
 import { useIsCurrentRound, useShownRound } from './hooks';
+import { UndoDelete } from './UndoDelete';
 
 /** The traits of the host the shown review posts to; none for a local branch. */
 function useHost(): HostTraits | undefined {
@@ -758,48 +759,6 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
     );
 }
 
-/** How long the undo for a deleted comment stays on screen. */
-const UNDO_MS = 8000;
-
-/**
- * The comment of the reviewer's own just deleted, for a few seconds, with Undo, which saves it again: its text, where
- * it sits and its task come back, though as a new comment, last in the list.
- */
-function UndoDelete({ note, onDone }: { note: NoteRecord; onDone: () => void }) {
-    const { send } = useActions();
-    const [busy, track] = useBusy();
-    useEffect(() => {
-        const timer = window.setTimeout(onDone, UNDO_MS);
-        return () => window.clearTimeout(timer);
-    }, [onDone]);
-    const undo = () =>
-        quietly(
-            track(
-                send({
-                    type: 'note.save',
-                    ...(note.anchor ? { anchor: note.anchor } : {}),
-                    text: note.text,
-                    ...(note.task !== undefined ? { task: note.task } : {}),
-                    ...(note.page !== undefined ? { page: note.page } : {}),
-                    ...(note.repeat ? { repeat: note.repeat } : {})
-                })
-            ).then(onDone)
-        );
-    return (
-        <div className="notices undo-notices">
-            <div className="notice" role="status">
-                <span className="grow">Comment deleted.</span>
-                <button type="button" className="button-link undo-button" disabled={busy} onClick={undo}>
-                    Undo
-                </button>
-                <button type="button" className="icon-button" aria-label="Dismiss" onClick={onDone}>
-                    <CloseIcon size={14} />
-                </button>
-            </div>
-        </div>
-    );
-}
-
 /** What a comment is called in the rail: its finding's title, the first line of the reviewer's own, or Summary. */
 function railTitle(comment: DerivedComment): string {
     if (comment.key === 'summary') return 'Summary';
@@ -924,7 +883,7 @@ export function CommentsTab() {
                     {unlocked && current && !readOnly && (
                         <PostBar round={round} comments={parts.comments} ready={waiting === 0 && Boolean(round.previewing)} />
                     )}
-                    {deleted && editable && <UndoDelete key={deleted.id} note={deleted} onDone={forget} />}
+                    {deleted && editable && <UndoDelete key={deleted.id} id={deleted.id} onDone={forget} />}
                 </div>
             </main>
         </>

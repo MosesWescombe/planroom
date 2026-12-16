@@ -49,6 +49,7 @@ import {
     handoffFile,
     hasDeck,
     impactMapOf,
+    type NoteRecord,
     noAiReview,
     type ReviewerSettings,
     type ReviewPreferences,
@@ -93,6 +94,8 @@ export interface PageContext {
     retarget?: ResolvedTarget;
     /** For a pin on a pitch card: the part under it, such as "the ask", and the card picture saved as an asset. */
     pin?: { part?: string; picture?: string };
+    /** For `note.restore`: the comment as it was when deleted in this session, if the session still keeps it. */
+    deleted?: NoteRecord;
 }
 
 /** A pitch's card, or a 409 rejection before the agent has sent one. */
@@ -594,6 +597,15 @@ function applyReviewRequest(draft: Draft, request: PageRequest, context: PageCon
             if (!existing || existing.round !== round.n) reject(`round ${round.n} has no comment ${request.id}`, 'id', 404);
             if (round.posts[`note:${existing.id}`]?.id !== undefined) reject('That comment is already posted');
             draft.removeNote(existing.id);
+            return {};
+        }
+        case 'note.restore': {
+            notPosted(round);
+            const note =
+                context.deleted ?? reject(`There is no comment ${request.id} deleted in this session to bring back`, 'id', 404);
+            if (ownRecord(state.notes, note.id)) reject(`Comment ${note.id} is already back`, 'id', 409);
+            if (note.round !== round.n) reject(`Comment ${note.id} belongs to round ${note.round}, not round ${round.n}`);
+            draft.putNote(note);
             return {};
         }
         case 'summary.edit': {

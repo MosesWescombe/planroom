@@ -509,6 +509,14 @@ export const noteRecord = noteContent.extend({
 });
 export type NoteRecord = z.infer<typeof noteRecord>;
 
+/**
+ * Comments of the reviewer's own in the order they were first written: by id, which counts up. A comment brought back
+ * after a delete keeps its id, so it keeps its place.
+ */
+export function inNoteOrder(notes: Iterable<NoteRecord>): NoteRecord[] {
+    return [...notes].sort((a, b) => a.id.localeCompare(b.id, undefined, { numeric: true }));
+}
+
 // ---------------------------------------------------------------- rounds
 
 /**

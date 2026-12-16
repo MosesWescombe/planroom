@@ -440,6 +440,8 @@ export const pageRequest = z.discriminatedUnion('type', [
     /** Write a comment of the reviewer's own on a line or a file, or change one by its id. */
     z.object({ type: z.literal('note.save'), id: z.string().min(1).max(40).optional(), ...noteContent.shape }),
     z.object({ type: z.literal('note.delete'), id: z.string().min(1).max(40) }),
+    /** Bring back a comment of the reviewer's own deleted in this session, with its id, text, place, task and order. */
+    z.object({ type: z.literal('note.restore'), id: z.string().min(1).max(40) }),
     /** Edit the summary, delete it, or bring it back. */
     z
         .object({
@@ -511,6 +513,7 @@ const REVIEW_ONLY_PAGE_REQUESTS: readonly PageRequestType[] = [
     'comment.choose',
     'note.save',
     'note.delete',
+    'note.restore',
     'summary.edit',
     'comments.open',
     'comments.post',
@@ -591,6 +594,7 @@ export const ANNOTATE_PAGE_REQUESTS: ReadonlySet<PageRequestType> = new Set<Page
     'message.send',
     'note.save',
     'note.delete',
+    'note.restore',
     'review.retarget',
     'session.end',
     ...ANNOTATE_ONLY_PAGE_REQUESTS

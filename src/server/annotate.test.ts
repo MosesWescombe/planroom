@@ -428,6 +428,17 @@ describe('posting', () => {
         expect(server.fake.tasks).toEqual([]);
     });
 
+    it("brings the author's deleted comment back with its id and text", async () => {
+        const server = await annotateServer();
+        await server.call('planroom_annotate', { target: LINK });
+        await server.page({ type: 'note.save', anchor: { file: 'src/retry.ts', side: 'new', start: 2 }, text: 'Keep this' });
+        const [note] = Object.values(server.state().notes);
+        await server.page({ type: 'note.delete', id: note?.id });
+        expect(server.state().notes).toEqual({});
+        await server.page({ type: 'note.restore', id: note?.id });
+        expect(Object.values(server.state().notes)).toEqual([note]);
+    });
+
     it("posts the author's own comment exactly as written", async () => {
         const server = await annotateServer();
         await server.call('planroom_annotate', { target: LINK });
