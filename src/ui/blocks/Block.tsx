@@ -137,7 +137,8 @@ const NOUNS: Partial<Record<string, string>> = {
     gantt: 'chart',
     sankey: 'diagram',
     compare: 'comparison',
-    table: 'table'
+    table: 'table',
+    mermaid: 'Mermaid diagram'
 };
 
 /**

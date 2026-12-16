@@ -309,6 +309,16 @@ describe('mermaid', () => {
             expect(mermaid.initialize).toHaveBeenCalledWith(expect.objectContaining({ securityLevel: 'strict' }))
         );
     });
+
+    it('a source Mermaid cannot draw shows the error card, with Ask agent to fix', async () => {
+        mermaid.render.mockRejectedValueOnce(new Error('Parse error on line 2'));
+        renderBlock({ id: 'm', type: 'mermaid', config: blockCatalog.mermaid.example });
+        const card = await screen.findByRole('group', { name: 'Block m could not render' });
+        expect(card).toHaveTextContent("This Mermaid diagram couldn't render");
+        expect(card).toHaveTextContent('Parse error on line 2');
+        await userEvent.click(within(card).getByRole('button', { name: 'Ask agent to fix' }));
+        await waitFor(() => expect(posted).toEqual([{ type: 'block.fix', blockId: 'm', thrown: 'Parse error on line 2' }]));
+    });
 });
 
 describe('block interactions', () => {
