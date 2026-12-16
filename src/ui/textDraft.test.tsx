@@ -25,5 +25,4 @@ describe('text drafts', () => {
         expect(confirmDiscard('typed', answer(true))).toBe(true);
         expect(asked).toHaveLength(2);
     });
-
 });
