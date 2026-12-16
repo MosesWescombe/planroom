@@ -8600,6 +8600,12 @@ button.nav-item {
     border-color: var(--accent-soft);
 }
 
+/* Show more lines of the file above or below a piece. */
+.more-lines {
+    align-self: flex-start;
+    margin: 4px 0;
+}
+
 .page-addition .chip {
     align-self: flex-start;
 }

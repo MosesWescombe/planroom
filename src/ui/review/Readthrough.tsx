@@ -78,11 +78,21 @@ import { useReadKeys, useSpaceKey } from './readKeys';
 /** How long a piece stays on screen before auto-tick ticks it. */
 export const AUTO_TICK_MS = 10_000;
 
+/** How many more lines of the file around a piece each Show more press adds. */
+export const MORE_LINES = 10;
+
 /**
  * The rows of a piece from its file's whole diff: the lines in its new-side `lines` or old-side `oldLines`, everything
- * between them, and the lines removed right before or after them, as the server counts what a piece covers.
+ * between them, and the lines removed right before or after them, as the server counts what a piece covers; with
+ * `above` and `below`, that many more rows of the file before and after it. `before` and `after` say how many rows of
+ * the file are left beyond what is returned.
  */
-export function pieceRows(rows: readonly CodeRow[], lines?: LineSpan, oldLines?: LineSpan): CodeRow[] {
+export function pieceRows(
+    rows: readonly CodeRow[],
+    lines?: LineSpan,
+    oldLines?: LineSpan,
+    { above = 0, below = 0 } = {}
+): CodeRow[] & { before?: number; after?: number } {
     const body = rows.filter((row) => row.kind !== 'hunk');
     const within = (number: number | undefined, span: LineSpan | undefined) =>
         span !== undefined && number !== undefined && number >= span[0] && number <= span[1];
@@ -93,7 +103,18 @@ export function pieceRows(rows: readonly CodeRow[], lines?: LineSpan, oldLines?:
     let last = body.findLastIndex(hit);
     while (first > 0 && body[first - 1]?.kind === 'remove') first -= 1;
     while (last < body.length - 1 && body[last + 1]?.kind === 'remove') last += 1;
-    return body.slice(first, last + 1);
+    const [start, end] = [Math.max(0, first - above), Math.min(body.length, last + 1 + below)];
+    return Object.assign(body.slice(start, end), { before: start, after: body.length - end });
+}
+
+/** A button that shows up to `MORE_LINES` more of the file, `where` the piece, out of `left` rows not shown yet. */
+function MoreLines({ where, left, onMore }: { where: 'above' | 'below'; left: number; onMore: () => void }) {
+    if (left <= 0) return null;
+    return (
+        <button type="button" className="button-link small more-lines" onClick={onMore}>
+            Show {plural(Math.min(MORE_LINES, left), 'more line')} {where}
+        </button>
+    );
 }
 
 /**
@@ -573,10 +594,13 @@ function PieceCode({
 }) {
     const { round } = reading;
     const fetched = useFileRows(round.n, file);
-    const rows = useMemo(
-        () => given ?? (fetched.rows ? pieceRows(fetched.rows, lines, oldLines) : undefined),
-        [given, fetched.rows, lines, oldLines]
+    // The file's lines around the piece the reviewer asked to see, from the whole file's diff already loaded.
+    const [more, setMore] = useState({ above: 0, below: 0 });
+    const shown = useMemo(
+        () => (given || !fetched.rows ? undefined : pieceRows(fetched.rows, lines, oldLines, more)),
+        [given, fetched.rows, lines, oldLines, more]
     );
+    const rows = given ?? shown;
     const items = useSelector((view) => (findingsUnlocked(round) ? roundItems(view, round.n) : []), deepEqual);
     const notes = useSelector((view) => Object.values(view.notes).filter((note) => note.round === round.n), deepEqual);
     const asked = useSelector(
@@ -643,7 +667,20 @@ function PieceCode({
         );
     };
     const label = `${file}${lines ? ` lines ${lines[0]} to ${lines[1]}` : ''}`;
-    if (view === 'rendered') return <MarkdownDiff rows={rows} label={label} notes={notesOn} />;
+    const moreAbove = (
+        <MoreLines where="above" left={shown?.before ?? 0} onMore={() => setMore({ ...more, above: more.above + MORE_LINES })} />
+    );
+    const moreBelow = (
+        <MoreLines where="below" left={shown?.after ?? 0} onMore={() => setMore({ ...more, below: more.below + MORE_LINES })} />
+    );
+    if (view === 'rendered')
+        return (
+            <>
+                {moreAbove}
+                <MarkdownDiff rows={rows} label={label} notes={notesOn} />
+                {moreBelow}
+            </>
+        );
     const ask = () => {
         if (!picked) return;
         const { text, ...span } = picked.selection;
@@ -657,6 +694,7 @@ function PieceCode({
     };
     return (
         <>
+            {moreAbove}
             <CodeViewer
                 rows={rows}
                 format={view === 'now' ? 'now' : 'diff'}
@@ -674,6 +712,7 @@ function PieceCode({
                 onName={reading.onName}
                 notes={notesOn}
             />
+            {moreBelow}
             {picked &&
                 (writing ? (
                     <NoteForm

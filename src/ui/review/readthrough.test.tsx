@@ -823,6 +823,19 @@ describe('pieces of code', () => {
         expect(within(callers).getByRole('button', { name: 'As a diff' })).toHaveAttribute('aria-pressed', 'true');
     });
 
+    it('shows more of the file above and below a piece, from the diff already loaded', async () => {
+        render(<App store={storeWith(readView())} />);
+        const callers = within(piece('src/jobs/email.ts:4'));
+        await line(piece('src/jobs/email.ts:4'), 'send(job, policy)');
+        expect(piece('src/jobs/email.ts:4')).not.toHaveTextContent("import { send } from '../send';");
+        await userEvent.click(callers.getByRole('button', { name: 'Show 3 more lines above' }));
+        expect(piece('src/jobs/email.ts:4')).toHaveTextContent("import { send } from '../send';");
+        expect(callers.queryByRole('button', { name: /more lines? above/ })).not.toBeInTheDocument();
+        await userEvent.click(callers.getByRole('button', { name: 'Show 1 more line below' }));
+        expect(callers.queryByRole('button', { name: /more lines? below/ })).not.toBeInTheDocument();
+        expect(within(piece('src/send.ts:1-11')).queryByRole('button', { name: /more line/ })).not.toBeInTheDocument();
+    });
+
     it('explains a piece before its code: its note, then its blocks, then the code', async () => {
         render(<App store={storeWith(readView())} />);
         const send = piece('src/send.ts:1-11');

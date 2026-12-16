@@ -112,7 +112,7 @@ On a concept page and a test page alike, every piece of one file SHALL show in a
 
 ### Requirement: Each piece shows as it is now or as a diff
 
-Every piece SHALL be viewable in two ways, with a switch on each piece. *As it is now* SHALL show the code as it stands in the reviewed commit, highlight the line numbers that changed, show a marker where lines were removed, and show the code a change replaced, from a dot on its first line, or the lines a marker stands for, on click, as a code window highlighted and numbered as the lines were, in a box floating by the dot or marker that scrolls for long code and closes on Escape or a press outside it. *As a diff* SHALL show the familiar diff widened to the whole method or block, each line numbered with its old and its new line number, a changed line marked with its sign, and the words that changed inside a changed line marked as well where the line pairs with the one it replaced. A Wrap button on every code window SHALL wrap long lines in every code window rather than scroll them sideways, remembered in this browser. A code view setting of Auto, as it is now or as a diff SHALL choose the starting view: at Auto the agent picks per piece, a rewrite as it is now and a small tweak as a diff, and otherwise the setting fixes it for every piece. Auto SHALL be the starting setting.
+Every piece SHALL be viewable in two ways, with a switch on each piece. *As it is now* SHALL show the code as it stands in the reviewed commit, highlight the line numbers that changed, show a marker where lines were removed, and show the code a change replaced, from a dot on its first line, or the lines a marker stands for, on click, as a code window highlighted and numbered as the lines were, in a box floating by the dot or marker that scrolls for long code and closes on Escape or a press outside it. *As a diff* SHALL show the familiar diff widened to the whole method or block, each line numbered with its old and its new line number, a changed line marked with its sign, and the words that changed inside a changed line marked as well where the line pairs with the one it replaced. Above and below a piece, "Show 10 more lines" SHALL add up to ten more lines of the file around it, as often as there are lines left. A Wrap button on every code window SHALL wrap long lines in every code window rather than scroll them sideways, remembered in this browser. A code view setting of Auto, as it is now or as a diff SHALL choose the starting view: at Auto the agent picks per piece, a rewrite as it is now and a small tweak as a diff, and otherwise the setting fixes it for every piece. Auto SHALL be the starting setting.
 
 #### Scenario: As it is now
 
@@ -133,6 +133,11 @@ Every piece SHALL be viewable in two ways, with a switch on each piece. *As it i
 
 - **WHEN** the reviewer views a piece as a diff in which line 42 changed `3` to `policy.maxAttempts`
 - **THEN** the removed line shows its old number, the added line shows 42, and inside them only `3` and `policy.maxAttempts` are marked
+
+#### Scenario: More lines around a piece
+
+- **WHEN** the reviewer presses "Show 10 more lines" above a piece on lines 40-72
+- **THEN** lines 30 to 39 of the file show above it, unmarked
 
 #### Scenario: Wrap long lines
 
