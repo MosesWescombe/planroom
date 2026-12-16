@@ -76,6 +76,7 @@
     --z-modal: 50;
     --z-composer: 55;
     --z-toast: 60;
+    --z-skip-link: 100;
 }
 
 /* The top bar's page width choice, set on the root by pageWidth.ts. */
@@ -190,9 +191,9 @@ p {
 /* The first Tab stop: hidden until it has focus, then shown over the top left corner. */
 .skip-link {
     position: absolute;
-    top: 8px;
-    left: 8px;
-    z-index: 100;
+    top: var(--space-2);
+    left: var(--space-2);
+    z-index: var(--z-skip-link);
     padding: var(--space-2) var(--space-3_5);
     border-radius: var(--radius);
     background: var(--ink);
