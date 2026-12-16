@@ -7,7 +7,7 @@ import { defined, instance, makeView, OnScreen, posted, storeWith } from '../../
 import { App } from '../App';
 import { keepScroll } from '../scrollKeeper';
 import { ViewStore } from '../store';
-import { applyTheme, cssName, resolveTheme, TEXT_PAIRS, themes } from '../theme';
+import { applyTheme, cssName, NON_TEXT_PAIRS, resolveTheme, TEXT_PAIRS, themes } from '../theme';
 import { describeAgentNow } from './SidePanel';
 import { describeConnection } from './TopBar';
 
@@ -509,6 +509,15 @@ describe('themes', () => {
             background,
             ratio: contrast(palette[text], palette[background])
         })).filter((pair) => pair.ratio < 4.5);
+        expect(failures).toEqual([]);
+    });
+
+    it.each(Object.entries(themes))('every border, ring and chart mark meets 3:1 non-text contrast in %s', (_name, palette) => {
+        const failures = NON_TEXT_PAIRS.map(([mark, background]) => ({
+            mark,
+            background,
+            ratio: contrast(palette[mark], palette[background])
+        })).filter((pair) => pair.ratio < 3);
         expect(failures).toEqual([]);
     });
 

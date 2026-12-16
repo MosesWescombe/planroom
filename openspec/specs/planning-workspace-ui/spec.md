@@ -99,12 +99,19 @@ status and settings, and the change id SHALL show in the navigator drawer.
 
 The page SHALL follow the operating system's colour scheme by default and offer a light, dark or system choice that is
 remembered in that browser. Every block, diagram, chart and highlight SHALL keep at least WCAG AA text contrast in both
-themes.
+themes. Text field borders, the focus ring, the comment underline and chart series SHALL keep at least 3:1 against
+their background, and adjacent chart series SHALL differ in hue. Errors, failed checks and blocker findings SHALL use
+danger colours, keeping the agent's colours for the agent's activity.
 
 #### Scenario: Dark system preference
 
 - **WHEN** the operating system prefers dark and the user has made no choice
 - **THEN** the page renders in the dark theme, including diagrams and chart series
+
+#### Scenario: A failed check beside agent activity
+
+- **WHEN** a proposal's validation fails while the agent is editing a section
+- **THEN** the failed check shows in the danger colour, and the agent's edit marker keeps the agent's colour
 
 ### Requirement: Narrow layout
 

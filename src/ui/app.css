@@ -423,10 +423,11 @@ p {
     flex-shrink: 0;
 }
 
+/* Every text field and select takes the field border, which keeps 3:1 against the page so the box can be found. */
 textarea,
 input[type="text"],
 select {
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
     background: var(--surface);
     padding: 8px 10px;
@@ -1729,7 +1730,7 @@ input[type="checkbox"] {
     gap: 8px;
     margin: 16px 20px 20px;
     padding: 12px 14px;
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 12px;
     background: var(--surface);
     flex-shrink: 0;
@@ -2565,7 +2566,7 @@ button.rail-strip-item {
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px;
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
 }
 
@@ -2881,8 +2882,8 @@ button.rail-strip-item {
     flex-direction: column;
     gap: 10px;
     padding: 20px;
-    background: var(--agent-wash);
-    border: 1px solid var(--agent-border);
+    background: var(--danger-soft);
+    border: 1px solid var(--danger);
     border-radius: 14px;
 }
 
@@ -2892,7 +2893,7 @@ button.rail-strip-item {
     gap: 8px;
     font-size: 14px;
     font-weight: 600;
-    color: var(--agent-text);
+    color: var(--danger);
 }
 
 .issue-list {
@@ -4225,8 +4226,8 @@ button.rail-strip-item {
 .side-error {
     padding: 12px;
     border-radius: 8px;
-    background: var(--agent-wash);
-    color: var(--agent-text);
+    background: var(--danger-soft);
+    color: var(--danger);
     font-size: 13px;
 }
 
@@ -4684,8 +4685,9 @@ button.rail-strip-item {
     font-weight: 600;
 }
 
+/* Grey rather than a series colour, but still 3:1 against the surface in both themes. */
 .gantt-task.is-done .gantt-bar {
-    fill: var(--line-strong);
+    fill: var(--closed);
 }
 
 .gantt-task.is-done .gantt-label {
@@ -5138,8 +5140,8 @@ button.rail-strip-item {
 }
 
 .step-mark.is-failed {
-    background: var(--agent-soft);
-    color: var(--agent-text);
+    background: var(--danger-soft);
+    color: var(--danger);
 }
 
 /* ------------------------------------------------------------ phase 2 */
@@ -5594,8 +5596,8 @@ button.rail-strip-item {
 }
 
 .validation.is-failed {
-    border-color: var(--agent-border);
-    background: var(--agent-wash);
+    border-color: var(--danger);
+    background: var(--danger-soft);
 }
 
 .validation-head {
@@ -5611,7 +5613,7 @@ button.rail-strip-item {
 }
 
 .validation.is-failed .validation-head svg {
-    color: var(--agent);
+    color: var(--danger);
 }
 
 .command {
@@ -6261,6 +6263,7 @@ button.rail-strip-item {
 }
 
 .segment {
+    position: relative;
     flex: 1 1 0;
     height: 8px;
     min-width: 8px;
@@ -7031,7 +7034,7 @@ button.nav-item {
 }
 
 .field-input {
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
     background: var(--surface);
     padding: 8px 10px;
@@ -7051,7 +7054,7 @@ button.nav-item {
 }
 
 .finding.is-blocker {
-    border-left: 4px solid var(--agent);
+    border-left: 4px solid var(--danger);
 }
 
 .finding-meta {
@@ -7062,8 +7065,8 @@ button.nav-item {
 }
 
 .severity-blocker {
-    background: var(--agent);
-    color: var(--surface);
+    background: var(--danger);
+    color: var(--danger-ink);
 }
 
 .severity-important {
@@ -7185,7 +7188,7 @@ button.nav-item {
 }
 
 .markdown-editor .cm-editor {
-    border: 1px solid var(--line);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
     background: var(--surface);
 }
@@ -7573,7 +7576,7 @@ button.nav-item {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    color: var(--agent-text);
+    color: var(--danger);
 }
 
 .note-form {
@@ -8934,12 +8937,14 @@ button.nav-item {
     outline-offset: 2px;
 }
 
-/* A dropped comment stays on the page, greyed, so it can be brought back. */
+/* A dropped comment stays on the page, struck through in muted text on a dashed card, so it can be brought back. */
 .annotation-card.is-dropped .bb-card {
-    opacity: 0.55;
+    border-style: dashed;
+    background: var(--sunken);
 }
 
 .annotation-card.is-dropped .bb-body {
+    color: var(--muted);
     text-decoration: line-through;
 }
 
