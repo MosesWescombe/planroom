@@ -48,7 +48,7 @@ import { resolveLanguage } from '../code/highlight';
 import { isMarkdown, MarkdownDiff } from '../code/MarkdownDiff';
 import { commentOnWhole, openComposer } from '../comments/composer';
 import { MAX_QUOTE, place, type SelectionBox } from '../comments/selection';
-import { CheckIcon, ChevronIcon, CommentIcon, FolderIcon, VsCodeIcon } from '../components/icons';
+import { CheckIcon, ChevronIcon, CloseIcon, CommentIcon, FolderIcon, VsCodeIcon } from '../components/icons';
 import { BitbucketMarkdown, Markdown, plainTitle, TitleMarkdown } from '../components/Markdown';
 import { Modal } from '../components/Modal';
 import { Rail } from '../components/Rail';
@@ -442,58 +442,77 @@ function SelectionBar({
     );
 }
 
-/** How long a deleted comment can be brought back before the delete is sent. */
-export const UNDO_MS = 6000;
+/** How long the undo for a deleted comment stays on screen, as on the Comments tab. */
+export const UNDO_MS = 8000;
 
 /**
- * The reviewer's comments deleted but not sent as deleted yet, by id, each with its timer and the send it waits on. They
- * live outside any component, so a delete still goes once the page or tab it was made on is left.
- * ponytail: a reload inside the undo window keeps the comment, since the send waits in this page; send on `pagehide`
- * with `keepalive` through the API if that bites.
+ * The comment of the reviewer's own deleted last on the read-through, which Undo saves again. It lives outside the
+ * card, which goes with the comment, so the read-through can offer the undo wherever the comment was.
  */
-const pendingDeletes = new Map<string, { timer: ReturnType<typeof setTimeout>; commit: () => void }>();
+let lastDeleted: NoteRecord | undefined;
 const deleteListeners = new Set<() => void>();
 
-/** Tell every card watching a pending delete that the pending deletes changed. */
-function deletesChanged(): void {
+/** Offer `note`, just deleted, for an undo, or with undefined offer none. */
+function setLastDeleted(note: NoteRecord | undefined): void {
+    lastDeleted = note;
     for (const listener of deleteListeners) listener();
 }
 
-/** Delete comment `id` after `UNDO_MS` with `commit`, unless it is undone first. */
-function deleteLater(id: string, commit: () => void): void {
-    const run = () => {
-        pendingDeletes.delete(id);
-        deletesChanged();
-        commit();
-    };
-    pendingDeletes.set(id, { timer: setTimeout(run, UNDO_MS), commit: run });
-    deletesChanged();
-}
-
-/** Bring back comment `id`, deleted but not sent as deleted yet. */
-function undoDelete(id: string): void {
-    const pending = pendingDeletes.get(id);
-    if (!pending) return;
-    clearTimeout(pending.timer);
-    pendingDeletes.delete(id);
-    deletesChanged();
-}
-
-/** Whether comment `id` is deleted and waiting out its undo window. */
-function usePendingDelete(id: string): boolean {
+/** The comment just deleted, while its undo is on offer. */
+function useLastDeleted(): NoteRecord | undefined {
     return useSyncExternalStore(
         (listener) => {
             deleteListeners.add(listener);
             return () => deleteListeners.delete(listener);
         },
-        () => pendingDeletes.has(id)
+        () => lastDeleted
+    );
+}
+
+/**
+ * The comment of the reviewer's own just deleted, for a few seconds, with Undo, which saves it again: its text, where
+ * it sits, its page, repeat and task come back, though as a new comment. As the Comments tab offers it.
+ */
+function UndoDelete({ note }: { note: NoteRecord }) {
+    const { send } = useActions();
+    const [busy, track] = useBusy();
+    const done = useCallback(() => setLastDeleted(undefined), []);
+    useEffect(() => {
+        const timer = window.setTimeout(done, UNDO_MS);
+        return () => window.clearTimeout(timer);
+    }, [done]);
+    const undo = () =>
+        quietly(
+            track(
+                send({
+                    type: 'note.save',
+                    ...(note.anchor ? { anchor: note.anchor } : {}),
+                    text: note.text,
+                    ...(note.task !== undefined ? { task: note.task } : {}),
+                    ...(note.page !== undefined ? { page: note.page } : {}),
+                    ...(note.repeat ? { repeat: note.repeat } : {})
+                })
+            ).then(done)
+        );
+    return (
+        <div className="notices undo-notices">
+            <div className="notice" role="status">
+                <span className="grow">Comment deleted.</span>
+                <button type="button" className="button-link undo-button" disabled={busy} onClick={undo}>
+                    Undo
+                </button>
+                <button type="button" className="icon-button" aria-label="Dismiss" onClick={done}>
+                    <CloseIcon size={14} />
+                </button>
+            </div>
+        </div>
     );
 }
 
 /**
  * One of the reviewer's comments, under the line it is on, rendered as Bitbucket will post it. While the round takes
- * changes and the comment is not posted, Edit rewrites it in place and Delete removes it, after a few seconds in which
- * Undo brings it back.
+ * changes and the comment is not posted, Edit rewrites it in place and Delete removes it, with an undo for a few
+ * seconds.
  */
 function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
     const { send } = useActions();
@@ -503,17 +522,7 @@ function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
     const [editing, setEditing] = useState(() => text !== note.text);
     const id = useId();
     const { round } = reading;
-    const deleted = usePendingDelete(note.id);
     const canEdit = reading.editable && !round.postedAt && round.posts[`note:${note.id}`]?.id === undefined;
-    if (deleted)
-        return (
-            <div className="piece-note is-deleted row" role="status">
-                <span className="small muted">Comment deleted.</span>
-                <button type="button" className="button-link small" onClick={() => undoDelete(note.id)}>
-                    Undo
-                </button>
-            </div>
-        );
     const save = () =>
         quietly(
             track(send({ type: 'note.save', id: note.id, ...(note.anchor ? { anchor: note.anchor } : {}), text })).then(() => {
@@ -564,7 +573,9 @@ function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
                         type="button"
                         className="button-link small"
                         disabled={busy}
-                        onClick={() => deleteLater(note.id, () => quietly(send({ type: 'note.delete', id: note.id })))}
+                        onClick={() =>
+                            quietly(track(send({ type: 'note.delete', id: note.id })).then(() => setLastDeleted(note)))
+                        }
                     >
                         Delete
                     </button>
@@ -2258,6 +2269,7 @@ export function Readthrough() {
     const { page: picked } = useUiState();
     const { setPage, setTab } = useActions();
     const hasFindings = useHasFindings(round);
+    const deleted = useLastDeleted();
     const [search, setSearch] = useState<{ name: string; uses: boolean }>();
     const reading = useReading(round, (name, uses) => setSearch({ name, uses }));
     const ids = useSelector((view) => roundPages(view, round.n).map((page) => page.id), deepEqual);
@@ -2413,6 +2425,7 @@ export function Readthrough() {
                 <div className="main-inner read-inner">{body}</div>
             </main>
             {search && <SearchDialog round={round.n} {...search} onClose={() => setSearch(undefined)} />}
+            {deleted && reading.editable && <UndoDelete key={deleted.id} note={deleted} />}
         </>
     );
 }

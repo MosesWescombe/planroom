@@ -10,7 +10,7 @@ import { App } from '../App';
 import { CodeViewer, type LineSelection } from '../code/CodeViewer';
 import { rangeFromOffsets } from '../comments/selection';
 import { writeSetting } from '../local';
-import { editorLink, UNDO_MS } from './Readthrough';
+import { editorLink } from './Readthrough';
 import { forgetPlaces } from './readScroll';
 
 const SEND_PATCH = `diff --git a/src/send.ts b/src/send.ts
@@ -1213,19 +1213,14 @@ describe('reading and commenting', () => {
         expect(posted).toEqual([
             { type: 'note.save', id: 'N-1', anchor: { file: 'src/send.ts', side: 'new' }, text: 'Split it in two' }
         ]);
-        vi.useFakeTimers();
-        // Delete waits a few seconds, in which Undo brings the comment back and nothing is sent.
-        fireEvent.click(shown.getByRole('button', { name: 'Delete' }));
-        expect(shown.getByRole('status')).toHaveTextContent('Comment deleted.');
-        fireEvent.click(shown.getByRole('button', { name: 'Undo' }));
-        act(() => vi.advanceTimersByTime(UNDO_MS));
-        expect(shown.getByText('Split it')).toBeInTheDocument();
-        expect(posted).toHaveLength(1);
-        fireEvent.click(shown.getByRole('button', { name: 'Delete' }));
-        act(() => vi.advanceTimersByTime(UNDO_MS - 1));
-        expect(posted).toHaveLength(1);
-        act(() => vi.advanceTimersByTime(1));
+        // Delete goes at once, with an undo for a few seconds that saves the comment again, as the Comments tab does.
+        await userEvent.click(shown.getByRole('button', { name: 'Delete' }));
         expect(posted.at(-1)).toEqual({ type: 'note.delete', id: 'N-1' });
+        const notice = await screen.findByRole('status', { name: '' });
+        expect(notice).toHaveTextContent('Comment deleted.');
+        await userEvent.click(within(notice).getByRole('button', { name: 'Undo' }));
+        expect(posted.at(-1)).toEqual({ type: 'note.save', anchor: { file: 'src/send.ts', side: 'new' }, text: 'Split it' });
+        await waitFor(() => expect(screen.queryByText('Comment deleted.')).not.toBeInTheDocument());
     });
 
     it('comments on every line a selection spans, and on a repeat example for every place unless only here', async () => {
