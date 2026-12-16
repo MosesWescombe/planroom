@@ -48,7 +48,7 @@ export function composerDraftKey(anchor: Anchor): string {
         anchor.target,
         anchor.pin && `pin ${anchor.pin.x.toFixed(3)},${anchor.pin.y.toFixed(3)}`,
         anchor.lines && `${anchor.lines.file}:${anchor.lines.side}${anchor.lines.start}-${anchor.lines.end}`,
-        anchor.quote && anchor.quote.exact.slice(0, 200)
+        anchor.quote?.exact.slice(0, 200)
     ];
     return `comment:${parts.filter(Boolean).join('|')}`;
 }

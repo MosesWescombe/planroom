@@ -216,6 +216,7 @@ function useDrawerFocus(app: RefObject<HTMLDivElement | null>, drawer: 'nav' | '
 /** The first Tab stop: jumps past the top row and the navigator to the tab's own content. */
 function SkipLink() {
     return (
+        // biome-ignore lint/a11y/useValidAnchor: a real link to #main; the click also moves focus there, as a main is not focusable
         <a
             className="skip-link"
             href="#main"
