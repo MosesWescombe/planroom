@@ -172,6 +172,47 @@ describe('the write-up', () => {
         await waitFor(() => expect(posted).toEqual([{ type: 'edit.undo', revision: 2 }]));
     });
 
+    it('undone edit: the section offers Redo, which undoes the undo, and the history names it a redo', async () => {
+        const undone: Revision[] = [
+            ...revisions.slice(0, 2),
+            {
+                n: 3,
+                at: NOW,
+                summary: 'Undid revision 2: Raised Enterprise',
+                undoOf: 2,
+                changes: [
+                    {
+                        kind: 'block',
+                        id: 's4-bar',
+                        before: blockContent('s4-bar', bar(9000)),
+                        after: blockContent('s4-bar', bar(6000))
+                    }
+                ]
+            }
+        ];
+        const view = writeupView({ unreviewedBy: 'agent' });
+        view.revisions = revisionMeta(undone);
+        renderWith(storeWith(view), <Writeup />, 'writeup');
+        const section = instance(document.getElementById('section-s4'), HTMLElement);
+        expect(section).toHaveTextContent('Undone · Redo');
+        expect(within(section).queryByRole('button', { name: /Undo edit/ })).toBeNull();
+        const user = userEvent.setup();
+        await user.click(within(section).getByRole('button', { name: 'Redo' }));
+        await waitFor(() => expect(posted).toEqual([{ type: 'edit.undo', revision: 3 }]));
+        await user.click(screen.getByRole('button', { name: /History/ }));
+        const dialog = screen.getByRole('dialog', { name: 'Write-up history' });
+        const undo = instance(
+            within(dialog)
+                .getByText(/^v3 · /)
+                .closest('li'),
+            HTMLLIElement
+        );
+        expect(undo).toHaveTextContent('undoes v2');
+        expect(within(undo).getByRole('button', { name: 'Redo' })).toBeEnabled();
+        const edit = instance(within(dialog).getByText('v2 · Raised Enterprise').closest('li'), HTMLLIElement);
+        expect(within(edit).getByRole('button', { name: 'Undo edit' })).toBeDisabled();
+    });
+
     it('superseded edit: in the history, undo of the first of two edits to §1 is disabled with the reason', async () => {
         renderWith(storeWith(writeupView({ unreviewedBy: 'agent' })), <Writeup />, 'writeup');
         await userEvent.setup().click(screen.getByRole('button', { name: /History/ }));

@@ -59,7 +59,7 @@ import {
     TECHNIQUE_TITLES,
     unreacted
 } from '../shared/review.js';
-import { type Revision, type RevisionChange, revisionMeta, undoBlocker } from '../shared/revisions.js';
+import { type Revision, type RevisionChange, revisionMeta, undoAction, undoBlocker } from '../shared/revisions.js';
 import { recordsDir } from '../shared/state.js';
 import type { ActivityEntry } from '../shared/view.js';
 import { applyAnnotateRequest } from './annotate.js';
@@ -300,15 +300,19 @@ function undo(draft: Draft, revisions: readonly Revision[], n: number): { event:
         if (section?.reviewed) draft.putSection(unreview(section, 'undo', now), false);
     }
     const newRevision = draft.state.revision + 1;
+    // Undoing an undo redoes the agent's edit: both name that edit, not the undo in between.
+    const { action, original } = undoAction(revisions, n);
+    const edit = revisions.find((rev) => rev.n === original) ?? target;
+    const did = action === 'redo' ? 'Redid' : 'Undid';
     const revision: Revision = {
         n: newRevision,
         at: now,
-        summary: `Undid revision ${n}: ${target.summary}`,
+        summary: `${did} revision ${edit.n}: ${edit.summary}`,
         undoOf: n,
         changes: draft.revisionChanges()
     };
     draft.setRevision(newRevision);
-    noteYours(draft, { title: `You undid revision ${n}`, detail: target.summary });
+    noteYours(draft, { title: `You ${did.toLowerCase()} revision ${edit.n}`, detail: edit.summary });
     return {
         revision,
         event: {

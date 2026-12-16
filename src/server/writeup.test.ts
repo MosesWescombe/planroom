@@ -208,6 +208,29 @@ describe('agent edits can be undone', () => {
         expect(events[0]).toMatchObject({ type: 'edit.undone', revision: 2, newRevision: 3, blocks: ['s4-bar'] });
     });
 
+    it('redo: undoing an undo puts the edit back, and undoing that undoes it again', async () => {
+        const { session } = await writeup();
+        await session.emit({ summary: 'Raised Enterprise', events: [limits(9000)] });
+        await session.handlePage({ type: 'edit.undo', revision: 2 });
+        await session.handlePage({ type: 'edit.undo', revision: 3 });
+        expect(session.current.blocks['s4-bar']?.config.data).toEqual([
+            ['Team', 600],
+            ['Enterprise', 9000]
+        ]);
+        await session.handlePage({ type: 'edit.undo', revision: 4 });
+        expect(session.current.blocks['s4-bar']?.config.data).toEqual([
+            ['Team', 600],
+            ['Enterprise', 6000]
+        ]);
+        expect(session.view().revisions.map((rev) => [rev.n, rev.summary, rev.undoOf])).toEqual([
+            [1, expect.any(String), undefined],
+            [2, 'Raised Enterprise', undefined],
+            [3, 'Undid revision 2: Raised Enterprise', 2],
+            [4, 'Redid revision 2: Raised Enterprise', 3],
+            [5, 'Undid revision 2: Raised Enterprise', 4]
+        ]);
+    });
+
     it('undo removes a section the edit added, and the blocks with it', async () => {
         const { session } = await writeup();
         await session.emit({ events: [textBlock('s7-text', 'Later'), section('s7', 7, ['s7-text'], 'Later')] });

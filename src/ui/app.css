@@ -2588,6 +2588,13 @@ button.rail-strip-item {
     border-style: dashed;
 }
 
+/* "Undone · Redo" beside a section's review tick, once the agent's edit to it was undone. */
+.undone-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
 /* A direction tab's supporting blocks, folded under its heading until asked for. */
 .direction-blocks > summary {
     cursor: pointer;
