@@ -30,7 +30,11 @@ option SHALL be marked recommended.
 
 Saving an answer SHALL mark the question answered and emit an answer event with the question id, the version answered
 and the answer. A selection or note that has not been saved SHALL be kept as a local draft, survive a page reload, and
-MUST NOT be sent to the agent.
+MUST NOT be sent to the agent until it is saved. The gates that move on ("Goals agreed", "Finish phase 1", "Go ahead"
+and an ask's "Send answers") SHALL first save every draft in the questions they count that would save as a whole
+answer, sending the same answer events the card's "Save answer" would, say how many they save in their label, and
+count those questions as answered. A draft they cannot save, too long or not a whole answer, SHALL be named in the gate
+with the reason and left as it is, its question still unresolved.
 
 #### Scenario: Save
 
@@ -41,6 +45,17 @@ MUST NOT be sent to the agent.
 
 - **WHEN** the user selects an option without saving and reloads the page
 - **THEN** the selection is still there, marked "Draft kept locally", and the agent has received nothing
+
+#### Scenario: A gate saves the drafts first
+
+- **WHEN** Q-2 is the only open question, the user picks its option A without saving and chooses
+  "Save 1 draft and finish"
+- **THEN** the agent receives Q-2's answer, then the phase completes as finished, with nothing carried as an assumption
+
+#### Scenario: A draft too long to save
+
+- **WHEN** the user's unsaved answer to Q-3 is over the character limit
+- **THEN** the gate names Q-3 and why it cannot be saved, and finishing carries Q-3 as an assumption with its draft kept
 
 ### Requirement: Answered questions open read-only
 
@@ -113,14 +128,14 @@ resolved means answered, closed or merged. Selecting a group SHALL scroll to it.
 The interrogation SHALL move through four stages: align, explore, deep dive and go ahead. Align and explore are
 Phase 1, and the Interrogate tab SHALL name the current one; the deep dive and going ahead are Phase 2, the Directions
 tab. It SHALL start in align. The goals SHALL be agreed, ending align, when the user chooses
-"Goals agreed - explore approaches" or the agent advances to explore; the user's choice SHALL be sent to the agent with
-the questions still open, which stay open. The agent SHALL be able to go from align straight to the deep dive only with
+"Goals agreed - explore approaches" or the agent advances to explore. With questions still open the page SHALL ask
+first; the user's choice SHALL be sent to the agent with the questions still open, which stay open. The agent SHALL be able to go from align straight to the deep dive only with
 a reason, which the page shows, and only while no directions are offered. The deep dive SHALL start when the user picks
 directions to investigate, or when the agent skipped exploring.
 
 #### Scenario: User agrees the goals
 
-- **WHEN** the user chooses "Goals agreed - explore approaches" with Q-2 still open
+- **WHEN** the user chooses "Goals agreed - explore approaches" with Q-2 still open and confirms
 - **THEN** the stage moves to explore, Q-2 stays open, and the agent receives the stage change listing Q-2
 
 #### Scenario: One clear way
@@ -205,10 +220,11 @@ directions question offers.
 
 ### Requirement: Completing the interrogation
 
-Phases 1 and 2 SHALL share one control floating at the bottom right of the question column, available once the agent
-has asked a question, doing what the stage needs next: in align it agrees the goals; once directions are investigated
-it reads "Go ahead with <direction>" on a direction's tab and is shown neither on the Directions overview nor on
-Interrogate; otherwise it reads "Finish phase 1". Going ahead with a direction SHALL count only the shared questions and that
+Phases 1 and 2 SHALL share one control docked as a full-width bar at the foot of the question column, which the page
+ends above rather than under, available once the agent has asked a question; until then it SHALL say why beside the
+button. It does what the stage needs next: in align it agrees the goals; once directions are investigated it reads
+"Go ahead with this direction" on a direction's tab, naming the direction on hover and to screen readers, and is shown
+neither on the Directions overview nor on Interrogate; otherwise it reads "Finish phase 1". Going ahead with a direction SHALL count only the shared questions and that
 direction's own. When every counted question is resolved and none is `needs-review`, `conflict` or being written, it
 SHALL complete the phase at once; otherwise it SHALL first ask to carry the unresolved ones into the write-up as
 assumptions. Either SHALL emit a phase-complete event naming which path was taken and the chosen direction, and the
@@ -220,7 +236,7 @@ a batch that adds one SHALL be rejected with an error telling the agent to read 
 #### Scenario: Go ahead with a direction
 
 - **WHEN** the Redis and gateway directions are investigated, one Redis question and one shared question are open,
-  and the user chooses "Go ahead with Redis token bucket" and confirms
+  and the user chooses "Go ahead with this direction" on the Redis token bucket tab and confirms
 - **THEN** the phase completes with the Redis direction, the agent receives those two questions as assumptions, and
   the gateway questions are not carried
 

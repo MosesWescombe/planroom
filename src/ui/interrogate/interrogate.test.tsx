@@ -502,9 +502,49 @@ describe('the Interrogate phase', () => {
         await waitFor(() => expect(posted).toEqual([{ type: 'phase.complete', path: 'assumptions' }]));
     });
 
-    it('nothing asked yet: Finish is disabled', () => {
+    it('nothing asked yet: Finish is disabled, saying why beside it', () => {
         renderWith(storeWith(makeView({ patch: AGREED })), <Interrogate />);
-        expect(screen.getByRole('button', { name: 'Finish phase 1' })).toBeDisabled();
+        const finish = screen.getByRole('button', { name: 'Finish phase 1' });
+        expect(finish).toBeDisabled();
+        expect(finish).toHaveAccessibleDescription('The agent has not asked anything yet');
+        expect(screen.getByText('The agent has not asked anything yet')).toBeVisible();
+    });
+
+    it('a picked but unsaved answer is saved on Finish, and no longer counts as unresolved', async () => {
+        const questions = [questionRecord('Q-1', 'answered'), questionRecord('Q-2')];
+        renderWith(storeWith(makeView({ questions, patch: AGREED })), <Interrogate />);
+        const user = userEvent.setup();
+        await user.click(within(card('Q-2')).getByRole('radio', { name: /Option A/ }));
+        await user.click(screen.getByRole('button', { name: 'Save 1 draft and finish' }));
+        await waitFor(() =>
+            expect(posted).toEqual([
+                { type: 'answer.submit', questionId: 'Q-2', version: 1, answer: { choice: 'a' } },
+                { type: 'phase.complete', path: 'finished' }
+            ])
+        );
+        expect(within(card('Q-2')).getByRole('radio', { name: /Option A/ })).not.toBeChecked();
+    });
+
+    it('a draft too long to save is reported by the gate and carried as unresolved, not dropped', async () => {
+        const questions = [questionRecord('Q-2'), questionRecord('Q-3', 'open', { input: 'freeform', options: undefined })];
+        renderWith(storeWith(makeView({ questions, patch: AGREED })), <Interrogate />);
+        const user = userEvent.setup();
+        await user.click(within(card('Q-2')).getByRole('radio', { name: /Option A/ }));
+        typeInto(within(card('Q-3')).getByLabelText('Your answer'), 'x'.repeat(5000));
+        const gate = instance(document.querySelector('.phase-gate'), HTMLElement);
+        expect(gate).toHaveTextContent('A draft is not saved, so it stays open: Q-3 (the answer is over the');
+        await user.click(screen.getByRole('button', { name: 'Save 1 draft and finish' }));
+        expect(
+            screen.getByText('Save 1 draft and carry 1 unresolved question into the write-up as assumptions?')
+        ).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Finish with assumptions' }));
+        await waitFor(() =>
+            expect(posted).toEqual([
+                { type: 'answer.submit', questionId: 'Q-2', version: 1, answer: { choice: 'a' } },
+                { type: 'phase.complete', path: 'assumptions' }
+            ])
+        );
+        expect(editorText(within(card('Q-3')).getByLabelText('Your answer'))).toHaveLength(5000);
     });
 
     it('agent working with 3 open questions: Finish shows it and interrupts through the assumptions confirm', async () => {
@@ -686,10 +726,24 @@ describe('phase 1 stages, assumptions and directions', () => {
         );
     });
 
-    it('while aligning, the gate agrees the goals', async () => {
-        renderWith(storeWith(makeView({ questions: [questionRecord('Q-1')] })), <Interrogate />);
+    it('while aligning, the gate agrees the goals at once when nothing is open', async () => {
+        renderWith(storeWith(makeView({ questions: [questionRecord('Q-1', 'answered')] })), <Interrogate />);
         expect(screen.queryByRole('button', { name: 'Finish phase 1' })).toBeNull();
         await userEvent.setup().click(screen.getByRole('button', { name: 'Goals agreed - explore approaches' }));
+        await waitFor(() => expect(posted).toEqual([{ type: 'stage.advance', to: 'explore' }]));
+    });
+
+    it('while aligning with a question open, the gate asks before agreeing the goals', async () => {
+        renderWith(storeWith(makeView({ questions: [questionRecord('Q-1')] })), <Interrogate />);
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'Goals agreed - explore approaches' }));
+        expect(
+            screen.getByText('Agree the goals with 1 question still open? They stay open while the agent explores approaches.')
+        ).toBeInTheDocument();
+        expect(posted).toEqual([]);
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        await user.click(screen.getByRole('button', { name: 'Goals agreed - explore approaches' }));
+        await user.click(screen.getByRole('button', { name: 'Agree the goals' }));
         await waitFor(() => expect(posted).toEqual([{ type: 'stage.advance', to: 'explore' }]));
     });
 
@@ -744,7 +798,10 @@ describe('phase 1 stages, assumptions and directions', () => {
         const user = userEvent.setup();
         const switcher = screen.getByRole('navigation', { name: 'Directions' });
         await user.click(within(switcher).getByRole('button', { name: /Redis token bucket/ }));
-        await user.click(screen.getByRole('button', { name: 'Go ahead with Redis token bucket' }));
+        const goAhead = screen.getByRole('button', { name: 'Go ahead with Redis token bucket' });
+        expect(goAhead).toHaveTextContent('Go ahead with this direction');
+        expect(goAhead).toHaveAttribute('title', 'Go ahead with Redis token bucket');
+        await user.click(goAhead);
         expect(
             screen.getByText('Go ahead with Redis token bucket and carry 1 unresolved question into the write-up as assumptions?')
         ).toBeInTheDocument();

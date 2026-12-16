@@ -2747,39 +2747,54 @@ button.rail-strip-item {
     background: var(--accent-wash);
 }
 
-/* Floats at the bottom right of the main column, beside the side panel, until the end of the page is reached. */
+/*
+ * Docked as a full-width bar at the foot of the main column. It sits in the flow after the page, so the page ends above
+ * it rather than under it, and stays on screen while the page scrolls.
+ */
 .phase-gate {
     position: sticky;
-    bottom: 20px;
+    bottom: 0;
     z-index: 5;
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: fit-content;
-    max-width: min(560px, calc(100% - 48px));
-    margin: -32px 24px 20px auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 12px 48px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 -8px 24px var(--shadow);
     font-size: 14px;
     color: var(--ink-2);
 }
 
-.phase-gate > button {
-    min-height: 44px;
-    max-width: min(100%, 360px);
-    box-shadow: 0 8px 32px var(--shadow);
+/* What the gate says: the confirm question and any drafts it cannot save. Empty, it still pushes the actions right. */
+.phase-gate-text {
+    display: flex;
+    flex: 1 1 280px;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
 }
 
-/* The early-finish question needs a card behind it to stay readable over the page. */
-.phase-gate.is-confirming {
-    padding: 12px 12px 12px 18px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: var(--surface);
-    box-shadow: 0 8px 32px var(--shadow);
+.phase-gate-note {
+    margin: 0;
+    color: var(--ink-2);
 }
 
-.phase-gate > .row {
-    justify-content: flex-end;
+.phase-gate-actions {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.phase-gate-actions > button {
+    min-height: 40px;
+    max-width: 100%;
 }
 
 /* Finish while the agent is working: what it is doing, then the interrupt. */
@@ -5982,8 +5997,7 @@ button.rail-strip-item {
     }
 
     .phase-gate {
-        max-width: calc(100% - 32px);
-        margin: -24px 16px 16px auto;
+        padding: 10px 16px;
     }
 
     .page-head h1 {
