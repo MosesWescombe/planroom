@@ -403,7 +403,7 @@ export function AnnotationCard({
                             <CheckIcon /> {post.resolved ? 'Posted and resolved' : 'Posted'}
                         </span>
                     )}
-                    {post?.dropped && <span className="small muted">Not posted: you dropped it when its lines changed</span>}
+                    {post?.dropped && <span className="small muted">Not posted: its lines changed</span>}
                     {post?.error && (
                         <span className="small error-text" role="alert">
                             <WarningIcon size={13} /> {post.error}
