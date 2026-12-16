@@ -13,6 +13,7 @@ import { ReviewPins } from '../review/hooks';
 import { Readthrough } from '../review/Readthrough';
 import { Walkthrough } from '../review/Walkthrough';
 import { useTrackSeen } from '../seen';
+import { useAnnounceChanges, usePageTitle } from '../signals';
 import { useConnection, useSelector } from '../store';
 import { quietly, type Tab, useActions, useBusy, useUiState } from '../ui';
 import { Writeup } from '../writeup/Writeup';
@@ -244,6 +245,8 @@ export function Shell() {
     useFollowPhase();
     useFollowRound();
     useTrackSeen();
+    usePageTitle();
+    useAnnounceChanges();
     const closeDrawer = useCallback(() => setDrawer(undefined), [setDrawer]);
     useDrawerFocus(app, drawer, closeDrawer);
     return (

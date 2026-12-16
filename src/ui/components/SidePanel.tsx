@@ -5,11 +5,12 @@ import { openComments, RESOLVED, type ThreadScope, threadScope } from '../../sha
 import type { ActivityEntry } from '../../shared/view';
 import { useStatus } from '../agentStatus';
 import { useCanSend } from '../connection';
-import { relativeTime } from '../format';
+import { plural, relativeTime } from '../format';
 import { useNarrow, useNow } from '../hooks';
 import { ReviewPanel } from '../proposal/ReviewPanel';
 import { useReadOnly } from '../readOnly';
-import { isSeen, useSeen } from '../seen';
+import { isSeen, useSeen, useUnseen } from '../seen';
+import { useUnreadReplies } from '../signals';
 import { deepEqual, useSelector } from '../store';
 import { useTextDraft } from '../textDraft';
 import { type PanelTab, quietly, useActions, useBusy, useUiState } from '../ui';
@@ -363,7 +364,9 @@ export function SidePanel() {
     const { tab, panelCollapsed, panelTab } = useUiState();
     const { setPanelCollapsed, setPanelTab } = useActions();
     const openCount = useSelector((view) => openComments(view).length);
-    const liveDot = useSelector((view) => view.agent.mode !== 'offline' || Boolean(view.agent.editing));
+    // What the user has not seen yet: agent replies not opened, and changes not on screen yet.
+    const unread = useUnreadReplies().length;
+    const unseen = useUnseen().size;
     const messageRef = useRef<HTMLFormElement>(null);
     // A drawer on a narrow screen always opens expanded.
     const narrow = useNarrow();
@@ -399,20 +402,20 @@ export function SidePanel() {
                 <button
                     type="button"
                     className="icon-button has-badge"
-                    aria-label="Activity"
+                    aria-label={unseen ? `Activity, ${unseen} new` : 'Activity'}
                     onClick={() => expandTo('activity')}
                 >
                     <ActivityIcon />
-                    {liveDot && <span className="live-dot" aria-hidden="true" />}
+                    {unseen > 0 && <span className="live-dot" aria-hidden="true" />}
                 </button>
                 <button
                     type="button"
                     className="icon-button has-badge"
-                    aria-label={`Comments, ${openCount} open`}
+                    aria-label={`Comments, ${openCount} open${unread ? `, ${plural(unread, 'unread reply', 'unread replies')}` : ''}`}
                     onClick={() => expandTo('comments')}
                 >
                     <CommentIcon />
-                    {openCount > 0 && <span className="count-badge">{openCount}</span>}
+                    {unread > 0 && <span className="count-badge">{unread}</span>}
                 </button>
                 <button type="button" className="icon-button" aria-label="Message the agent" onClick={() => expandTo('message')}>
                     <SendIcon />
@@ -462,7 +465,12 @@ export function SidePanel() {
                             onClick={() => setPanelTab(id)}
                         >
                             {labels[id]}
-                            {id === 'comments' && openCount > 0 && <span className="count">{openCount}</span>}
+                            {id === 'comments' && unread > 0 && (
+                                <span className="count">
+                                    {unread}
+                                    <span className="visually-hidden"> unread</span>
+                                </span>
+                            )}
                         </button>
                     ))}
                 </div>

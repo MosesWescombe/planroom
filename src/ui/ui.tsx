@@ -63,6 +63,8 @@ export interface UiActions {
     /** Show a notice; an error, the default, stays until dismissed, info goes after a few seconds. */
     notify: (text: string, tone?: NoticeTone) => void;
     dismiss: (id: number) => void;
+    /** Say `text` to a screen reader through the page's one polite announcer, without showing it. */
+    announce: (text: string) => void;
 }
 
 const StateContext = createContext<UiState | null>(null);
@@ -181,6 +183,7 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
     const [page, setPage] = useState(opened.page);
     const [notices, setNotices] = useState<Notice[]>([]);
     const noticeId = useRef(0);
+    const [announcement, setAnnouncement] = useState<{ id: number; text: string }>();
     // Read when a link is followed, so the actions stay stable while the preference can still change.
     const reducedMotion = useRef(false);
     reducedMotion.current = useReducedMotion();
@@ -234,6 +237,8 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
             setPage,
             notify,
             dismiss: (id) => setNotices((current) => current.filter((notice) => notice.id !== id)),
+            // A new id remounts the words, so the same words said twice are announced twice.
+            announce: (text) => setAnnouncement((current) => ({ id: (current?.id ?? 0) + 1, text })),
             goTo: (target) => {
                 if (target.startsWith('thread:')) {
                     setPanelCollapsed(false);
@@ -278,6 +283,9 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
     return (
         <ActionsContext.Provider value={actions}>
             <StateContext.Provider value={state}>{children}</StateContext.Provider>
+            <div className="visually-hidden live-announcer" aria-live="polite" aria-atomic="true">
+                {announcement && <span key={announcement.id}>{announcement.text}</span>}
+            </div>
         </ActionsContext.Provider>
     );
 }

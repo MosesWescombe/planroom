@@ -15,10 +15,10 @@ export function App({ store }: { store: ViewStore }) {
     const changeId = useSyncExternalStoreWithSelector(store.subscribe, store.getView, undefined, (view) => view?.changeId);
     const browsing = useSyncExternalStoreWithSelector(store.subscribe, store.getBrowsing, undefined, (value) => value);
     useEffect(() => keepScroll(store, () => document.getElementById('main')), [store]);
+    // A plan's page keeps its own title, with its unread replies, in the shell.
     useEffect(() => {
-        if (changeId) document.title = `${changeId} · Planroom`;
-        else if (browsing) document.title = 'Plans · Planroom';
-    }, [changeId, browsing]);
+        if (browsing) document.title = 'Plans · Planroom';
+    }, [browsing]);
     const view = store.getView();
     return (
         <StoreContext.Provider value={store}>

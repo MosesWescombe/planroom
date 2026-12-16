@@ -79,13 +79,27 @@ info notice MAY go by itself.
 
 ### Requirement: The side panel collapses
 
-The activity and comments panel SHALL collapse to an icon strip showing activity with a live dot, the open comment
-count and a message action, widening the main column. The collapsed state SHALL be remembered in that browser.
+The activity and comments panel SHALL collapse to an icon strip showing activity with a dot while it holds changes
+not seen yet, comments with the number of agent replies not opened yet, and a message action, widening the main
+column. The expanded Comments tab SHALL show the same unread count. The collapsed state SHALL be remembered in that
+browser.
 
 #### Scenario: Collapse
 
 - **WHEN** the user collapses the panel and reloads
 - **THEN** the panel is still collapsed and the main column is wider
+
+### Requirement: What is new reaches a user who is not looking
+
+The browser tab's title SHALL start with the number of agent replies not opened yet, as "(2) add-x · Planroom", or
+with "Waiting for you ·" while the agent waits on the user. One polite screen reader announcer for the page SHALL say
+agent replies and new changes as they arrive, such as "Agent replied on Q-3. 2 new changes.", without showing them.
+
+#### Scenario: A reply while the user is in another tab
+
+- **WHEN** the agent replies to the user's comment on Q-3 while the page is in a background tab
+- **THEN** the tab's title starts with "(1)", the Comments tab and the collapsed strip show 1 unread, and a screen
+  reader hears "Agent replied on Q-3."
 
 ### Requirement: The page layout is adjustable
 

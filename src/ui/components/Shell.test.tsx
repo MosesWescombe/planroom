@@ -551,6 +551,60 @@ describe('activity feed', () => {
         renderApp(storeWith(view));
         expect(screen.queryByText('Unread:')).not.toBeInTheDocument();
     });
+
+    it('a background tab and a collapsed panel say what is new: the title, the Comments count and the Activity dot', () => {
+        const reply = commentThread('C-1', 'question:Q-1', {
+            messages: [
+                { id: 'C-1.1', author: 'user', text: 'Please change', at: NOW },
+                { id: 'C-1.2', author: 'agent', text: 'Changed it.', at: NOW }
+            ]
+        });
+        const store = storeWith(makeView({ questions: [questionRecord('Q-1')] }));
+        renderApp(store);
+        expect(document.title).toBe('Waiting for you · add-x · Planroom');
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse side panel' }));
+        expect(screen.getByRole('button', { name: 'Activity' }).querySelector('.live-dot')).toBeNull();
+
+        act(() =>
+            store.apply([
+                { field: 'threads', id: 'C-1', value: reply },
+                { field: 'activity', value: [{ id: 1, at: NOW, title: 'Reworded Q-1', ref: 'Q-1' }] }
+            ])
+        );
+        expect(document.title).toBe('(1) add-x · Planroom');
+        expect(screen.getByRole('button', { name: 'Activity, 1 new' }).querySelector('.live-dot')).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'Comments, 1 open, 1 unread reply' })).toHaveTextContent('1');
+        fireEvent.click(screen.getByRole('button', { name: 'Expand side panel' }));
+        expect(screen.getByRole('tab', { name: /^Comments\s*1\s*unread$/ })).toBeInTheDocument();
+    });
+
+    it('a screen reader hears agent replies and new changes as they arrive', () => {
+        const store = storeWith(
+            makeView({ questions: [questionRecord('Q-3')], threads: [commentThread('C-1', 'question:Q-3')] })
+        );
+        renderApp(store);
+        const announcer = instance(document.querySelector('.live-announcer'), HTMLElement);
+        expect(announcer).toHaveAttribute('aria-live', 'polite');
+        expect(announcer).toHaveTextContent('');
+        const replied = commentThread('C-1', 'question:Q-3', {
+            messages: [
+                { id: 'C-1.1', author: 'user', text: 'Please change', at: NOW },
+                { id: 'C-1.2', author: 'agent', text: 'Changed it.', at: NOW }
+            ]
+        });
+        const activity: ActivityEntry[] = [
+            { id: 3, at: NOW, title: 'Replied to a comment', ref: 'thread:C-1' },
+            { id: 2, at: NOW, title: 'Added Q-4', ref: 'Q-4', kind: 'question' },
+            { id: 1, at: NOW, title: 'Reworded Q-3', ref: 'Q-3' }
+        ];
+        act(() =>
+            store.apply([
+                { field: 'threads', id: 'C-1', value: replied },
+                { field: 'activity', value: activity }
+            ])
+        );
+        expect(announcer).toHaveTextContent('Agent replied on Q-3. 2 new changes.');
+    });
 });
 
 /** WCAG relative luminance and contrast ratio. */
