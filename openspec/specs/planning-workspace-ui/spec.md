@@ -52,6 +52,21 @@ stream reconnects, the page SHALL catch up with no missed and no duplicated upda
 - **WHEN** the page's event stream drops for ten seconds while the agent upserts two questions
 - **THEN** the bar shows "Reconnecting…", then both questions appear once each on reconnect
 
+### Requirement: Losing the server is said plainly
+
+When the page has had no live stream from Planroom for 15 seconds, while connecting or after a drop, it SHALL show a
+banner: "Planroom isn't answering. Your text is kept. If the Claude session ended, ask Claude to reopen <change id>."
+The page SHALL keep trying to reconnect, also after the browser gives up on the stream, and SHALL remove the banner
+once live. Send SHALL be disabled while the stream is not live. A send the browser could not deliver SHALL be described
+in plain words, not as the browser's network error. A notice of an error SHALL stay until the user dismisses it; an
+info notice MAY go by itself.
+
+#### Scenario: The Claude session ended
+
+- **WHEN** the Claude session serving the page ends without ending the plan, and the user is typing a message
+- **THEN** after 15 seconds the banner says Planroom isn't answering and how to reopen the plan, Send is disabled, and
+  the message stays in its box
+
 ### Requirement: The side panel collapses
 
 The activity and comments panel SHALL collapse to an icon strip showing activity with a live dot, the open comment

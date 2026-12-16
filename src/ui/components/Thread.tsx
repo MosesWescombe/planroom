@@ -2,6 +2,7 @@ import { memo, useEffect, useState } from 'react';
 import type { ThreadRecord } from '../../shared/records';
 import { BlockView } from '../blocks/Block';
 import { useAnchorState } from '../comments/anchorStatus';
+import { useCanSend } from '../connection';
 import { plural, relativeTime } from '../format';
 import { useNow } from '../hooks';
 import { storageScope } from '../local';
@@ -68,6 +69,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
     // A reply left unsent last time opens again with its box.
     const [replying, setReplying] = useState(() => reply.trim() !== '');
     const [busy, track] = useBusy();
+    const canSend = useCanSend();
     const pastes = usePastes();
     const now = useNow();
     const agentOn = useAgentOn(id);
@@ -78,7 +80,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
     const sendReply = () => {
         const text = reply.trim();
         const attachments = pastes.items.length ? pastes.items : undefined;
-        if ((!text && !attachments) || busy || pastes.uploading) return;
+        if ((!text && !attachments) || busy || pastes.uploading || !canSend) return;
         quietly(
             track(send({ type: 'thread.reply', threadId: thread.id, text, attachments })).then(() => {
                 clearReply();
@@ -191,7 +193,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
                                 <button
                                     type="submit"
                                     className="button-primary button-small"
-                                    disabled={busy || pastes.uploading || (!reply.trim() && !pastes.items.length)}
+                                    disabled={busy || !canSend || pastes.uploading || (!reply.trim() && !pastes.items.length)}
                                 >
                                     Send
                                 </button>

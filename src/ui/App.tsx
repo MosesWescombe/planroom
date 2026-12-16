@@ -4,6 +4,7 @@ import { pagePhase } from '../shared/derive';
 import { currentRound, reviewStage } from '../shared/review';
 import { PlanBrowser } from './components/PlanSwitcher';
 import { Shell, tabForPhase } from './components/Shell';
+import { NotAnswering } from './connection';
 import { tabForStage } from './review/ReviewTabs';
 import { keepScroll } from './scrollKeeper';
 import { StoreContext, type ViewStore } from './store';
@@ -37,8 +38,9 @@ export function App({ store }: { store: ViewStore }) {
                     <Shell />
                 </UiProvider>
             ) : (
-                <div className="loading" role="status">
-                    Connecting to Planroom…
+                <div className="loading">
+                    <NotAnswering />
+                    <span role="status">Connecting to Planroom…</span>
                 </div>
             )}
         </StoreContext.Provider>

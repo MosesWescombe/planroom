@@ -199,7 +199,9 @@ p {
 
 .loading {
     display: grid;
-    place-items: center;
+    place-content: center;
+    justify-items: center;
+    gap: 16px;
     height: 100%;
     color: var(--muted);
 }
@@ -494,6 +496,18 @@ input[type="checkbox"] {
     color: var(--accent-text);
     font-size: 14px;
     border-bottom: 1px solid var(--line);
+}
+
+/* Something is wrong with the page itself, such as its server not answering. */
+.banner-warning {
+    background: var(--agent-soft);
+    color: var(--agent-text);
+}
+
+.loading .banner-warning {
+    max-width: 40rem;
+    border: 1px solid var(--agent-border);
+    border-radius: 8px;
 }
 
 /* ------------------------------------------------------------ shell */

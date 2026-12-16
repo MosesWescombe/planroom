@@ -3,6 +3,7 @@ import { type PagePhase, pagePhase } from '../../shared/derive';
 import { Annotate } from '../annotate/Annotate';
 import { Ask } from '../ask/Ask';
 import { CommentLayer } from '../comments/CommentLayer';
+import { NotAnswering } from '../connection';
 import { DirectionSwitcher, DirectionsPhase, Interrogate } from '../interrogate/Interrogate';
 import { Pitch } from '../pitch/Pitch';
 import { Proposal } from '../proposal/Proposal';
@@ -237,6 +238,7 @@ export function Shell() {
     const { tab, drawer } = useUiState();
     const { setDrawer } = useActions();
     const kind = useSelector((view) => view.kind);
+    const changeId = useSelector((view) => view.changeId);
     const review = kind === 'review';
     const app = useRef<HTMLDivElement>(null);
     useFollowPhase();
@@ -248,6 +250,7 @@ export function Shell() {
         <div className="app" data-drawer={drawer ?? 'none'} ref={app}>
             <SkipLink />
             <TopBar />
+            <NotAnswering changeId={changeId} />
             {tab === 'directions' && <DirectionSwitcher />}
             <Accepted />
             {review && <EarlierRound />}

@@ -18,9 +18,13 @@ export type Drawer = 'nav' | 'panel' | undefined;
  */
 export type Target = string;
 
+/** How a notice behaves: an error stays until it is dismissed; info goes by itself after a few seconds. */
+export type NoticeTone = 'error' | 'info';
+
 export interface Notice {
     id: number;
     text: string;
+    tone: NoticeTone;
 }
 
 /** UI state that changes: which tab, panel, drawer and file are showing, and the notices. */
@@ -56,7 +60,8 @@ export interface UiActions {
     setPage: (page: string | undefined) => void;
     /** Send a page event; a refusal is shown as a notice and rethrown for the caller. */
     send: (request: PageInput) => Promise<{ seq?: number; handoff?: Handoff }>;
-    notify: (text: string) => void;
+    /** Show a notice; an error, the default, stays until dismissed, info goes after a few seconds. */
+    notify: (text: string, tone?: NoticeTone) => void;
     dismiss: (id: number) => void;
 }
 
@@ -145,9 +150,15 @@ function reveal(id: string, still: boolean): void {
     });
 }
 
-/** A failed request in words for a notice: the server's reasons when it gave any. */
+/** Whether `error` is the browser failing to reach the server at all: "Failed to fetch", "Load failed" and the like. */
+function unreachable(error: unknown): boolean {
+    return error instanceof TypeError && /fetch|network|load failed/i.test(error.message);
+}
+
+/** A failed request in words for a notice: the server's reasons when it gave any, plain words when it never answered. */
 export function describeError(error: unknown): string {
     if (error instanceof RequestError && error.issues.length) return error.issues.map((issue) => issue.message).join('; ');
+    if (unreachable(error)) return "Planroom isn't answering, so that was not sent. Your text is kept: try again in a moment.";
     return error instanceof Error ? error.message : 'The page could not reach Planroom';
 }
 
@@ -200,11 +211,12 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
     }, [inUrl]);
 
     const actions = useMemo<UiActions>(() => {
-        const notify = (text: string) => {
+        const notify = (text: string, tone: NoticeTone = 'error') => {
             noticeId.current += 1;
             const id = noticeId.current;
-            setNotices((current) => [...current.slice(-3), { id, text }]);
-            window.setTimeout(() => setNotices((current) => current.filter((notice) => notice.id !== id)), 8000);
+            setNotices((current) => [...current.slice(-3), { id, text, tone }]);
+            if (tone === 'info')
+                window.setTimeout(() => setNotices((current) => current.filter((notice) => notice.id !== id)), 8000);
         };
         const setPanelCollapsed = (collapsed: boolean) => {
             setCollapsed(collapsed);

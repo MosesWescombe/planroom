@@ -5,6 +5,7 @@ import type { View } from '../../shared/view';
 import { Attachments, usePastes } from '../components/Attachments';
 import { CommentIcon } from '../components/icons';
 import { MarkdownEditor } from '../components/MarkdownEditor';
+import { useCanSend } from '../connection';
 import { useReadOnly } from '../readOnly';
 import { sendHint, useSendKey } from '../sendKey';
 import { useStore } from '../store';
@@ -123,6 +124,7 @@ function Composer() {
     const [text, setText, clearText] = useTextDraft(composition && composerDraftKey(composition.anchor));
     const [intent, setIntent] = useState<CommentIntent>('question');
     const [busy, track] = useBusy();
+    const canSend = useCanSend();
     const sendKey = useSendKey();
     const pastes = usePastes();
     const clearPastes = pastes.clear;
@@ -138,7 +140,7 @@ function Composer() {
     const submit = () => {
         const comment = text.trim();
         const attachments = pastes.items.length ? pastes.items : undefined;
-        if ((!comment && !attachments) || busy || pastes.uploading) return;
+        if ((!comment && !attachments) || busy || pastes.uploading || !canSend) return;
         quietly(
             track(send({ type: 'comment.create', anchor: composition.anchor, intent, text: comment, attachments })).then(() => {
                 clearText();
@@ -209,7 +211,7 @@ function Composer() {
                     <button
                         type="button"
                         className="button-primary button-small"
-                        disabled={busy || pastes.uploading || (!text.trim() && !pastes.items.length)}
+                        disabled={busy || !canSend || pastes.uploading || (!text.trim() && !pastes.items.length)}
                         onClick={submit}
                     >
                         Send

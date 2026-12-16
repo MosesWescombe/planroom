@@ -3,6 +3,7 @@ import { memo, useMemo, useRef, useState } from 'react';
 import { describeAnchor } from '../../shared/anchors';
 import { openComments, RESOLVED, type ThreadScope, threadScope } from '../../shared/derive';
 import type { ActivityEntry, AgentStatus } from '../../shared/view';
+import { useCanSend } from '../connection';
 import { plural, relativeTime } from '../format';
 import { useNarrow, useNow } from '../hooks';
 import { ReviewPanel } from '../proposal/ReviewPanel';
@@ -317,12 +318,13 @@ function MessageBox({ formRef }: { formRef: React.RefObject<HTMLFormElement | nu
     // Kept in this browser until sent, so collapsing the panel or reloading never loses it.
     const [text, setText, clearText] = useTextDraft('message');
     const [busy, track] = useBusy();
+    const canSend = useCanSend();
     const pastes = usePastes();
     if (readOnly) return null;
     const submit = () => {
         const message = text.trim();
         const attachments = pastes.items.length ? pastes.items : undefined;
-        if ((!message && !attachments) || busy || pastes.uploading) return;
+        if ((!message && !attachments) || busy || pastes.uploading || !canSend) return;
         quietly(
             track(send({ type: 'message.send', text: message, attachments })).then(() => {
                 clearText();
@@ -356,7 +358,7 @@ function MessageBox({ formRef }: { formRef: React.RefObject<HTMLFormElement | nu
                 <button
                     type="submit"
                     className="button-primary button-small"
-                    disabled={busy || pastes.uploading || (!text.trim() && !pastes.items.length)}
+                    disabled={busy || !canSend || pastes.uploading || (!text.trim() && !pastes.items.length)}
                 >
                     Send
                 </button>
