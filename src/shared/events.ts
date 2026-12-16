@@ -403,7 +403,7 @@ export const pageRequest = z.discriminatedUnion('type', [
     }),
     /** Send the saved concerns to the agent, which investigates them and writes Trade-offs. */
     z.object({ type: z.literal('impact.send') }),
-    /** Agree with a finding, reword it, or reject it with a reason. */
+    /** Agree with a finding, reword it, or reject it, with or without a reason for the agent. */
     z
         .object({
             type: z.literal('item.react'),
@@ -415,10 +415,6 @@ export const pageRequest = z.discriminatedUnion('type', [
         .refine((react) => react.verdict !== 'reword' || Boolean(react.text), {
             message: 'a rewording needs your text',
             path: ['text']
-        })
-        .refine((react) => react.verdict !== 'reject' || Boolean(react.reason), {
-            message: 'say why you reject it',
-            path: ['reason']
         }),
     /** Turn a comment's task on or off, or take its sign-off off. Its key is `item:<id>`, `note:<id>` or `summary`. */
     z

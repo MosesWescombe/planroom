@@ -671,6 +671,21 @@ describe('findings', () => {
         expect(deriveComments(session().current, 1)).toEqual([]);
     });
 
+    it('takes a rejection with no reason, then the reason added after it', async () => {
+        const { emit, page, call, session } = await branchReview();
+        await emit([...DECK, issue(), { type: 'deck.publish' }]);
+        await page({ type: 'walkthrough.done', how: 'skipped' });
+        await page({ type: 'item.react', itemId: 'I-1', verdict: 'reject' });
+        expect(session().current.reactions['I-1']).toMatchObject({ verdict: 'reject' });
+        expect(session().current.reactions['I-1']?.reason).toBeUndefined();
+        await page({ type: 'item.react', itemId: 'I-1', verdict: 'reject', reason: 'handled in the caller' });
+        const { body } = await call('planroom_wait', { after: 0, timeoutSec: 1 });
+        const reactions = body.events.filter((event: { type: string }) => event.type === 'item.react');
+        expect(reactions).toHaveLength(2);
+        expect(reactions[0].reason).toBeUndefined();
+        expect(reactions[1]).toMatchObject({ verdict: 'reject', reason: 'handled in the caller' });
+    });
+
     it('asks an answered take again once the agent changes its card, keeping the last answer', async () => {
         const { emit, page, session } = await branchReview();
         await emit([...DECK, { type: 'deck.publish' }]);

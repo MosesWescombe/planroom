@@ -18,6 +18,7 @@ import {
     directionTabs,
     groupProgress,
     investigatedDirections,
+    isRevising,
     listingProblems,
     outstandingItems,
     pagePhase,
@@ -196,6 +197,16 @@ describe('write-up gates', () => {
         expect(describeCounts(submitCounts(items))).toBe('1 section and 2 assumptions still need you.');
     });
 
+    it('an unresolved question is listed with its status in the words its badge uses', () => {
+        const state = stateWith({
+            questions: [questionRecord('Q-12', 'needs-review', { title: 'Burst size' }), questionRecord('Q-13', 'open')]
+        });
+        expect(outstandingItems(state).map((item) => item.label)).toEqual([
+            'Q-12 needs review: Burst size',
+            `Q-13 open: ${state.questions['Q-13']?.title}`
+        ]);
+    });
+
     it('ready submit: nothing outstanding once reviewed and confirmed', () => {
         const state = stateWith({
             sections: [sectionRecord('s1', 1, ['a1'], { reviewed: true })],
@@ -250,6 +261,15 @@ describe('proposal gates', () => {
         expect(acceptGate(stateWith({ patch: { validation: passed } }))).toEqual({
             canAccept: false,
             reason: 'The agent is still writing the proposal'
+        });
+    });
+
+    it('accept after a change request: held while the agent revises, until the next validation clears it', () => {
+        const revising = stateWith({ patch: { validation: passed, phases: { ...unlocked, changesRequestedAt: NOW } } });
+        expect(isRevising(revising)).toBe(true);
+        expect(acceptGate(revising)).toEqual({
+            canAccept: false,
+            reason: 'The agent is revising the proposal. You can accept once it validates again.'
         });
     });
 

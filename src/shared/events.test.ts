@@ -332,9 +332,9 @@ describe('page requests and logged events', () => {
         expect(loggedEvent.parse(JSON.parse(JSON.stringify(parsed)))).toEqual(parsed);
     });
 
-    it('a rewording needs its text and a rejection its reason', () => {
+    it('a rewording needs its text, and a rejection needs no reason', () => {
         expect(pageRequest.safeParse({ type: 'item.react', itemId: 'I-1', verdict: 'reword' }).success).toBe(false);
-        expect(pageRequest.safeParse({ type: 'item.react', itemId: 'I-1', verdict: 'reject' }).success).toBe(false);
+        expect(pageRequest.safeParse({ type: 'item.react', itemId: 'I-1', verdict: 'reject' }).success).toBe(true);
         expect(pageRequest.safeParse({ type: 'item.react', itemId: 'I-1', verdict: 'agree' }).success).toBe(true);
     });
 

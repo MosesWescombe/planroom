@@ -1,5 +1,5 @@
 /* Planroom. Colours are the theme tokens applied by theme.ts as custom properties;
-   sizes follow the handoff: top bar 56, tabs 64, navigator 272, panel 528 (56 collapsed),
+   sizes follow the handoff: top bar 56, tabs 64, navigator 272, panel 380 (56 collapsed),
    radii 8 / 10 / 14. */
 
 :root {
@@ -9,9 +9,23 @@
     --topbar: 56px;
     --tabs: 64px;
     --rail: 272px;
-    --panel: 528px;
+    --panel: 380px;
     --target: 36px;
     --page-width: 920px;
+    /* The stacking scale, lowest first. The first five lift a part above its neighbours inside one block or pane. */
+    --z-raised: 1;
+    --z-handle: 2;
+    --z-sticky-head: 3;
+    --z-sticky-file: 4;
+    --z-sticky: 5;
+    --z-tooltip: 5;
+    --z-popover: 10;
+    --z-scrim: 25;
+    --z-drawer: 30;
+    --z-floating: 45;
+    --z-modal: 50;
+    --z-composer: 55;
+    --z-toast: 60;
 }
 
 /* The top bar's page width choice, set on the root by pageWidth.ts. */
@@ -417,16 +431,22 @@ p {
     color: var(--surface);
 }
 
+.state-failed {
+    background: var(--agent-soft);
+    color: var(--agent-text);
+}
+
 .merge-mark {
     color: var(--muted);
     display: inline-flex;
     flex-shrink: 0;
 }
 
+/* Every text field and select takes the field border, which keeps 3:1 against the page so the box can be found. */
 textarea,
 input[type="text"],
 select {
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
     background: var(--surface);
     padding: 8px 10px;
@@ -448,12 +468,21 @@ input[type="checkbox"] {
     flex-shrink: 0;
 }
 
+/* The review's actions at the foot of the proposal: Accept and Request changes first, Finish after them. */
 .proposal-foot {
     display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
     justify-content: flex-end;
+    gap: 12px 16px;
     margin-top: 32px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
+}
+
+.proposal-foot > .review-actions {
+    flex: 1 1 360px;
+    align-items: flex-end;
 }
 
 .banner {
@@ -969,7 +998,7 @@ input[type="checkbox"] {
     position: fixed;
     left: 16px;
     bottom: 16px;
-    z-index: 60;
+    z-index: var(--z-toast);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -992,6 +1021,18 @@ input[type="checkbox"] {
     color: var(--line);
     width: 32px;
     height: 32px;
+}
+
+/* The undo for a deleted comment: a notice of its own, beside the server's, with its button in the notice's colours. */
+.undo-notices {
+    left: auto;
+    right: 16px;
+}
+
+.notice .undo-button {
+    color: var(--paper);
+    font-weight: 600;
+    text-decoration: underline;
 }
 
 .scrim {
@@ -1019,7 +1060,7 @@ input[type="checkbox"] {
     top: 0;
     bottom: 0;
     width: 8px;
-    z-index: 2;
+    z-index: var(--z-handle);
     cursor: col-resize;
     touch-action: none;
 }
@@ -1129,7 +1170,7 @@ input[type="checkbox"] {
 .agent-now {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: var(--z-raised);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -1729,7 +1770,7 @@ input[type="checkbox"] {
     gap: 8px;
     margin: 16px 20px 20px;
     padding: 12px 14px;
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 12px;
     background: var(--surface);
     flex-shrink: 0;
@@ -2555,6 +2596,58 @@ button.rail-strip-item {
     border-color: var(--accent);
 }
 
+/* "Recommended" inside the chip, so it reads without colour and stays once the chip is pressed. */
+.chip-recommended {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.choice-chip.is-pressed .chip-recommended {
+    background: color-mix(in srgb, var(--paper) 20%, transparent);
+    color: var(--paper);
+}
+
+/* "Pick any" or "Pick one" above the choices, so multi and pick-one questions read differently. */
+.choice-hint {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.q-choice-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.option-card.is-own {
+    border-style: dashed;
+}
+
+/* "Undone · Redo" beside a section's review tick, once the agent's edit to it was undone. */
+.undone-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* A direction tab's supporting blocks, folded under its heading until asked for. */
+.direction-blocks > summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-2);
+}
+
+.direction-blocks[open] > summary {
+    margin-bottom: 12px;
+}
+
 .choice-chip.is-own {
     border-style: dashed;
     color: var(--ink-2);
@@ -2565,7 +2658,7 @@ button.rail-strip-item {
     flex-direction: column;
     gap: 6px;
     padding: 10px 12px;
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
 }
 
@@ -2747,39 +2840,54 @@ button.rail-strip-item {
     background: var(--accent-wash);
 }
 
-/* Floats at the bottom right of the main column, beside the side panel, until the end of the page is reached. */
+/*
+ * Docked as a full-width bar at the foot of the main column. It sits in the flow after the page, so the page ends above
+ * it rather than under it, and stays on screen while the page scrolls.
+ */
 .phase-gate {
     position: sticky;
-    bottom: 20px;
-    z-index: 5;
+    bottom: 0;
+    z-index: var(--z-sticky);
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: fit-content;
-    max-width: min(560px, calc(100% - 48px));
-    margin: -32px 24px 20px auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 12px 48px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 -8px 24px var(--shadow);
     font-size: 14px;
     color: var(--ink-2);
 }
 
-.phase-gate > button {
-    min-height: 44px;
-    max-width: min(100%, 360px);
-    box-shadow: 0 8px 32px var(--shadow);
+/* What the gate says: the confirm question and any drafts it cannot save. Empty, it still pushes the actions right. */
+.phase-gate-text {
+    display: flex;
+    flex: 1 1 280px;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
 }
 
-/* The early-finish question needs a card behind it to stay readable over the page. */
-.phase-gate.is-confirming {
-    padding: 12px 12px 12px 18px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: var(--surface);
-    box-shadow: 0 8px 32px var(--shadow);
+.phase-gate-note {
+    margin: 0;
+    color: var(--ink-2);
 }
 
-.phase-gate > .row {
-    justify-content: flex-end;
+.phase-gate-actions {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.phase-gate-actions > button {
+    min-height: 40px;
+    max-width: 100%;
 }
 
 /* Finish while the agent is working: what it is doing, then the interrupt. */
@@ -2825,7 +2933,7 @@ button.rail-strip-item {
     gap: 2px;
     opacity: 0;
     transition: opacity 120ms;
-    z-index: 1;
+    z-index: var(--z-raised);
     background: var(--surface);
     border-radius: 8px;
 }
@@ -2881,8 +2989,8 @@ button.rail-strip-item {
     flex-direction: column;
     gap: 10px;
     padding: 20px;
-    background: var(--agent-wash);
-    border: 1px solid var(--agent-border);
+    background: var(--danger-soft);
+    border: 1px solid var(--danger);
     border-radius: 14px;
 }
 
@@ -2892,7 +3000,7 @@ button.rail-strip-item {
     gap: 8px;
     font-size: 14px;
     font-weight: 600;
-    color: var(--agent-text);
+    color: var(--danger);
 }
 
 .issue-list {
@@ -3570,7 +3678,7 @@ button.rail-strip-item {
 /* Stays put on horizontal scroll. */
 .code-gutter {
     position: sticky;
-    z-index: 2;
+    z-index: var(--z-handle);
     left: 0;
     display: flex;
     align-items: center;
@@ -3609,8 +3717,7 @@ button.rail-strip-item {
 /* Small controls keep their look but take a press across at least 24 by 24 pixels. */
 .fold-toggle::after,
 .was-toggle::after,
-.page-number::after,
-.segment::after {
+.page-number::after {
     content: "";
     position: absolute;
     inset: -3px;
@@ -3622,10 +3729,6 @@ button.rail-strip-item {
 
 .page-number::after {
     inset: -3px 0;
-}
-
-.segment::after {
-    inset: -8px 0;
 }
 
 .fold-toggle[aria-expanded="false"] svg {
@@ -3861,6 +3964,14 @@ button.rail-strip-item {
     box-shadow: 0 0 0 3px var(--surface);
 }
 
+/* A hit area 30px across around the 22px pin, so it is easy to click without looking bigger. */
+.pin::before {
+    content: "";
+    position: absolute;
+    inset: -4px;
+    border-radius: 50%;
+}
+
 .pin-list {
     margin: 0;
     padding-left: 20px;
@@ -3967,6 +4078,36 @@ button.rail-strip-item {
 }
 
 /* diagrams */
+
+/*
+ * A diagram or chart too wide to draw at its smallest readable size scrolls sideways (FigureScroll). Room above and
+ * below, taken back by the margins, keeps a pin or label that spills past the picture's edge from being clipped.
+ */
+.figure-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: 12px;
+    margin-block: -12px;
+    overscroll-behavior-x: contain;
+}
+
+.figure-scroll.fade-end {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+.figure-scroll.fade-start {
+    mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+}
+
+.figure-scroll.fade-start.fade-end {
+    mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+
+.figure-scroll-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--muted);
+}
 
 .diagram {
     display: block;
@@ -4295,8 +4436,8 @@ button.rail-strip-item {
 .side-error {
     padding: 12px;
     border-radius: 8px;
-    background: var(--agent-wash);
-    color: var(--agent-text);
+    background: var(--danger-soft);
+    color: var(--danger);
     font-size: 13px;
 }
 
@@ -4382,7 +4523,7 @@ button.rail-strip-item {
 
 .tooltip {
     position: absolute;
-    z-index: 5;
+    z-index: var(--z-tooltip);
     pointer-events: none;
     padding: 6px 10px;
     border-radius: 6px;
@@ -4754,8 +4895,9 @@ button.rail-strip-item {
     font-weight: 600;
 }
 
+/* Grey rather than a series colour, but still 3:1 against the surface in both themes. */
 .gantt-task.is-done .gantt-bar {
-    fill: var(--line-strong);
+    fill: var(--closed);
 }
 
 .gantt-task.is-done .gantt-label {
@@ -4834,7 +4976,7 @@ button.rail-strip-item {
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 50;
+    z-index: var(--z-modal);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -4848,7 +4990,7 @@ button.rail-strip-item {
     flex-direction: column;
     gap: 18px;
     width: min(520px, 100%);
-    max-height: calc(100vh - 48px);
+    max-height: calc(100dvh - 48px);
     overflow-y: auto;
     padding: 32px;
     border-radius: 16px;
@@ -4879,9 +5021,10 @@ button.rail-strip-item {
     padding-top: 12px;
 }
 
-/* An image or diagram full screen: the dialog takes the height, and the zoom viewport scrolls inside it. */
+/* An image or diagram full screen: the dialog fills the screen, and the zoom viewport scrolls inside it. */
 .fullscreen-zoom {
-    height: calc(100vh - 48px);
+    width: 100%;
+    height: calc(100dvh - 48px);
     overflow: hidden;
 }
 
@@ -4895,9 +5038,17 @@ button.rail-strip-item {
 
 .zoom-tools {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     gap: 2px;
     align-self: flex-start;
+}
+
+/* How to pan and zoom, beside the zoom buttons. */
+.zoom-hint {
+    margin-left: 10px;
+    font-size: 12px;
+    color: var(--muted);
 }
 
 .zoom-level {
@@ -5166,7 +5317,7 @@ button.rail-strip-item {
 
 .step-mark {
     position: relative;
-    z-index: 1;
+    z-index: var(--z-raised);
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -5199,8 +5350,8 @@ button.rail-strip-item {
 }
 
 .step-mark.is-failed {
-    background: var(--agent-soft);
-    color: var(--agent-text);
+    background: var(--danger-soft);
+    color: var(--danger);
 }
 
 /* ------------------------------------------------------------ phase 2 */
@@ -5308,10 +5459,12 @@ button.rail-strip-item {
 }
 
 .doc {
+    /* The card's side padding, which pictures bleed into. */
+    --doc-pad-x: 56px;
     display: flex;
     flex-direction: column;
     gap: 44px;
-    padding: 48px 56px;
+    padding: 48px var(--doc-pad-x);
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 16px;
@@ -5445,6 +5598,14 @@ button.rail-strip-item {
 
 .section-row > .section-block + .section-block {
     margin-top: 0;
+}
+
+/*
+ * A diagram, chart or image on a line of its own takes the card's whole width, not just the text's: it bleeds into
+ * the card's side padding, 16px short of its edge. Pictures side by side in a row stay in their columns.
+ */
+.doc-section > .section-block > .block[data-zoom-label] {
+    margin-inline: min(0px, calc(16px - var(--doc-pad-x)));
 }
 
 .section-note {
@@ -5651,8 +5812,8 @@ button.rail-strip-item {
 }
 
 .validation.is-failed {
-    border-color: var(--agent-border);
-    background: var(--agent-wash);
+    border-color: var(--danger);
+    background: var(--danger-soft);
 }
 
 .validation-head {
@@ -5668,7 +5829,7 @@ button.rail-strip-item {
 }
 
 .validation.is-failed .validation-head svg {
-    color: var(--agent);
+    color: var(--danger);
 }
 
 .command {
@@ -5927,6 +6088,25 @@ button.rail-strip-item {
     gap: 8px;
 }
 
+.review-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+}
+
+/* Why Accept waits; while the agent revises after a change request, a live line with a dot. */
+.accept-reason {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.accept-reason.is-revising {
+    color: var(--ink-2);
+}
+
 .rename {
     font-size: 14px;
 }
@@ -5936,7 +6116,7 @@ button.rail-strip-item {
 .selection-toolbar {
     position: fixed;
     /* Over an open dialog, so text in one can be commented on too. */
-    z-index: 55;
+    z-index: var(--z-composer);
     display: flex;
     gap: 2px;
     padding: 4px;
@@ -5966,7 +6146,7 @@ button.rail-strip-item {
 .composer {
     position: fixed;
     /* Over an open dialog, whose buttons open it too ("Ask the agent" on a finding). */
-    z-index: 55;
+    z-index: var(--z-composer);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -6089,8 +6269,7 @@ button.rail-strip-item {
     }
 
     .phase-gate {
-        max-width: calc(100% - 32px);
-        margin: -24px 16px 16px auto;
+        padding: 10px 16px;
     }
 
     .page-head h1 {
@@ -6098,7 +6277,8 @@ button.rail-strip-item {
     }
 
     .doc {
-        padding: 24px 18px;
+        --doc-pad-x: 18px;
+        padding: 24px var(--doc-pad-x);
         gap: 32px;
     }
 
@@ -6146,7 +6326,7 @@ button.rail-strip-item {
         position: fixed;
         top: 0;
         bottom: 0;
-        z-index: 30;
+        z-index: var(--z-drawer);
         width: min(340px, 88vw);
         max-width: none;
         visibility: hidden;
@@ -6179,7 +6359,7 @@ button.rail-strip-item {
         display: block;
         position: fixed;
         inset: 0;
-        z-index: 25;
+        z-index: var(--z-scrim);
         border: none;
         background: var(--scrim);
     }
@@ -6272,6 +6452,42 @@ button.rail-strip-item {
     margin-top: 6px;
 }
 
+/* The AI and plan review settings, folded to a one-line summary of the current choice. */
+.start-advanced {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.start-advanced > summary {
+    cursor: pointer;
+    padding-block: 4px;
+}
+
+.start-advanced[open] > summary {
+    margin-bottom: 4px;
+}
+
+/* Start stays in view at the card's foot however long the settings above it run. */
+.start-review-actions {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-inline: -16px;
+    margin-bottom: -16px;
+    padding: 8px 16px 16px;
+    border-radius: 0 0 12px 12px;
+    background: var(--paper);
+}
+
+.start-review-actions p {
+    margin: 0;
+}
+
 .progress-list {
     display: flex;
     flex-wrap: wrap;
@@ -6327,6 +6543,13 @@ button.rail-strip-item {
     border-radius: 4px;
     background: transparent;
     box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+/* A hit area 24px tall, and across the gaps, around the 8px bar, so it is easy to click without looking bigger. */
+.segment::before {
+    content: "";
+    position: absolute;
+    inset: -8px -1.5px;
 }
 
 /* A slide not seen yet is an outline; one seen is filled, so the bar does not rest on colour alone. */
@@ -7116,7 +7339,7 @@ button.nav-item {
 }
 
 .field-input {
-    border: 1px solid var(--line-strong);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
     background: var(--surface);
     padding: 8px 10px;
@@ -7136,7 +7359,7 @@ button.nav-item {
 }
 
 .finding.is-blocker {
-    border-left: 4px solid var(--agent);
+    border-left: 4px solid var(--danger);
 }
 
 .finding-meta {
@@ -7147,8 +7370,8 @@ button.nav-item {
 }
 
 .severity-blocker {
-    background: var(--agent);
-    color: var(--surface);
+    background: var(--danger);
+    color: var(--danger-ink);
 }
 
 .severity-important {
@@ -7219,6 +7442,50 @@ button.nav-item {
     margin-left: auto;
 }
 
+/* The finding the triage keys act on: J and K move it, and focus follows it. */
+.finding.is-focused {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.finding:focus {
+    outline: none;
+}
+
+/* The chips that filter the findings, each on while pressed. */
+.finding-filters {
+    margin-bottom: 4px;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 2px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.filter-chip[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+
+/* Under the findings once every one has a reaction: the way on to the comments. */
+.findings-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
 /* Context on a finding or a comment, behind a toggle. */
 .context-fold > summary {
     cursor: pointer;
@@ -7270,7 +7537,7 @@ button.nav-item {
 }
 
 .markdown-editor .cm-editor {
-    border: 1px solid var(--line);
+    border: 1px solid var(--field-border);
     border-radius: 8px;
     background: var(--surface);
 }
@@ -7669,7 +7936,7 @@ button.nav-item {
     display: inline-flex;
     align-items: center;
     gap: 4px;
-    color: var(--agent-text);
+    color: var(--danger);
 }
 
 .note-form {
@@ -7938,6 +8205,7 @@ button.nav-item {
     }
 
     .doc {
+        --doc-pad-x: 0px;
         gap: 36px;
     }
 
@@ -8055,7 +8323,7 @@ button.nav-item {
 /* Fixed to the window, placed by placePopup, so the scrolling dialog it opens in cannot cut it off. */
 .file-tree-popup {
     position: fixed;
-    z-index: 10;
+    z-index: var(--z-popover);
     min-width: 260px;
     overflow: auto;
     padding: 8px;
@@ -8150,7 +8418,7 @@ button.nav-item {
 /* The drawn caret, since read-only text shows none; it passes under the gutter when the code scrolls sideways. */
 .code-caret {
     position: absolute;
-    z-index: 1;
+    z-index: var(--z-raised);
     width: 2px;
     margin-left: -1px;
     background: var(--ink);
@@ -8185,7 +8453,7 @@ button.nav-item {
    marker, placed and kept inside the window by the script; it scrolls for long code. */
 .was-popover {
     position: fixed;
-    z-index: 45;
+    z-index: var(--z-floating);
     inset: auto;
     width: 560px;
     max-width: calc(100vw - 24px);
@@ -8224,7 +8492,7 @@ button.nav-item {
 .read-bar {
     position: sticky;
     top: 0;
-    z-index: 6;
+    z-index: var(--z-sticky);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -8362,7 +8630,7 @@ button.nav-item {
 .piece-head {
     position: sticky;
     top: var(--read-bar, 0px);
-    z-index: 3;
+    z-index: var(--z-sticky-head);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -8423,7 +8691,7 @@ button.nav-item {
 .piece-file-head {
     position: sticky;
     top: var(--read-bar, 0px);
-    z-index: 4;
+    z-index: var(--z-sticky-file);
     display: flex;
     align-items: center;
     gap: 6px;
@@ -9100,12 +9368,14 @@ button.nav-item {
     outline-offset: 2px;
 }
 
-/* A dropped comment stays on the page, greyed, so it can be brought back. */
+/* A dropped comment stays on the page, struck through in muted text on a dashed card, so it can be brought back. */
 .annotation-card.is-dropped .bb-card {
-    opacity: 0.55;
+    border-style: dashed;
+    background: var(--sunken);
 }
 
 .annotation-card.is-dropped .bb-body {
+    color: var(--muted);
     text-decoration: line-through;
 }
 

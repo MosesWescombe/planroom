@@ -7,7 +7,7 @@ How a review becomes comments on the PR: the preview faithful to the PR's host, 
 
 ### Requirement: Every comment has one of three sources
 
-Every comment SHALL come from a reaction to a finding, from a comment the reviewer writes on a line, a range of lines or a file, or from the summary. Agree SHALL use the agent's draft, Reword SHALL use the reviewer's text, Reject SHALL produce no comment, and an own comment SHALL use the reviewer's text. Nothing SHALL need to be typed twice.
+Every comment SHALL come from a reaction to a finding, from a comment the reviewer writes on a line, a range of lines or a file, or from the summary. Agree SHALL use the agent's draft, Reword SHALL use the reviewer's text, Reject SHALL produce no comment, and an own comment SHALL use the reviewer's text. Nothing SHALL need to be typed twice. Text typed into a comment's edit, a new comment of the reviewer's own or the summary SHALL be kept in the browser until it is saved, so a tab switch or a reload does not lose it, and Cancel, Escape or closing the dialog SHALL ask before throwing typed text away. Deleting a comment of the reviewer's own SHALL offer Undo for a few seconds, which saves the comment again with its text, place and task.
 
 #### Scenario: Own comment
 
@@ -23,6 +23,16 @@ Every comment SHALL come from a reaction to a finding, from a comment the review
 
 - **WHEN** a finding is rejected
 - **THEN** the preview has no comment for it
+
+#### Scenario: Undo a delete
+
+- **WHEN** the reviewer deletes a comment of their own and presses Undo within a few seconds
+- **THEN** the comment is saved again on the same lines with the same text and task
+
+#### Scenario: Half-typed edit kept
+
+- **WHEN** the reviewer edits a comment, switches to the Review tab and comes back
+- **THEN** the edit is open again with the typed text, and Escape asks before discarding it
 
 ### Requirement: The preview shows what Bitbucket will render
 
@@ -120,12 +130,12 @@ Before creating anything, Post SHALL fetch the PR's current head commit. If it d
 
 ### Requirement: Posting never double-posts
 
-Each comment SHALL record its id on the host as soon as it is created. A partial failure SHALL list the comments that failed, and a retry SHALL send only those.
+Each comment SHALL record its id on the host as soon as it is created. A partial failure SHALL list the comments that failed, mark each in the Comments tab's side list, and a retry SHALL send only those.
 
 #### Scenario: Partial failure
 
 - **WHEN** 7 comments are posted and the fifth fails with a rate limit
-- **THEN** the page shows "posted 6 of 7" and lists the failed comment
+- **THEN** the page shows "posted 6 of 7" and lists the failed comment, marked in the side list
 
 #### Scenario: Retry
 
@@ -171,12 +181,17 @@ The only data sent to Bitbucket or Azure DevOps as a result of a review SHALL be
 
 ### Requirement: Azure DevOps takes each comment as a thread, published at once
 
-On Azure DevOps, which has no draft comments and no tasks, Post SHALL create each comment as an active thread, published at once, the summary last, and SHALL create no task; the page SHALL name Azure DevOps, say the comments are published at once, and offer no task toggle. A comment SHALL sit on its own lines, a range as a range and a line Bitbucket's diff would not show on that line, with no opening line range, selecting its lines whole. A follow-up SHALL be a reply in its earlier comment's thread, an author's replies SHALL be read from that thread, and resolving a confirmed comment SHALL mark its thread Resolved. The server SHALL sign in with `AZURE_DEVOPS_EXT_PAT` when it is set, or else with a token from the Azure CLI's sign-in, fetched again before it expires; while neither works, Post SHALL be disabled saying to run `az login` or set the token, and the credentials SHALL stay on the server as Bitbucket's do.
+On Azure DevOps, which has no draft comments and no tasks, Post SHALL create each comment as an active thread, published at once, the summary last, and SHALL create no task; the page SHALL name Azure DevOps, say the comments are published at once, and offer no task toggle. Because nothing can be held back once it lands, Post SHALL first ask the reviewer to confirm, naming how many comments go live, and SHALL send nothing if they decline. A comment SHALL sit on its own lines, a range as a range and a line Bitbucket's diff would not show on that line, with no opening line range, selecting its lines whole. A follow-up SHALL be a reply in its earlier comment's thread, an author's replies SHALL be read from that thread, and resolving a confirmed comment SHALL mark its thread Resolved. The server SHALL sign in with `AZURE_DEVOPS_EXT_PAT` when it is set, or else with a token from the Azure CLI's sign-in, fetched again before it expires; while neither works, Post SHALL be disabled saying to run `az login` or set the token, and the credentials SHALL stay on the server as Bitbucket's do.
 
 #### Scenario: Range on Azure DevOps
 
 - **WHEN** a comment covers lines 12 to 18 of `src/send.ts` on an Azure DevOps PR
 - **THEN** it is created as an active thread on lines 12 to 18, its text without "Lines 12-18", and no task is created
+
+#### Scenario: Confirm before publishing
+
+- **WHEN** the reviewer presses Post with 2 comments on an Azure DevOps PR
+- **THEN** the page asks whether to publish 2 comments now, and posts nothing until they confirm
 
 #### Scenario: Not signed in
 

@@ -7,7 +7,7 @@ The agent's own review of the PR: how findings are produced and verified, when t
 
 ### Requirement: Review runs at the reviewer's strength and is then verified
 
-As a round opens, the page SHALL ask the reviewer to start its review, offering a strength of none, single, standard or thorough and the subagents' model and effort, pre-filled from their preferences. The strength SHALL start at none when the technique includes the read-through and at standard for the deck alone, and after that at the reviewer's last choice. The agent SHALL start no `planroom-reviewer` subagent until the reviewer starts the round, then SHALL start them as the chosen strength says, each reading the diff and the worktree and each at the chosen model and effort. The round SHALL record the choice, and `planroom_review` and `planroom_state` SHALL return it. At `none` the agent SHALL start no reviewer and no verify pass, and the round SHALL have no findings. At `single` one reviewer SHALL cover every dimension and verify its own findings. At `standard` one reviewer SHALL cover every dimension and a verify pass SHALL follow. At `thorough` one reviewer SHALL run per dimension (correctness, security, performance, design fit, design principles and tests), splitting the files between them for a large diff, and a verify pass SHALL follow. A verify pass, the same agent told to refute rather than find, SHALL drop every item it cannot confirm from the code. Each surviving item SHALL show its confidence. The agent SHALL report when it has sent its last finding, and until then the Review tab SHALL say the review is still running, so a review that found nothing reads as finished.
+As a round opens, the page SHALL ask the reviewer to start its review, offering a strength of none, single, standard or thorough and the subagents' model and effort, pre-filled from their preferences. The strength SHALL start at none when the technique includes the read-through and at standard for the deck alone, and after that at the reviewer's last choice. The AI review and plan review settings SHALL fold under an "Advanced" disclosure that sums up the current choice in one line, a strength of none SHALL hide its model and effort, and the Start button SHALL stay in view at the card's foot. Until the reviewer starts the round, the Walkthrough tab SHALL say "Waiting for you to start" and show no loading bar. The agent SHALL start no `planroom-reviewer` subagent until the reviewer starts the round, then SHALL start them as the chosen strength says, each reading the diff and the worktree and each at the chosen model and effort. The round SHALL record the choice, and `planroom_review` and `planroom_state` SHALL return it. At `none` the agent SHALL start no reviewer and no verify pass, and the round SHALL have no findings. At `single` one reviewer SHALL cover every dimension and verify its own findings. At `standard` one reviewer SHALL cover every dimension and a verify pass SHALL follow. At `thorough` one reviewer SHALL run per dimension (correctness, security, performance, design fit, design principles and tests), splitting the files between them for a large diff, and a verify pass SHALL follow. A verify pass, the same agent told to refute rather than find, SHALL drop every item it cannot confirm from the code. Each surviving item SHALL show its confidence. The agent SHALL report when it has sent its last finding, and until then the Review tab SHALL say the review is still running, so a review that found nothing reads as finished.
 
 #### Scenario: Unconfirmed item dropped
 
@@ -22,7 +22,12 @@ As a round opens, the page SHALL ask the reviewer to start its review, offering 
 #### Scenario: Reviewers wait for the reviewer
 
 - **WHEN** a review opens
-- **THEN** the page shows the strength, model and effort from the reviewer's preferences with a Start button, and the agent starts no reviewer subagent until it is pressed
+- **THEN** the page shows the strength, model and effort from the reviewer's preferences, summed up under Advanced, with a Start button, the Walkthrough tab says "Waiting for you to start" with no loading bar, and the agent starts no reviewer subagent until Start is pressed
+
+#### Scenario: No review hides model and effort
+
+- **WHEN** the reviewer opens Advanced and sets the strength to none
+- **THEN** the model and effort for the AI review are hidden, and the summary reads "AI review none"
 
 #### Scenario: Nothing found
 
@@ -94,17 +99,27 @@ The Review tab SHALL stay locked until the reviewer finishes the walkthrough or 
 
 ### Requirement: Each finding is agreed, reworded or rejected
 
-Every finding SHALL take Agree, Reword or Reject, and the reviewer SHALL be able to open a thread to argue with the agent first. Agree SHALL queue the agent's drafted comment. Reword SHALL queue the reviewer's text. Reject SHALL queue nothing, keep the reviewer's reason on the page and send it to the agent, which MAY withdraw or soften related findings before the reviewer reaches them. Every finding SHALL need an explicit reaction before comments are previewed.
+Every finding SHALL take Agree, Reword or Reject, and the reviewer SHALL be able to open a thread to argue with the agent first. Agree SHALL queue the agent's drafted comment. Reword SHALL queue the reviewer's text. Reject SHALL take effect at once, as Agree does, and SHALL queue nothing. A reason for a rejection SHALL be optional: an "Add a reason" link beside Reject SHALL open a box, labelled as optional, before or after the rejection. A reason SHALL show on the card and go to the agent, which MAY withdraw or soften related findings before the reviewer reaches them. With no reason, the agent SHALL leave the other findings as they are. Text typed into a rewording or a reason SHALL be kept in the browser until it is sent, so a tab switch or a reload does not lose it, and Cancel or Escape SHALL ask before throwing typed text away. Every finding SHALL need an explicit reaction before comments are previewed.
 
 #### Scenario: Agree
 
 - **WHEN** the reviewer agrees with a finding
 - **THEN** the agent's draft is queued as a comment
 
+#### Scenario: Reject with no reason
+
+- **WHEN** the reviewer presses Reject on a finding
+- **THEN** the rejection is sent at once with no reason, no comment is queued, the card reads "You rejected it." and the agent leaves the other findings as they are
+
 #### Scenario: Reject with a reason
 
-- **WHEN** the reviewer rejects a finding with the reason "handled in the caller"
+- **WHEN** the reviewer rejects a finding with the reason "handled in the caller", typed before or after pressing Reject
 - **THEN** no comment is queued, the reason shows on the card and the agent receives it
+
+#### Scenario: Typed text survives a tab switch
+
+- **WHEN** the reviewer types half a rewording, switches to the Comments tab and back
+- **THEN** the rewording box is open again with the half-typed text in it
 
 #### Scenario: Agent softens related findings
 
@@ -115,6 +130,30 @@ Every finding SHALL take Agree, Reword or Reject, and the reviewer SHALL be able
 
 - **WHEN** one finding has no reaction and the reviewer opens Comments
 - **THEN** the page lists that finding as still needing a reaction
+
+### Requirement: Findings are triaged with keys and filters
+
+On the Review tab, J and K SHALL move focus between the findings shown, and A, W and R SHALL agree with, reword or reject the focused finding, except while the reviewer types or a dialog is open. A hint line on the tab SHALL show these keys. After a reaction, focus SHALL move to the next shown finding with no reaction. Filter chips SHALL show only the findings with no reaction yet, of one severity or of one kind, and combine. Once every finding has a reaction, the tab SHALL offer an "On to comments" button that opens the Comments tab.
+
+#### Scenario: Agree by key
+
+- **WHEN** the reviewer presses J to focus the first finding, then A
+- **THEN** the finding is agreed with and focus moves to the next finding with no reaction
+
+#### Scenario: Keys left alone while typing
+
+- **WHEN** the reviewer types the letter a in a rewording
+- **THEN** no reaction is sent
+
+#### Scenario: Filter
+
+- **WHEN** the reviewer turns on "No reaction yet" and the minor severity chip
+- **THEN** only the minor findings with no reaction show
+
+#### Scenario: On to comments
+
+- **WHEN** the last finding gets a reaction
+- **THEN** an "On to comments" button shows under the findings and opens the Comments tab
 
 ### Requirement: Findings show in five views, each can be turned off
 

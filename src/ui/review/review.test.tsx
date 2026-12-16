@@ -17,7 +17,18 @@ import {
 } from '../../shared/review';
 import type { ActivityEntry } from '../../shared/view';
 import { blockRecord, NOW } from '../../test/fixtures';
-import { defined, editorOf, instance, makeView, OnScreen, posted, renderWith, storeWith, typeInto } from '../../test/harness';
+import {
+    defined,
+    editorOf,
+    editorText,
+    instance,
+    makeView,
+    OnScreen,
+    posted,
+    renderWith,
+    storeWith,
+    typeInto
+} from '../../test/harness';
 import { App } from '../App';
 import { BlockView } from '../blocks/Block';
 import { type BlobLoader, buildHtml } from '../exportHtml';
@@ -191,7 +202,8 @@ describe('the walkthrough while it builds', () => {
                     { chapter: 'why', title: 'Retries ran forever' },
                     { chapter: 'how', title: 'A cap of two' }
                 ],
-                progress: { pictures: { drawn: 2, total: 4 }, review: '3 of 5 reviewers done' }
+                progress: { pictures: { drawn: 2, total: 4 }, review: '3 of 5 reviewers done' },
+                reviewers: { ...DEFAULT_PREFERENCES.reviewers, strength: 'standard', at: NOW }
             },
             slides: SLIDES.slice(0, 1)
         });
@@ -223,6 +235,10 @@ describe('the walkthrough while it builds', () => {
         };
         render(<App store={storeWith(reviewView({ preferences }))} />);
         const card = within(screen.getByRole('region', { name: 'Start the review' }));
+        expect(card.getByText(/^Advanced/).closest('summary')).toHaveTextContent(
+            'Advanced AI review thorough, opus at high effort · plan review standard, sonnet at high effort'
+        );
+        await userEvent.click(card.getByText('Advanced'));
         expect(card.getByRole('combobox', { name: /Strength/ })).toHaveValue('thorough');
         await userEvent.selectOptions(card.getByRole('combobox', { name: /Strength/ }), 'single');
         await userEvent.selectOptions(card.getByRole('combobox', { name: 'Effort' }), 'low');
@@ -242,6 +258,22 @@ describe('the walkthrough while it builds', () => {
                 }
             }
         ]);
+    });
+
+    it('says it waits for you before Start, with no loading bar, and hides model and effort for no review', async () => {
+        render(<App store={storeWith(reviewView())} />);
+        expect(screen.getByRole('button', { name: /Walkthrough/ })).toHaveTextContent('Waiting for you to start');
+        expect(screen.queryByRole('progressbar')).toBeNull();
+        const card = within(screen.getByRole('region', { name: 'Start the review' }));
+        expect(card.getByRole('button', { name: 'Start review' })).toBeInTheDocument();
+        await userEvent.click(card.getByText('Advanced'));
+        expect(card.getByRole('combobox', { name: 'Model' })).toBeInTheDocument();
+        await userEvent.selectOptions(card.getByRole('combobox', { name: /^Strength/ }), 'none');
+        expect(card.queryByRole('combobox', { name: 'Model' })).toBeNull();
+        expect(card.queryByRole('combobox', { name: 'Effort' })).toBeNull();
+        await userEvent.selectOptions(card.getByRole('combobox', { name: /Plan strength/ }), 'none');
+        expect(card.queryByRole('combobox', { name: 'Plan model' })).toBeNull();
+        expect(card.getByText(/^AI review none/)).toHaveTextContent('AI review none · plan review none');
     });
 
     it('hides the start card once the round has started its reviewers', () => {
@@ -719,7 +751,7 @@ describe('the findings', () => {
         expect(screen.getByText('- Claude')).toBeInTheDocument();
     });
 
-    it('agree, reword and reject each send their reaction, a rejection with its reason', async () => {
+    it('agree, reword and reject each send their reaction, a rejection at once with no reason', async () => {
         render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1'), item('I-2'), item('I-3')] }))} />);
         const card = (id: string) => within(instance(document.getElementById(`item-${id}`), HTMLElement));
         await userEvent.click(card('I-1').getByRole('button', { name: 'Agree' }));
@@ -727,13 +759,157 @@ describe('the findings', () => {
         typeInto(card('I-2').getByRole('textbox'), 'Cap it at one?');
         await userEvent.click(card('I-2').getByRole('button', { name: 'Use my wording' }));
         await userEvent.click(card('I-3').getByRole('button', { name: 'Reject' }));
-        typeInto(card('I-3').getByRole('textbox'), 'handled in the caller');
-        await userEvent.click(card('I-3').getByRole('button', { name: 'Reject it' }));
         expect(posted).toEqual([
             { type: 'item.react', itemId: 'I-1', verdict: 'agree' },
             { type: 'item.react', itemId: 'I-2', verdict: 'reword', text: 'Cap it at one?' },
-            { type: 'item.react', itemId: 'I-3', verdict: 'reject', reason: 'handled in the caller' }
+            { type: 'item.react', itemId: 'I-3', verdict: 'reject' }
         ]);
+    });
+
+    it('rejects with an optional reason, typed before or after rejecting', async () => {
+        const store = storeWith(reviewView({ round: DONE, items: [item('I-1'), item('I-2')] }));
+        render(<App store={store} />);
+        const card = (id: string) => within(instance(document.getElementById(`item-${id}`), HTMLElement));
+        await userEvent.click(card('I-1').getByRole('button', { name: 'Add a reason (optional)' }));
+        expect(card('I-1').getByText(/The agent reads it and may soften related findings/)).toBeInTheDocument();
+        typeInto(card('I-1').getByRole('textbox'), 'handled in the caller');
+        await userEvent.click(card('I-1').getByRole('button', { name: 'Reject with this reason' }));
+        act(() =>
+            store.snapshot(
+                reviewView({ round: DONE, items: [item('I-1'), item('I-2')], reactions: { 'I-2': { verdict: 'reject' } } })
+            )
+        );
+        await userEvent.click(card('I-2').getByRole('button', { name: 'Show' }));
+        expect(card('I-2').getByRole('status')).toHaveTextContent('You rejected it.');
+        await userEvent.click(card('I-2').getByRole('button', { name: 'Add a reason (optional)' }));
+        typeInto(card('I-2').getByRole('textbox'), 'not worth it');
+        await userEvent.click(card('I-2').getByRole('button', { name: 'Save the reason' }));
+        expect(posted).toEqual([
+            { type: 'item.react', itemId: 'I-1', verdict: 'reject', reason: 'handled in the caller' },
+            { type: 'item.react', itemId: 'I-2', verdict: 'reject', reason: 'not worth it' }
+        ]);
+    });
+
+    it('keeps a half-typed rewording across a tab switch, and asks before Cancel throws it away', async () => {
+        const confirm = vi.fn(() => false);
+        vi.stubGlobal('confirm', confirm);
+        render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1')] }))} />);
+        await userEvent.click(screen.getByRole('button', { name: /Review/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Reword' }));
+        typeInto(screen.getByRole('textbox', { name: 'The comment in your words' }), 'Cap it at one?');
+        await userEvent.click(screen.getByRole('button', { name: /Comments/ }));
+        await userEvent.click(screen.getByRole('button', { name: /Review/ }));
+        const box = screen.getByRole('textbox', { name: 'The comment in your words' });
+        expect(editorText(box)).toBe('Cap it at one?');
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(confirm).toHaveBeenCalledWith('Discard what you typed? It has not been sent.');
+        expect(screen.getByRole('textbox', { name: 'The comment in your words' })).toBeInTheDocument();
+        confirm.mockReturnValue(true);
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(screen.queryByRole('textbox', { name: 'The comment in your words' })).toBeNull();
+        await userEvent.click(screen.getByRole('button', { name: 'Reword' }));
+        expect(editorText(screen.getByRole('textbox', { name: 'The comment in your words' }))).toBe(
+            'Can two retries outlast the caller?'
+        );
+    });
+
+    it('triages with the keys: J and K move, A agrees, R rejects, W rewords, and focus moves to the next with no reaction', async () => {
+        const items = [item('I-1'), item('I-2'), item('I-3')];
+        render(<App store={storeWith(reviewView({ round: DONE, items, reactions: { 'I-2': { verdict: 'agree' } } }))} />);
+        expect(screen.getByText(/finding to finding/)).toHaveTextContent(
+            'J K finding to finding · A agree · W reword · R reject'
+        );
+        const card = (id: string) => instance(document.getElementById(`item-${id}`), HTMLElement);
+        fireEvent.keyDown(window, { key: 'j' });
+        expect(card('I-1')).toHaveFocus();
+        fireEvent.keyDown(window, { key: 'j' });
+        expect(card('I-2')).toHaveFocus();
+        fireEvent.keyDown(window, { key: 'k' });
+        expect(card('I-1')).toHaveFocus();
+        fireEvent.keyDown(window, { key: 'a' });
+        await waitFor(() => expect(card('I-3')).toHaveFocus());
+        fireEvent.keyDown(window, { key: 'r' });
+        await waitFor(() => expect(posted).toHaveLength(2));
+        fireEvent.keyDown(window, { key: 'w' });
+        const box = await screen.findByRole('textbox', { name: 'The comment in your words' });
+        // Typing in the box is not a key for the triage.
+        fireEvent.keyDown(box, { key: 'a' });
+        expect(posted).toEqual([
+            { type: 'item.react', itemId: 'I-1', verdict: 'agree' },
+            { type: 'item.react', itemId: 'I-3', verdict: 'reject' }
+        ]);
+    });
+
+    it('filters the findings by reaction, severity and kind', async () => {
+        const items = [
+            item('I-1'),
+            item('I-2', { severity: 'minor' }),
+            item('I-3', { kind: 'question', severity: undefined, likelihood: undefined, impact: undefined })
+        ];
+        render(<App store={storeWith(reviewView({ round: DONE, items, reactions: { 'I-1': { verdict: 'agree' } } }))} />);
+        const chips = within(screen.getByRole('group', { name: 'Show only' }));
+        const shown = () => [...document.querySelectorAll('.finding')].map((card) => card.id);
+        expect(shown()).toEqual(['item-I-1', 'item-I-2', 'item-I-3']);
+        await userEvent.click(chips.getByRole('button', { name: /No reaction yet/ }));
+        expect(shown()).toEqual(['item-I-2', 'item-I-3']);
+        await userEvent.click(chips.getByRole('button', { name: /Minor/ }));
+        expect(shown()).toEqual(['item-I-2']);
+        await userEvent.click(chips.getByRole('button', { name: /Question for the author/ }));
+        expect(shown()).toEqual([]);
+        await userEvent.click(screen.getByRole('button', { name: 'Show them all' }));
+        expect(shown()).toEqual(['item-I-1', 'item-I-2', 'item-I-3']);
+        expect(chips.getByRole('button', { name: /No reaction yet/ })).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('offers On to comments once every finding has a reaction, and adds a reason from a folded rejection', async () => {
+        const store = storeWith(
+            reviewView({ round: DONE, items: [item('I-1'), item('I-2')], reactions: { 'I-1': { verdict: 'agree' } } })
+        );
+        render(<App store={store} />);
+        expect(screen.queryByRole('button', { name: 'On to comments' })).toBeNull();
+        act(() =>
+            store.snapshot(
+                reviewView({
+                    round: DONE,
+                    items: [item('I-1'), item('I-2')],
+                    reactions: { 'I-1': { verdict: 'agree' }, 'I-2': { verdict: 'reject' } }
+                })
+            )
+        );
+        const card = within(instance(document.getElementById('item-I-2'), HTMLElement));
+        await userEvent.click(card.getByRole('button', { name: 'Add a reason (optional)' }));
+        expect(card.getByRole('textbox')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'On to comments' }));
+        expect(await screen.findByRole('heading', { name: 'What you will post' })).toBeInTheDocument();
+    });
+
+    it("shows a follow-up's earlier comment with how it stands and the author's replies, and the Comments tab opens it", async () => {
+        const earlier = {
+            'item:I-9': {
+                round: 1,
+                key: 'item:I-9',
+                post: { id: 3, body: 'Cap the **retries**', at: NOW },
+                label: 'partly' as const,
+                replies: [{ author: 'Ana', text: 'Capped at three for now', at: NOW }]
+            }
+        };
+        const followup = item('I-1', {
+            kind: 'followup',
+            severity: undefined,
+            likelihood: undefined,
+            impact: undefined,
+            replyTo: 'item:I-9'
+        });
+        render(<App store={storeWith(reviewView({ round: { ...DONE, earlier }, items: [followup] }))} />);
+        const card = within(instance(document.getElementById('item-I-1'), HTMLElement));
+        expect(card.getByText('Partly addressed')).toBeInTheDocument();
+        expect(card.getByText('retries')).toBeInTheDocument();
+        expect(
+            within(card.getByRole('list', { name: "The author's replies" })).getByText('Capped at three for now')
+        ).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: /Comments/ }));
+        const section = within(screen.getByRole('region', { name: 'Your earlier comments' }));
+        expect(instance(section.getByText('Your comment').closest('details'), HTMLDetailsElement).open).toBe(true);
     });
 
     it('says the review found nothing once the agent reports it done, and groups the diff into folders', async () => {
@@ -872,6 +1048,50 @@ describe('the comments', () => {
         expect(screen.queryByRole('checkbox', { name: 'Make it a task' })).toBeNull();
     });
 
+    it('asks before publishing on Azure DevOps, naming how many comments go live', async () => {
+        const confirm = vi.fn(() => false);
+        vi.stubGlobal('confirm', confirm);
+        await comments({
+            pr: 'azure',
+            items: [item('I-1'), item('I-2')],
+            reactions: { 'I-1': { verdict: 'agree' }, 'I-2': { verdict: 'agree' } }
+        });
+        await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+        expect(confirm).toHaveBeenCalledWith(
+            'Publish 2 comments on Azure DevOps now? They go live at once and the author is notified. This cannot be undone from here.'
+        );
+        expect(posted).toEqual([]);
+        confirm.mockReturnValue(true);
+        await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+        expect(posted).toEqual([{ type: 'comments.post' }]);
+    });
+
+    it('posts drafts on Bitbucket without asking, marks a failed comment in the rail and says why one was not posted', async () => {
+        const confirm = vi.fn(() => false);
+        vi.stubGlobal('confirm', confirm);
+        await comments({
+            pr: true,
+            items: [item('I-1'), item('I-2'), item('I-3')],
+            reactions: { 'I-1': { verdict: 'agree' }, 'I-2': { verdict: 'agree' }, 'I-3': { verdict: 'agree' } },
+            round: {
+                ...DONE,
+                previewing: true,
+                posting: { state: 'partial', at: NOW },
+                posts: {
+                    'item:I-1': { id: 7, body: 'x', at: NOW },
+                    'item:I-2': { body: 'x', error: 'Rate limited', at: NOW },
+                    'item:I-3': { body: 'x', dropped: true, at: NOW }
+                }
+            }
+        });
+        expect(screen.getByText('Not posted: its lines changed')).toBeInTheDocument();
+        const rail = within(screen.getByRole('navigation', { name: 'Comments' }));
+        expect(rail.getAllByRole('img', { name: 'failed to post' })).toHaveLength(1);
+        await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(confirm).not.toHaveBeenCalled();
+        expect(posted).toEqual([{ type: 'comments.post' }]);
+    });
+
     it('keeps Post off with what to set while the credentials are missing', async () => {
         await comments({
             pr: true,
@@ -937,6 +1157,37 @@ describe('the comments', () => {
             { type: 'note.save', id: 'N-1', anchor, text: 'Nice name!' },
             { type: 'note.delete', id: 'N-1' }
         ]);
+    });
+
+    it('keeps a half-typed edit across a tab switch, and asks before Escape throws it away', async () => {
+        const confirm = vi.fn(() => true);
+        vi.stubGlobal('confirm', confirm);
+        await comments({ items: [], notes: [{ id: 'N-1', round: 1, text: 'Nice name', at: NOW }] });
+        await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+        typeInto(screen.getByRole('textbox', { name: 'Edit the comment' }), 'Nice name!');
+        await userEvent.click(screen.getByRole('button', { name: /Review/ }));
+        await userEvent.click(screen.getByRole('button', { name: /Comments/ }));
+        const box = screen.getByRole('textbox', { name: 'Edit the comment' });
+        expect(editorText(box)).toBe('Nice name!');
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('textbox', { name: 'Edit the comment' })).toBeNull();
+        expect(posted).toEqual([]);
+    });
+
+    it('offers Undo after deleting a comment of your own, which saves it again', async () => {
+        const anchor = { file: 'src/retry.ts', side: 'new' as const, start: 3 };
+        await comments({ items: [], notes: [{ id: 'N-1', round: 1, anchor, text: 'Nice name', task: true, at: NOW }] });
+        await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
+        const notice = within(
+            await screen.findByText('Comment deleted.').then((text) => instance(text.closest('.notice'), HTMLElement))
+        );
+        await userEvent.click(notice.getByRole('button', { name: 'Undo' }));
+        expect(posted).toEqual([
+            { type: 'note.delete', id: 'N-1' },
+            { type: 'note.save', anchor, text: 'Nice name', task: true }
+        ]);
+        expect(screen.queryByText('Comment deleted.')).toBeNull();
     });
 
     it('adds a comment of your own on a line, with no sign-off', async () => {

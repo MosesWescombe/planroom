@@ -144,7 +144,7 @@ change too, which agent review only needs. Your choice is kept as the next revie
    start the review from the page as it opens, choosing the strength (none, one reviewer that checks itself, one
    reviewer and a verifier, or one per dimension and a verifier) and the agents' model and effort. None is the default
    with the read-through. The findings stay hidden until you finish the walkthrough or skip to them, and with the
-   read-through alone they show at once, under their lines on its pages too. Agree, reword or reject each one, or argue in its thread first. They
+   read-through alone they show at once, under their lines on its pages too. Agree, reword or reject each one, a reason for a rejection optional, or argue in its thread first. J and K move between them and A, W and R react; chips filter them. They
    show as cards, beside their lines in the diff, as pins on the deck's diagrams, as charts, a file heat map and a risk
    matrix.
 
@@ -156,7 +156,7 @@ change too, which agent review only needs. Your choice is kept as the next revie
    one on a line Bitbucket's diff does not show goes on the file, quoting the line. Post creates them as Bitbucket
    drafts, the summary last, with a task on each you toggle; you finish the review in Bitbucket. Azure DevOps has
    neither drafts nor tasks: each comment is an active thread on its lines, whatever lines they are, published at once,
-   the summary last. Post checks the PR has not moved under your comments first, and a retry sends only what failed. A local branch copies the comments as Markdown instead and makes no network call,
+   the summary last, so Post asks first. Post checks the PR has not moved under your comments first, and a retry sends only what failed. A local branch copies the comments as Markdown instead and makes no network call,
    until you switch it to the branch's pull request ("Post to a pull request", by its link or number, or blank for the
    open PR from the branch). Its comments then follow their lines across to the PR's diff when posted; one whose lines
    are gone posts on its file, or on the PR, quoting the code it was written on. Asking for the review again, by the PR

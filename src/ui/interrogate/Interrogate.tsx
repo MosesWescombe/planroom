@@ -11,13 +11,19 @@ import {
 } from '../../shared/derive';
 import { isInfo } from '../../shared/questions';
 import type { View } from '../../shared/view';
+import { BlockView } from '../blocks/Block';
 import { CheckIcon, PlusIcon } from '../components/icons';
 import { InlineMarkdown, Markdown } from '../components/Markdown';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { Rail } from '../components/Rail';
+import { plural } from '../format';
+import { useReducedMotion } from '../hooks';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
+import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy, useUiState } from '../ui';
+import { useScrollSpy } from '../writeup/scrollSpy';
+import { DisabledReason, UnsavableDrafts, useGateDrafts, withDrafts } from './Gate';
 import { QuestionCard } from './QuestionCard';
 import { railSections } from './railSections';
 
@@ -26,9 +32,9 @@ function groupAnchor(path: string): string {
     return `group-${path.replace(/[^\w-]/g, '_')}`;
 }
 
-/** Scrolls the page to a group's header. */
-function jumpToGroup(path: string) {
-    document.getElementById(groupAnchor(path))?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+/** Scrolls the page to a group's header, smoothly unless the user asked for reduced motion. */
+function jumpToGroup(path: string, reducedMotion: boolean) {
+    document.getElementById(groupAnchor(path))?.scrollIntoView?.({ behavior: reducedMotion ? 'auto' : 'smooth', block: 'start' });
 }
 
 /** Resolved-over-total ring: full when done, a pie while partly done, empty before, dotted for a group that asks nothing. */
@@ -75,12 +81,16 @@ function Suggestions() {
     );
 }
 
-/** "Add a question": suggest one to the agent, which adds it or declines it. Hidden while the session is read-only. */
+/**
+ * "Add a question": suggest one to the agent, which adds it or declines it. The text is kept in this browser until it
+ * is sent, so a reload reopens the box with it, and Cancel or Escape asks before throwing it away. Hidden while the
+ * session is read-only.
+ */
 function AddQuestion() {
     const { send } = useActions();
     const readOnly = useReadOnly();
-    const [open, setOpen] = useState(false);
-    const [text, setText] = useState('');
+    const [text, setText, clearText] = useTextDraft('suggest-question');
+    const [open, setOpen] = useState(() => Boolean(text.trim()));
     const [busy, track] = useBusy();
     if (readOnly) return null;
     if (!open) {
@@ -91,6 +101,11 @@ function AddQuestion() {
             </button>
         );
     }
+    const cancel = () => {
+        if (!confirmDiscard(text)) return;
+        clearText();
+        setOpen(false);
+    };
     return (
         <form
             className="add-question-form"
@@ -100,10 +115,15 @@ function AddQuestion() {
                 if (!question) return;
                 quietly(
                     track(send({ type: 'question.suggest', text: question })).then(() => {
-                        setText('');
+                        clearText();
                         setOpen(false);
                     })
                 );
+            }}
+            onKeyDown={(event) => {
+                if (event.key !== 'Escape') return;
+                event.stopPropagation();
+                cancel();
             }}
         >
             <label id="suggest-question-label" htmlFor="suggest-question">
@@ -118,7 +138,7 @@ function AddQuestion() {
                 onChange={setText}
             />
             <div className="row-end">
-                <button type="button" className="button-text" onClick={() => setOpen(false)}>
+                <button type="button" className="button-text" onClick={cancel}>
                     Cancel
                 </button>
                 <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>
@@ -162,6 +182,8 @@ function DirectionLinks() {
 export const Navigator = memo(function Navigator({ scope = null }: { scope?: QuestionScope }) {
     const progress = useSelector((view) => groupProgress(view, scope), deepEqual);
     const { setDrawer } = useActions();
+    const reducedMotion = useReducedMotion();
+    const reading = useScrollSpy(progress.groups.map((group) => groupAnchor(group.path)));
     const percent = progress.total ? Math.round((progress.resolved / progress.total) * 100) : 0;
     return (
         <nav className="rail" aria-label="Question navigator">
@@ -191,10 +213,11 @@ export const Navigator = memo(function Navigator({ scope = null }: { scope?: Que
                             key={group.path}
                             className="nav-item"
                             href={`#${groupAnchor(group.path)}`}
+                            aria-current={reading === groupAnchor(group.path) ? 'true' : undefined}
                             onClick={(event) => {
                                 event.preventDefault();
                                 setDrawer(undefined);
-                                jumpToGroup(group.path);
+                                jumpToGroup(group.path, reducedMotion);
                             }}
                         >
                             <ProgressRing resolved={group.resolved} total={group.total} />
@@ -219,6 +242,7 @@ export const Navigator = memo(function Navigator({ scope = null }: { scope?: Que
 /** The collapsed navigator: overall resolved over total, then one ring per group, a gap between rail sections. */
 const NavigatorStrip = memo(function NavigatorStrip({ scope }: { scope: QuestionScope }) {
     const progress = useSelector((view) => groupProgress(view, scope), deepEqual);
+    const reducedMotion = useReducedMotion();
     return (
         <nav className="rail-strip" aria-label="Question progress">
             <span className="mono small" title={`${progress.resolved} of ${progress.total} questions resolved`}>
@@ -237,7 +261,7 @@ const NavigatorStrip = memo(function NavigatorStrip({ scope }: { scope: Question
                                 title={label}
                                 onClick={(event) => {
                                     event.preventDefault();
-                                    jumpToGroup(group.path);
+                                    jumpToGroup(group.path, reducedMotion);
                                 }}
                             >
                                 <ProgressRing resolved={group.resolved} total={group.total} />
@@ -251,7 +275,7 @@ const NavigatorStrip = memo(function NavigatorStrip({ scope }: { scope: Question
 });
 
 /** A group's heading, name and counts of its open, answered and closed questions, leaving info cards out. */
-function GroupHeader({ path, heading, name, ids }: { path: string; heading: string; name: string; ids: string[] }) {
+function GroupHeader({ heading, name, ids }: { heading: string; name: string; ids: string[] }) {
     const counts = useSelector((view) => {
         const statuses = ids.flatMap((id) => {
             const question = view.questions[id];
@@ -269,7 +293,7 @@ function GroupHeader({ path, heading, name, ids }: { path: string; heading: stri
         counts.closed && `${counts.closed} closed`
     ].filter(Boolean);
     return (
-        <div id={groupAnchor(path)} className="group-header" data-scroll-anchor>
+        <div className="group-header" data-scroll-anchor>
             <div className="group-title">
                 {/* A group with no subgroup is its own heading: the eyebrow would only repeat its name. */}
                 {heading.toLowerCase() !== name.toLowerCase() && <span className="eyebrow">{heading}</span>}
@@ -305,132 +329,152 @@ function agentActivity(view: View): string | undefined {
     return view.agent.editing ? `Agent editing ${view.agent.editing}` : `Agent ${view.agent.doing ?? 'working'}`;
 }
 
-interface GoAhead {
-    id: string;
-    label: string;
-    canFinish: boolean;
-    open: number;
+/** "3 unresolved questions", or "1 unresolved question". */
+function unresolvedCount(count: number): string {
+    return plural(count, 'unresolved question');
 }
 
 /**
- * The one control of Phases 1 and 2, floating at the bottom right, doing what the stage needs next. While aligning it
- * agrees the goals. Once directions are investigated it shows only on a direction's tab in Directions, going ahead
- * with that one. Otherwise it is "Finish phase 1". Finishing with questions unresolved asks first, then carries them into the
- * write-up as assumptions. While the agent is working it shows what the agent is doing and interrupts it.
+ * The one control of Phases 1 and 2, docked as a bar at the foot of the question column, doing what the stage needs
+ * next. While aligning it agrees the goals, asking first while questions are open. Once directions are investigated it
+ * shows only on a direction's tab in Directions, going ahead with that one. Otherwise it is "Finish phase 1".
+ * Finishing with questions unresolved asks first, then carries them into the write-up as assumptions. Each saves the
+ * drafts typed into the questions it counts on its way, so a picked but unsaved answer is never lost or carried. While
+ * the agent is working it shows what the agent is doing and interrupts it.
  */
 const PhaseGate = memo(function PhaseGate({ scope }: { scope: string | null }) {
     const gate = useSelector((view) => {
-        const tabs = directionTabs(view);
-        const scoped = (direction?: string) => {
-            const { canFinish, unresolved } = phase1Gate(view, direction);
-            return { canFinish, open: unresolved.length };
-        };
-        const tab = tabs.find((candidate) => candidate.id === scope);
+        const tab = directionTabs(view).find((candidate) => candidate.id === scope);
         return {
             stage: phase1Stage(view),
             total: Object.values(view.questions).filter((question) => !isInfo(question)).length,
-            plain: scoped(),
-            hasDirections: tabs.length > 0,
-            direction: tab && { id: tab.id, label: tab.label, ...scoped(tab.id) },
+            counted: phase1Gate(view, tab?.id).total,
+            hasDirections: directionTabs(view).length > 0,
+            direction: tab && { id: tab.id, label: tab.label },
             activity: agentActivity(view)
         };
     }, deepEqual);
+    const drafts = useGateDrafts(gate.direction?.id);
     const readOnly = useReadOnly();
     const { send, setTab } = useActions();
-    const [confirming, setConfirming] = useState<{ direction?: GoAhead } | undefined>();
+    const [confirming, setConfirming] = useState(false);
     const [busy, track] = useBusy();
 
     if (gate.stage === 'done') {
         return (
             <div className="phase-gate">
-                <button type="button" className="button-secondary" onClick={() => setTab('writeup')}>
-                    Go to the write-up
-                </button>
+                <div className="phase-gate-actions">
+                    <button type="button" className="button-secondary" onClick={() => setTab('writeup')}>
+                        Go to the write-up
+                    </button>
+                </div>
             </div>
         );
     }
     // Once directions are investigated, you go ahead from a direction's own tab, not the overview.
     if (readOnly || (gate.hasDirections && !gate.direction)) return null;
-    const nothingAsked = gate.total === 0;
-    const complete = (path: 'finished' | 'assumptions', direction?: GoAhead) =>
+    const { direction } = gate;
+    const saving = drafts.savable.length;
+    // What stays unresolved once the drafts are saved: the questions the gate would carry or leave open.
+    const open = drafts.unresolved - saving;
+    const reason = gate.total === 0 ? 'The agent has not asked anything yet' : undefined;
+    const reasonId = 'phase-gate-reason';
+    /** Save the drafts, then send `request`; a failed save stops before the request. */
+    const run = (request: Parameters<typeof send>[0]) =>
         quietly(
-            track(send({ type: 'phase.complete', path, ...(direction ? { direction: direction.id } : {}) })).then(() =>
-                setConfirming(undefined)
-            )
+            track(
+                (async () => {
+                    await drafts.saveAll();
+                    await send(request);
+                })()
+            ).then(() => setConfirming(false))
         );
-    const goAhead = (direction: GoAhead) =>
-        direction.canFinish ? complete('finished', direction) : setConfirming({ direction });
+    const complete = (path: 'finished' | 'assumptions') =>
+        run({ type: 'phase.complete', path, ...(direction ? { direction: direction.id } : {}) });
+    const advance = () => run({ type: 'stage.advance', to: 'explore' });
+    const note = <UnsavableDrafts drafts={drafts.unsavable} />;
 
-    if (gate.stage === 'align') {
-        return (
-            <div className="phase-gate">
-                <button
-                    type="button"
-                    className="button-primary"
-                    disabled={nothingAsked || busy}
-                    title={nothingAsked ? 'The agent has not asked anything yet' : undefined}
-                    onClick={() => quietly(track(send({ type: 'stage.advance', to: 'explore' })))}
-                >
-                    Goals agreed - explore approaches
-                </button>
-            </div>
-        );
-    }
     if (confirming) {
-        const open = confirming.direction?.open ?? gate.plain.open;
-        const lead = confirming.direction ? `go ahead with ${confirming.direction.label} and carry` : 'carry';
+        const aligning = gate.stage === 'align';
+        const lead = aligning
+            ? `agree the goals with ${plural(open, 'question')} still open? They stay open while the agent explores approaches.`
+            : `${direction ? `go ahead with ${direction.label} and carry` : 'carry'} ${unresolvedCount(open)} into the write-up as assumptions?`;
+        const first = [gate.activity && !aligning && 'interrupt the agent', saving > 0 && `save ${plural(saving, 'draft')}`]
+            .filter(Boolean)
+            .join(', ');
+        const question = first ? `${first} and ${lead}` : lead;
         return (
             <div className="phase-gate is-confirming">
-                <span className="small">
-                    {gate.activity ? `Interrupt the agent and ${lead}` : lead.charAt(0).toUpperCase() + lead.slice(1)} {open}{' '}
-                    unresolved question{open === 1 ? '' : 's'} into the write-up as assumptions?
-                </span>
-                <div className="row">
-                    <button type="button" className="button-text" onClick={() => setConfirming(undefined)}>
+                <div className="phase-gate-text">
+                    <span className="small">{question.charAt(0).toUpperCase() + question.slice(1)}</span>
+                    {note}
+                </div>
+                <div className="phase-gate-actions">
+                    <button type="button" className="button-text" onClick={() => setConfirming(false)}>
                         Cancel
                     </button>
                     <button
                         type="button"
                         className="button-primary"
                         disabled={busy}
-                        onClick={() => complete('assumptions', confirming.direction)}
+                        onClick={() => (aligning ? advance() : complete('assumptions'))}
                     >
-                        {confirming.direction ? 'Go ahead with assumptions' : 'Finish with assumptions'}
+                        {aligning ? 'Agree the goals' : direction ? 'Go ahead with assumptions' : 'Finish with assumptions'}
                     </button>
                 </div>
             </div>
         );
     }
-    const { direction } = gate;
-    const label = direction
-        ? `${gate.activity ? 'Interrupt and go' : 'Go'} ahead with ${direction.label}`
-        : gate.activity
-          ? 'Interrupt and finish'
-          : 'Finish phase 1';
-    const onClick = () => {
-        if (direction) goAhead(direction);
-        else if (gate.plain.canFinish) complete('finished');
-        else setConfirming({});
-    };
+
+    if (gate.stage === 'align') {
+        return (
+            <div className="phase-gate">
+                <div className="phase-gate-text">{note}</div>
+                <div className="phase-gate-actions">
+                    <DisabledReason id={reasonId} reason={reason} />
+                    <button
+                        type="button"
+                        className="button-primary"
+                        disabled={reason !== undefined || busy}
+                        aria-describedby={reason ? reasonId : undefined}
+                        onClick={() => (open > 0 ? setConfirming(true) : advance())}
+                    >
+                        {saving ? withDrafts(saving, 'agree the goals') : 'Goals agreed - explore approaches'}
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    const canFinish = gate.counted > 0 && open === 0;
+    const action = direction ? 'go ahead with this direction' : gate.activity || saving ? 'finish' : 'finish phase 1';
+    const label = withDrafts(saving, action, Boolean(gate.activity));
+    // The direction's name can be long, so the button says "this direction" and names it to screen readers and on hover.
+    const named = direction ? label.replace('this direction', direction.label) : undefined;
     return (
         <div className="phase-gate">
-            <button
-                type="button"
-                className={gate.activity ? 'button-primary finish-interrupt' : 'button-primary'}
-                disabled={nothingAsked || busy}
-                title={nothingAsked ? 'The agent has not asked anything yet' : direction?.label}
-                onClick={onClick}
-            >
-                {gate.activity && (
-                    <span className="finish-activity">
-                        <span className="finish-activity-dot" aria-hidden="true" />
-                        <span className="truncate">{gate.activity}</span>
-                    </span>
-                )}
-                {/* The flex button never renders this space; it keeps the activity and the label apart in the accessible name. */}{' '}
-                {/* A direction's label can be long, so it is cut short and shown whole on hover. */}
-                <span className="truncate">{label}</span>
-            </button>
+            <div className="phase-gate-text">{note}</div>
+            <div className="phase-gate-actions">
+                <DisabledReason id={reasonId} reason={reason} />
+                <button
+                    type="button"
+                    className={gate.activity ? 'button-primary finish-interrupt' : 'button-primary'}
+                    disabled={reason !== undefined || busy}
+                    aria-describedby={reason ? reasonId : undefined}
+                    aria-label={named && (gate.activity ? `${gate.activity} ${named}` : named)}
+                    title={named}
+                    onClick={() => (canFinish ? complete('finished') : setConfirming(true))}
+                >
+                    {gate.activity && (
+                        <span className="finish-activity">
+                            <span className="finish-activity-dot" aria-hidden="true" />
+                            <span className="truncate">{gate.activity}</span>
+                        </span>
+                    )}
+                    {/* The flex button never renders this space; it keeps the activity and the label apart in the accessible name. */}{' '}
+                    <span className="truncate">{label}</span>
+                </button>
+            </div>
         </div>
     );
 });
@@ -473,16 +517,24 @@ export function DirectionSwitcher() {
                         {tab.resolved}/{tab.total}
                     </span>
                     {tab.chosen && <span className="badge badge-accent">Chosen</span>}
-                    {!tab.investigated && !tab.chosen && <span className="badge badge-neutral">Dropped</span>}
+                    {!tab.investigated && !tab.chosen && <span className="badge badge-neutral">Not explored</span>}
                 </button>
             ))}
         </nav>
     );
 }
 
-/** A direction tab's heading: the direction and its description, from the directions question. */
+/**
+ * A direction tab's heading: the direction, its description and trade-off, then its supporting blocks folded away, all
+ * from the directions question, so the tab says what the direction is without going back to that card.
+ */
 function DirectionHead({ id }: { id: string }) {
-    const option = useSelector((view) => directionsQuestion(view)?.options?.find((candidate) => candidate.id === id), deepEqual);
+    const head = useSelector((view) => {
+        const question = directionsQuestion(view);
+        return { questionId: question?.id ?? '', option: question?.options?.find((candidate) => candidate.id === id) };
+    }, deepEqual);
+    const { option, questionId } = head;
+    const blocks = option?.blocks ?? [];
     return (
         <header className="page-head">
             <div className="eyebrow">PHASE 2 · DIRECTION</div>
@@ -491,6 +543,16 @@ function DirectionHead({ id }: { id: string }) {
                 <div className="lede">
                     <Markdown source={option.detail} />
                 </div>
+            )}
+            {option?.tradeoff && <p className="option-tradeoff">Trade-off: {option.tradeoff}</p>}
+            {blocks.length > 0 && (
+                <details className="direction-blocks">
+                    <summary>Supporting detail ({blocks.length})</summary>
+                    {/* The same ids as on the directions card, so the block is the one the user saw there. */}
+                    {blocks.map((block, index) => (
+                        <BlockView key={index} block={{ ...block, id: `${questionId}-${id}-${index}` }} placement="question" />
+                    ))}
+                </details>
             )}
         </header>
     );
@@ -511,8 +573,8 @@ export function QuestionGroups({ scope }: { scope: QuestionScope }) {
     return (
         <>
             {groups.map((group) => (
-                <section key={group.path} className="question-group" aria-label={group.name}>
-                    <GroupHeader {...group} />
+                <section key={group.path} id={groupAnchor(group.path)} className="question-group" aria-label={group.name}>
+                    <GroupHeader heading={group.heading} name={group.name} ids={group.ids} />
                     {group.ids.map((id) => (
                         <QuestionCard key={id} id={id} />
                     ))}
@@ -621,7 +683,10 @@ function DirectionsOverview() {
     const title = useSelector((view) => view.title);
     const cards = useSelector((view) => {
         const options = directionsQuestion(view)?.options ?? [];
-        return directionTabs(view).map((tab) => ({ ...tab, detail: options.find((option) => option.id === tab.id)?.detail }));
+        return directionTabs(view).map((tab) => {
+            const option = options.find((candidate) => candidate.id === tab.id);
+            return { ...tab, detail: option?.detail, tradeoff: option?.tradeoff };
+        });
     }, deepEqual);
     const open = useSelector(
         (view) =>
@@ -655,13 +720,14 @@ function DirectionsOverview() {
                                 <h2>{card.label}</h2>
                                 {card.recommended && <span className="badge badge-accent">Recommended</span>}
                                 {card.chosen && <span className="badge badge-accent">Chosen</span>}
-                                {!card.investigated && !card.chosen && <span className="badge badge-neutral">Dropped</span>}
+                                {!card.investigated && !card.chosen && <span className="badge badge-neutral">Not explored</span>}
                             </div>
                             {card.detail && (
                                 <div className="direction-card-detail">
                                     <Markdown source={card.detail} />
                                 </div>
                             )}
+                            {card.tradeoff && <p className="option-tradeoff">Trade-off: {card.tradeoff}</p>}
                             <div className="direction-card-foot">
                                 <span className="row">
                                     <ProgressRing resolved={card.resolved} total={card.total} />

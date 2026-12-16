@@ -12,6 +12,7 @@ export function typing(target: EventTarget | null): boolean {
     return (
         target instanceof HTMLElement &&
         (target.isContentEditable ||
+            target.closest('[contenteditable="true"]') !== null ||
             ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
             Boolean(target.closest('dialog, .modal')))
     );

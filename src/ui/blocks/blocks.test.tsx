@@ -414,7 +414,7 @@ describe('block interactions', () => {
         expect(screen.queryByRole('dialog')).toBeNull();
     });
 
-    it('zooms a full-screen diagram with the buttons, the keys and the wheel, and fits again', () => {
+    it('zooms a full-screen diagram with the buttons, the keys and a pinch, pans on a plain scroll, and fits again', () => {
         renderBlock({ id: 'f', type: 'flow', config: blockCatalog.flow.example });
         fireEvent.click(screen.getByRole('button', { name: 'Full screen' }));
         const dialog = within(screen.getByRole('dialog'));
@@ -428,14 +428,19 @@ describe('block interactions', () => {
         expect(content.style.transform).toBe('scale(1.25)');
         fireEvent.keyDown(viewport, { key: '+' });
         expect(level).toHaveTextContent('156%');
-        fireEvent.wheel(viewport, { deltaY: 100 });
-        expect(level).toHaveTextContent('128%');
-        fireEvent.wheel(viewport, { deltaY: -100, ctrlKey: true });
+        // A plain wheel or trackpad scroll pans: the browser scrolls, and the zoom stays.
+        expect(fireEvent.wheel(viewport, { deltaY: 100 })).toBe(true);
         expect(level).toHaveTextContent('156%');
-        fireEvent.wheel(viewport, { deltaY: -1, deltaMode: WheelEvent.DOM_DELTA_LINE });
+        // A pinch arrives as a wheel with Ctrl held; Cmd with the wheel zooms too.
+        expect(fireEvent.wheel(viewport, { deltaY: 100, ctrlKey: true })).toBe(false);
+        expect(level).toHaveTextContent('128%');
+        fireEvent.wheel(viewport, { deltaY: -100, metaKey: true });
+        expect(level).toHaveTextContent('156%');
+        fireEvent.wheel(viewport, { deltaY: -1, deltaMode: WheelEvent.DOM_DELTA_LINE, ctrlKey: true });
         expect(level).toHaveTextContent('167%');
-        fireEvent.wheel(viewport, { deltaX: 100 });
+        fireEvent.wheel(viewport, { deltaX: 100, ctrlKey: true });
         expect(level).toHaveTextContent('167%');
+        expect(dialog.getByText('Scroll to pan · pinch or +/− to zoom · 0 fits')).toBeInTheDocument();
 
         fireEvent.keyDown(viewport, { key: '0' });
         expect(level).toHaveTextContent('100%');
@@ -444,7 +449,7 @@ describe('block interactions', () => {
         expect(dialog.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
     });
 
-    it('zooming a diagram: the wheel keeps the point under the pointer still, scrolling stops at the edges, and 0 fits again', () => {
+    it('zooming a diagram: a pinch keeps the point under the pointer still, scrolling stops at the edges, and 0 fits again', () => {
         // jsdom has no layout: an 800x600 viewport and a picture 1200 tall.
         measureAtOnce();
         const spies = [
@@ -464,7 +469,7 @@ describe('block interactions', () => {
             expect(sizer.style.height).toBe('600px');
 
             // The picture point under the pointer is (scroll + pointer) / scale: (0 + 200) / 0.5 across, (0 + 150) / 0.5 down.
-            fireEvent.wheel(viewport, { deltaY: -100, clientX: 200, clientY: 150 });
+            fireEvent.wheel(viewport, { deltaY: -100, clientX: 200, clientY: 150, ctrlKey: true });
             const scale = 0.5 * 1.002 ** 100;
             expect(level).toHaveTextContent('61%');
             expect((viewport.scrollLeft + 200) / scale).toBeCloseTo(400);

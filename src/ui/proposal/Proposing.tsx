@@ -61,7 +61,7 @@ function StepMark({ state }: { state: Step['state'] }) {
     return <span className={`step-mark is-${state}`} aria-hidden="true" />;
 }
 
-/** Phase 3 before the change validates: the agent's progress, live from the change folder and the validation run. */
+/** Phase 4 before the change validates: the agent's progress, live from the change folder and the validation run. */
 export const Proposing = memo(function Proposing() {
     const markdown = useSelector((view) => view.format === 'markdown');
     const steps = useSelector(
@@ -79,7 +79,7 @@ export const Proposing = memo(function Proposing() {
     return (
         <>
             <header className="page-head">
-                <div className="eyebrow">{markdown ? 'PHASE 3 · MARKDOWN PLAN' : 'PHASE 3 · OPENSPEC PROPOSAL'}</div>
+                <div className="eyebrow">{markdown ? 'PHASE 4 · MARKDOWN PLAN' : 'PHASE 4 · OPENSPEC PROPOSAL'}</div>
                 <h1>{failed ? 'Validation failed' : markdown ? 'Agent is writing the plan…' : 'Agent is proposing…'}</h1>
             </header>
             <section className="proposing" aria-label="Proposing progress">

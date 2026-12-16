@@ -1,6 +1,7 @@
 import { existsSync, promises as fs } from 'node:fs';
 import { dirname, join } from 'node:path';
 import isEqual from 'lodash/isEqual.js';
+import omit from 'lodash/omit.js';
 import sortBy from 'lodash/sortBy.js';
 import { currentSnapshot, type DiffEnds, diffEndsOf } from '../shared/annotate.js';
 import { checkCommand, currentPhase, isReadOnly, orderedQuestions } from '../shared/derive.js';
@@ -1259,7 +1260,9 @@ export class Session {
                     const draft = new Draft(this.state, this.nowIso());
                     const record: ValidationRecord = { ...outcome, trigger, at: draft.now };
                     draft.setValidation(record);
-                    if (outcome.passed) draft.setPhases({ ...draft.state.phases, proposalUnlocked: true });
+                    // A validation after a change request checks the revised change, so accepting is no longer held.
+                    const phases = omit(draft.state.phases, 'changesRequestedAt');
+                    draft.setPhases(outcome.passed ? { ...phases, proposalUnlocked: true } : phases);
                     draft.note({ title: outcome.passed ? 'Validation passed' : 'Validation failed', detail: command });
                     await this.appendServerEvent(draft, { type: 'validation.result', ...outcome, trigger });
                 })

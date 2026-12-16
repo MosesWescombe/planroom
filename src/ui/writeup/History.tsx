@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { documentAt, type Revision } from '../../shared/revisions';
+import { documentAt, type Revision, type RevisionMeta, undoAction } from '../../shared/revisions';
 import { BlockView } from '../blocks/Block';
 import { Modal } from '../components/Modal';
 import { relativeTime } from '../format';
@@ -7,6 +7,14 @@ import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
 import { quietly, useActions } from '../ui';
 import { diffRevisions, loadRevisions, undoReason } from './revisions';
+
+/** How an undo revision reads in the history: "undoes v2", or "redoes v2" for the undo of an undo. */
+function undoneLabel(metas: readonly RevisionMeta[], n: number): string {
+    const meta = metas.find((candidate) => candidate.n === n);
+    // This revision undoes `meta.undoOf`; what that does to the agent's edit is the opposite of what undoing it would.
+    const { action, original } = undoAction(metas, meta?.undoOf ?? n);
+    return action === 'undo' ? `undoes v${original}` : `redoes v${original}`;
+}
 
 type Mode = { kind: 'list' } | { kind: 'view'; n: number } | { kind: 'diff'; from: number; to: number };
 
@@ -165,7 +173,7 @@ export function History({ onClose }: { onClose: () => void }) {
                                         </span>
                                         <span className="small muted">
                                             {relativeTime(meta.at)}
-                                            {meta.undoOf !== undefined ? ` · undoes v${meta.undoOf}` : ''}
+                                            {meta.undoOf !== undefined ? ` · ${undoneLabel(metas, meta.n)}` : ''}
                                             {meta.undone ? ' · undone' : ''}
                                         </span>
                                     </div>
@@ -188,7 +196,7 @@ export function History({ onClose }: { onClose: () => void }) {
                                                 Diff
                                             </button>
                                         )}
-                                        {!readOnly && meta.undoOf === undefined && (
+                                        {!readOnly && (
                                             <button
                                                 type="button"
                                                 className="button-link small"
@@ -196,12 +204,10 @@ export function History({ onClose }: { onClose: () => void }) {
                                                 title={reason}
                                                 onClick={() => quietly(send({ type: 'edit.undo', revision: meta.n }))}
                                             >
-                                                Undo edit
+                                                {undoAction(metas, meta.n).action === 'redo' ? 'Redo' : 'Undo edit'}
                                             </button>
                                         )}
-                                        {reason && meta.undoOf === undefined && !meta.undone && (
-                                            <span className="small muted">{reason}</span>
-                                        )}
+                                        {reason && !meta.undone && <span className="small muted">{reason}</span>}
                                     </div>
                                 </li>
                             );

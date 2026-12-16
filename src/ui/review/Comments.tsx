@@ -1,32 +1,34 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
     byCreation,
     commentsMarkdown,
     type DerivedComment,
     deriveComments,
     describeCodeAnchor,
-    type EarlierLabel,
     findingsUnlocked,
     type HostTraits,
     hostOf,
+    type NoteRecord,
     type RoundRecord,
     SIGN_OFF,
     SIGN_OFF_LOCK,
     unreacted
 } from '../../shared/review';
 import { CodeViewer } from '../code/CodeViewer';
-import { CheckIcon, WarningIcon } from '../components/icons';
+import { CheckIcon, CloseIcon, WarningIcon } from '../components/icons';
 import { BitbucketMarkdown, TitleMarkdown } from '../components/Markdown';
 import { Modal } from '../components/Modal';
 import { Rail } from '../components/Rail';
 import { RailEntryText } from '../components/RailEntry';
 import { plural } from '../format';
+import { storageScope } from '../local';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
+import { confirmDiscard, loadTextDraft, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { BitbucketComment, CommentEditor } from './BitbucketComment';
 import { FileTreeSelect } from './FileTreeSelect';
-import { KIND_NAMES } from './Findings';
+import { EARLIER_LABEL_NAMES, KIND_NAMES } from './Findings';
 import { useIsCurrentRound, useShownRound } from './hooks';
 
 /** The traits of the host the shown review posts to; none for a local branch. */
@@ -44,14 +46,28 @@ const SOURCES: Record<DerivedComment['source'], string> = {
 
 /**
  * One comment as its host will show it, anchored to its diff lines, with how much of it is the reviewer's own, its
- * sign-off and its task where the host has tasks, and what happened when it was posted.
+ * sign-off and its task where the host has tasks, and what happened when it was posted. `onDeleted` hears of a comment
+ * of the reviewer's own once it is deleted, so it can be brought back.
  */
-function CommentCard({ comment, round, editable }: { comment: DerivedComment; round: RoundRecord; editable: boolean }) {
+function CommentCard({
+    comment,
+    round,
+    editable,
+    onDeleted
+}: {
+    comment: DerivedComment;
+    round: RoundRecord;
+    editable: boolean;
+    onDeleted?: (note: NoteRecord) => void;
+}) {
     const host = useHost();
     const { send } = useActions();
     const [busy, track] = useBusy();
-    const [editing, setEditing] = useState(false);
-    const [text, setText] = useState(comment.text);
+    const scope = useSelector(storageScope);
+    const draftKey = `edit:${comment.key}`;
+    const [text, setText, clearText] = useTextDraft(draftKey, comment.text);
+    // An edit left with text in it opens again, so switching tab loses nothing.
+    const [editing, setEditing] = useState(() => loadTextDraft(scope, draftKey) !== undefined);
     const post = round.posts[comment.key];
     const sent = post?.id !== undefined || Boolean(post?.dropped);
     const choose = (choice: { task?: boolean; unsigned?: boolean }) =>
@@ -67,8 +83,17 @@ function CommentCard({ comment, round, editable }: { comment: DerivedComment; ro
                 note
                     ? send({ type: 'note.save', id: note.id, ...(note.anchor ? { anchor: note.anchor } : {}), text })
                     : send({ type: 'item.react', itemId: comment.itemId!, verdict: 'reword', text })
-            ).then(() => setEditing(false))
+            ).then(() => {
+                clearText();
+                setEditing(false);
+            })
         );
+    /** Stop editing, after asking when the edit holds unsent text. */
+    const cancel = () => {
+        if (!confirmDiscard(text === comment.text ? '' : text)) return;
+        clearText();
+        setEditing(false);
+    };
     return (
         <BitbucketComment
             round={round.n}
@@ -81,6 +106,11 @@ function CommentCard({ comment, round, editable }: { comment: DerivedComment; ro
                 editing ? (
                     <form
                         className="reaction-form"
+                        onKeyDown={(event) => {
+                            if (event.key !== 'Escape') return;
+                            event.preventDefault();
+                            cancel();
+                        }}
                         onSubmit={(event) => {
                             event.preventDefault();
                             save();
@@ -91,13 +121,14 @@ function CommentCard({ comment, round, editable }: { comment: DerivedComment; ro
                             label="Edit the comment"
                             value={text}
                             signed={comment.signed}
+                            autoFocus
                             onChange={setText}
                         />
                         <div className="row">
                             <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>
                                 Save
                             </button>
-                            <button type="button" className="button-text" onClick={() => setEditing(false)}>
+                            <button type="button" className="button-text" onClick={cancel}>
                                 Cancel
                             </button>
                         </div>
@@ -148,7 +179,7 @@ function CommentCard({ comment, round, editable }: { comment: DerivedComment; ro
                         type="button"
                         className="button-link small"
                         onClick={() => {
-                            setText(comment.text);
+                            if (loadTextDraft(scope, draftKey) === undefined) setText(comment.text);
                             setEditing(true);
                         }}
                     >
@@ -160,7 +191,7 @@ function CommentCard({ comment, round, editable }: { comment: DerivedComment; ro
                         type="button"
                         className="button-link small"
                         disabled={busy}
-                        onClick={() => quietly(track(send({ type: 'note.delete', id: note.id })))}
+                        onClick={() => quietly(track(send({ type: 'note.delete', id: note.id })).then(() => onDeleted?.(note)))}
                     >
                         Delete
                     </button>
@@ -171,7 +202,7 @@ function CommentCard({ comment, round, editable }: { comment: DerivedComment; ro
                         {post.taskId !== undefined ? ', with its task' : ''}
                     </span>
                 )}
-                {post?.dropped && <span className="small muted">Dropped: its lines changed</span>}
+                {post?.dropped && <span className="small muted">Not posted: its lines changed</span>}
                 {post?.error && (
                     <span className="small error-text" role="alert">
                         <WarningIcon size={13} /> {post.error}
@@ -191,11 +222,19 @@ function Summary({ round, editable, signed }: { round: RoundRecord; editable: bo
     const [busy, track] = useBusy();
     const { summary } = round;
     const shown = summary.text ?? summary.draft ?? '';
-    const [text, setText] = useState(shown);
-    const [editing, setEditing] = useState(false);
+    const scope = useSelector(storageScope);
+    const [text, setText, clearText] = useTextDraft('summary', shown);
+    // An edit left with text in it opens again, so switching tab loses nothing.
+    const [editing, setEditing] = useState(() => loadTextDraft(scope, 'summary') !== undefined);
     useEffect(() => {
-        if (!editing) setText(shown);
-    }, [shown, editing]);
+        if (!editing) clearText();
+    }, [shown, editing, clearText]);
+    /** Stop editing, after asking when the edit holds unsent text. */
+    const cancel = () => {
+        if (!confirmDiscard(text === shown ? '' : text)) return;
+        clearText();
+        setEditing(false);
+    };
     if (!editable) return null;
     if (summary.deleted)
         return (
@@ -231,9 +270,19 @@ function Summary({ round, editable, signed }: { round: RoundRecord; editable: bo
     return (
         <form
             className="reaction-form"
+            onKeyDown={(event) => {
+                if (event.key !== 'Escape') return;
+                event.preventDefault();
+                cancel();
+            }}
             onSubmit={(event) => {
                 event.preventDefault();
-                quietly(track(send({ type: 'summary.edit', text })).then(() => setEditing(false)));
+                quietly(
+                    track(send({ type: 'summary.edit', text })).then(() => {
+                        clearText();
+                        setEditing(false);
+                    })
+                );
             }}
         >
             <CommentEditor
@@ -252,7 +301,7 @@ function Summary({ round, editable, signed }: { round: RoundRecord; editable: bo
                         Back to the agent's draft
                     </button>
                 )}
-                <button type="button" className="button-text" onClick={() => setEditing(false)}>
+                <button type="button" className="button-text" onClick={cancel}>
                     Cancel
                 </button>
             </div>
@@ -267,17 +316,28 @@ function NoteDialog({ round, onDone }: { round: RoundRecord; onDone: () => void 
     const [file, setFile] = useState('');
     const [side, setSide] = useState<'new' | 'old'>('new');
     const [line, setLine] = useState('');
-    const [text, setText] = useState('');
+    const [text, setText, clearText] = useTextDraft('note:new');
     const start = Number(line);
+    /** Close without adding, after asking when the comment holds unsent text. */
+    const cancel = () => {
+        if (!confirmDiscard(text)) return;
+        clearText();
+        onDone();
+    };
     return (
-        <Modal label="Add a comment of your own" onClose={onDone} className="dialog dialog-note">
+        <Modal label="Add a comment of your own" onClose={cancel} className="dialog dialog-note">
             <h2 className="dialog-title">Add a comment of your own</h2>
             <form
                 className="note-form"
                 onSubmit={(event) => {
                     event.preventDefault();
                     const anchor = file ? { file, side, ...(line && start > 0 ? { start } : {}) } : undefined;
-                    quietly(track(send({ type: 'note.save', ...(anchor ? { anchor } : {}), text })).then(onDone));
+                    quietly(
+                        track(send({ type: 'note.save', ...(anchor ? { anchor } : {}), text })).then(() => {
+                            clearText();
+                            onDone();
+                        })
+                    );
                 }}
             >
                 <div className="row note-where">
@@ -314,7 +374,7 @@ function NoteDialog({ round, onDone }: { round: RoundRecord; onDone: () => void 
                     <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>
                         Add comment
                     </button>
-                    <button type="button" className="button-text" onClick={onDone}>
+                    <button type="button" className="button-text" onClick={cancel}>
                         Cancel
                     </button>
                 </div>
@@ -337,14 +397,10 @@ function NoteForm({ round }: { round: RoundRecord }) {
     );
 }
 
-const LABELS: Record<EarlierLabel, string> = {
-    addressed: 'Addressed',
-    partly: 'Partly addressed',
-    'not-addressed': 'Not addressed',
-    outdated: 'Outdated'
-};
-
-/** Your comments from earlier rounds: how each stands now, the code that shows it, the author's replies, and resolving. */
+/**
+ * Your comments from earlier rounds: how each stands now, the author's replies, your comment, open, the code that shows
+ * it, and resolving.
+ */
 function Earlier({ round, editable }: { round: RoundRecord; editable: boolean }) {
     const tasks = useHost()?.tasks ?? true;
     const { send, goTo } = useActions();
@@ -366,7 +422,7 @@ function Earlier({ round, editable }: { round: RoundRecord; editable: boolean })
                 <article key={key} className="bb-card is-earlier">
                     <header className="bb-head">
                         <span className={`badge label-${entry.label ?? 'none'}`}>
-                            {entry.label ? LABELS[entry.label] : 'Not labelled yet'}
+                            {entry.label ? EARLIER_LABEL_NAMES[entry.label] : 'Not labelled yet'}
                         </span>
                         <span className="small muted">
                             Round {entry.round}
@@ -384,7 +440,7 @@ function Earlier({ round, editable }: { round: RoundRecord; editable: boolean })
                             ))}
                         </ul>
                     )}
-                    <details className="earlier-fold">
+                    <details className="earlier-fold" open>
                         <summary>Your comment</summary>
                         <div className="bb-body">
                             <BitbucketMarkdown source={entry.post.body} />
@@ -555,6 +611,14 @@ export function SwitchToPullRequest({ branch }: { branch: string }) {
 }
 
 /**
+ * What Post asks before it publishes `count` comments on a host with no drafts, `host` by name, where each one notifies
+ * the author at once and cannot be taken back from here.
+ */
+export function publishQuestion(count: number, host: string): string {
+    return `Publish ${plural(count, 'comment')} on ${host} now? ${count === 1 ? 'It goes' : 'They go'} live at once and the author is notified. This cannot be undone from here.`;
+}
+
+/**
  * Post, and how it went: the head check's choices, "posted 6 of 7" with the failures to retry, or the link to the PR,
  * where the reviewer finishes a review posted as drafts. Off while credentials are missing, with what to set. A local
  * branch copies the comments as Markdown instead, which sends nothing anywhere.
@@ -595,8 +659,15 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
         );
     }
     const posted = comments.filter((comment) => round.posts[comment.key]?.id !== undefined).length;
-    const post = (picked?: Record<string, Choice>) =>
+    // A host with no drafts publishes each comment, and notifies the author, the moment it lands: ask first.
+    const unsent = comments.filter((comment) => {
+        const sent = round.posts[comment.key];
+        return sent?.id === undefined && !sent?.dropped;
+    }).length;
+    const post = (picked?: Record<string, Choice>) => {
+        if (!drafts && !window.confirm(publishQuestion(unsent, hostName))) return;
         quietly(track(send({ type: 'comments.post', ...(picked ? { choices: picked } : {}) })));
+    };
     const { posting } = round;
     if (round.postedAt)
         return (
@@ -687,14 +758,56 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
     );
 }
 
+/** How long the undo for a deleted comment stays on screen. */
+const UNDO_MS = 8000;
+
+/**
+ * The comment of the reviewer's own just deleted, for a few seconds, with Undo, which saves it again: its text, where
+ * it sits and its task come back, though as a new comment, last in the list.
+ */
+function UndoDelete({ note, onDone }: { note: NoteRecord; onDone: () => void }) {
+    const { send } = useActions();
+    const [busy, track] = useBusy();
+    useEffect(() => {
+        const timer = window.setTimeout(onDone, UNDO_MS);
+        return () => window.clearTimeout(timer);
+    }, [onDone]);
+    const undo = () =>
+        quietly(
+            track(
+                send({
+                    type: 'note.save',
+                    ...(note.anchor ? { anchor: note.anchor } : {}),
+                    text: note.text,
+                    ...(note.task !== undefined ? { task: note.task } : {}),
+                    ...(note.page !== undefined ? { page: note.page } : {}),
+                    ...(note.repeat ? { repeat: note.repeat } : {})
+                })
+            ).then(onDone)
+        );
+    return (
+        <div className="notices undo-notices">
+            <div className="notice" role="status">
+                <span className="grow">Comment deleted.</span>
+                <button type="button" className="button-link undo-button" disabled={busy} onClick={undo}>
+                    Undo
+                </button>
+                <button type="button" className="icon-button" aria-label="Dismiss" onClick={onDone}>
+                    <CloseIcon size={14} />
+                </button>
+            </div>
+        </div>
+    );
+}
+
 /** What a comment is called in the rail: its finding's title, the first line of the reviewer's own, or Summary. */
 function railTitle(comment: DerivedComment): string {
     if (comment.key === 'summary') return 'Summary';
     return comment.title ?? comment.text.trim().split('\n')[0]!;
 }
 
-/** The rail: the comments by title, oldest first, the summary last. */
-function CommentList({ comments }: { comments: DerivedComment[] }) {
+/** The rail: the comments by title, oldest first, the summary last, each that failed to post marked. */
+function CommentList({ comments, round }: { comments: DerivedComment[]; round: RoundRecord }) {
     const ordered = useMemo(() => [...comments].sort(byCreation), [comments]);
     return (
         <nav className="rail" aria-label="Comments">
@@ -713,6 +826,11 @@ function CommentList({ comments }: { comments: DerivedComment[] }) {
                             }}
                         >
                             <RailEntryText anchor={comment.anchor} title={railTitle(comment)} />
+                            {round.posts[comment.key]?.error && (
+                                <span className="state-mark state-failed" role="img" aria-label="failed to post">
+                                    <WarningIcon size={11} />
+                                </span>
+                            )}
                         </a>
                     </li>
                 ))}
@@ -747,10 +865,12 @@ export function CommentsTab() {
     const inline = useMemo(() => parts.comments.filter((comment) => comment.key !== 'summary'), [parts.comments]);
     const summary = parts.comments.find((comment) => comment.key === 'summary');
     const hostName = useHost()?.name ?? 'Bitbucket';
+    const [deleted, setDeleted] = useState<NoteRecord>();
+    const forget = useCallback(() => setDeleted(undefined), []);
     return (
         <>
             <Rail>
-                <CommentList comments={parts.comments} />
+                <CommentList comments={parts.comments} round={round} />
             </Rail>
             <main className="main" id="main">
                 <div className="main-inner">
@@ -784,7 +904,13 @@ export function CommentsTab() {
                     )}
                     <Earlier round={round} editable={editable} />
                     {inline.map((comment) => (
-                        <CommentCard key={comment.key} comment={comment} round={round} editable={editable} />
+                        <CommentCard
+                            key={comment.key}
+                            comment={comment}
+                            round={round}
+                            editable={editable}
+                            onDeleted={setDeleted}
+                        />
                     ))}
                     {unlocked && editable && <NoteForm round={round} />}
                     {summary && <CommentCard comment={summary} round={round} editable={editable} />}
@@ -798,6 +924,7 @@ export function CommentsTab() {
                     {unlocked && current && !readOnly && (
                         <PostBar round={round} comments={parts.comments} ready={waiting === 0 && Boolean(round.previewing)} />
                     )}
+                    {deleted && editable && <UndoDelete key={deleted.id} note={deleted} onDone={forget} />}
                 </div>
             </main>
         </>

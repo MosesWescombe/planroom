@@ -90,7 +90,7 @@ function workFor(event: LoggedEvent, events: readonly LoggedEvent[], state: Sess
         case 'impact.send':
             return { doing: 'investigating the impact and writing Trade-offs' };
         case 'item.react':
-            return event.verdict === 'reject'
+            return event.verdict === 'reject' && event.reason
                 ? { doing: `weighing your rejection of ${event.itemId}` }
                 : { doing: `noting your reaction to ${event.itemId}` };
         case 'preferences.change':

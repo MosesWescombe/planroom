@@ -405,18 +405,18 @@ describe('threads', () => {
         const splitter = screen.getByRole('separator', { name: 'Resize side panel' });
         fireEvent.keyDown(splitter, { key: 'ArrowLeft' });
         fireEvent.keyDown(splitter, { key: 'ArrowLeft' });
-        expect(splitter).toHaveAttribute('aria-valuenow', '576');
-        expect(screen.getByRole('complementary', { name: 'Side panel' })).toHaveStyle({ width: '576px' });
-        expect(readSetting('planroom:panel-width')).toBe('576');
+        expect(splitter).toHaveAttribute('aria-valuenow', '428');
+        expect(screen.getByRole('complementary', { name: 'Side panel' })).toHaveStyle({ width: '428px' });
+        expect(readSetting('planroom:panel-width')).toBe('428');
         // jsdom has no PointerEvent; a MouseEvent carries the same button and clientX.
         vi.stubGlobal('PointerEvent', MouseEvent);
         fireEvent.pointerDown(splitter, { button: 0, clientX: 600 });
         fireEvent.pointerMove(window, { clientX: 570 });
         fireEvent.pointerUp(window);
         fireEvent.pointerMove(window, { clientX: 100 });
-        expect(splitter).toHaveAttribute('aria-valuenow', '606');
+        expect(splitter).toHaveAttribute('aria-valuenow', '458');
         fireEvent.doubleClick(splitter);
-        expect(splitter).toHaveAttribute('aria-valuenow', '528');
+        expect(splitter).toHaveAttribute('aria-valuenow', '380');
         expect(readSetting('planroom:panel-width')).toBeUndefined();
     });
 

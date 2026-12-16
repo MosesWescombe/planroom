@@ -1,4 +1,5 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import upperFirst from 'lodash/upperFirst';
+import { createContext, type KeyboardEvent, memo, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { barConfig, fileTreeConfig, riskMatrixConfig } from '../../shared/blocks';
 import {
     byCreation,
@@ -6,8 +7,10 @@ import {
     type CodeAnchor,
     commentBody,
     describeCodeAnchor,
+    type EarlierLabel,
     findingsUnlocked,
     hostOf,
+    ITEM_KINDS,
     type ItemKind,
     type ItemRecord,
     itemCreated,
@@ -15,7 +18,8 @@ import {
     placement,
     type RoundRecord,
     roundItems,
-    SEVERITIES
+    SEVERITIES,
+    type Severity
 } from '../../shared/review';
 import { fetchDiff } from '../api';
 import { BlockView } from '../blocks/Block';
@@ -30,12 +34,14 @@ import { Rail } from '../components/Rail';
 import { RailEntryText } from '../components/RailEntry';
 import { buildTree, commonRoot, type Folder } from '../fileTree';
 import { plural } from '../format';
+import { storageScope } from '../local';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useRecord, useSelector } from '../store';
+import { confirmDiscard, loadTextDraft, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { useViewed } from '../viewed';
 import { BitbucketComment, CommentEditor, ContextFold } from './BitbucketComment';
-import { useIsCurrentRound, useShownRound } from './hooks';
+import { typing, useIsCurrentRound, useShownRound } from './hooks';
 
 /** What each kind of finding is called. */
 export const KIND_NAMES: Record<ItemKind, string> = {
@@ -45,25 +51,113 @@ export const KIND_NAMES: Record<ItemKind, string> = {
     followup: 'Follow-up'
 };
 
+/** How an earlier comment stands now, as its badge says. */
+export const EARLIER_LABEL_NAMES: Record<EarlierLabel, string> = {
+    addressed: 'Addressed',
+    partly: 'Partly addressed',
+    'not-addressed': 'Not addressed',
+    outdated: 'Outdated'
+};
+
 /** The verb a reaction reads as. */
 const DONE: Record<string, string> = { agree: 'You agreed', reword: 'You reworded it', reject: 'You rejected it' };
 
+/** The box a reaction has open: the rewording, or the optional reason for a rejection. */
+type ReactionBox = 'reword' | 'reason';
+
+/** A request to open one of a reaction's boxes, once per press of its key or link. */
+interface BoxRequest {
+    box: ReactionBox;
+    press: number;
+}
+
+/**
+ * What the Review tab's triage hears from each finding, and asks of it. Outside the Review tab, as in a finding opened
+ * over the read-through, nothing listens.
+ */
+interface Triage {
+    /** A finding was reacted to from its card, so focus can move on to the next without one. */
+    reacted: (id: string) => void;
+    /** Focus moved into a finding's card, which the keys then act on. */
+    focused: (id: string) => void;
+    /** The finding whose box a key opened, until it has opened it. */
+    request?: BoxRequest & { id: string };
+    /** The requested box is open. */
+    handled: () => void;
+}
+
+const TriageContext = createContext<Triage>({ reacted: () => undefined, focused: () => undefined, handled: () => undefined });
+
 /**
  * Agree, Reword or Reject a finding, or ask the agent about it first in a thread. Agree queues its draft, Reword the
- * reviewer's text, and Reject nothing, with the reason going to the agent.
+ * reviewer's text, and Reject nothing, at once, with an optional reason for the agent added before or after. The text
+ * typed in either box is kept in this browser until it is sent, so switching tab loses nothing, and a box left with
+ * text in it opens again.
  */
-function Reaction({ item }: { item: ItemRecord }) {
+function Reaction({ item, request, onHandled }: { item: ItemRecord; request?: BoxRequest; onHandled?: () => void }) {
     const reaction = useSelector((view) => view.reactions[item.id], deepEqual);
     const posted = useSelector((view) => view.review?.rounds.at(-1)?.posts[`item:${item.id}`]?.id !== undefined);
     const current = useSelector((view) => view.review?.rounds.at(-1)?.n === item.round);
+    const scope = useSelector(storageScope);
     const readOnly = useReadOnly();
     const { send } = useActions();
+    const triage = useContext(TriageContext);
     const [busy, track] = useBusy();
-    const [mode, setMode] = useState<'reword' | 'reject'>();
-    const [text, setText] = useState(reaction?.text ?? item.draft);
-    const [reason, setReason] = useState(reaction?.reason ?? '');
+    const keys = { reword: `reword:${item.id}`, reason: `reject:${item.id}` };
+    const starts = { reword: reaction?.text ?? item.draft, reason: reaction?.reason ?? '' };
+    const [text, setText, clearText] = useTextDraft(keys.reword, starts.reword);
+    const [reason, setReason, clearReason] = useTextDraft(keys.reason, starts.reason);
+    const [box, setBox] = useState<ReactionBox | undefined>(() =>
+        loadTextDraft(scope, keys.reword) !== undefined
+            ? 'reword'
+            : loadTextDraft(scope, keys.reason) !== undefined
+              ? 'reason'
+              : undefined
+    );
+    const [focus, setFocus] = useState(false);
+    /** What the open box holds that is not sent yet: nothing while it still shows what it opened with. */
+    const unsent =
+        box === 'reword'
+            ? text === starts.reword
+                ? ''
+                : text
+            : box === 'reason'
+              ? reason === starts.reason
+                  ? ''
+                  : reason
+              : '';
+    /** Close the open box, after asking when it holds unsent text; false when the reviewer keeps it. */
+    const close = (): boolean => {
+        if (!confirmDiscard(unsent)) return false;
+        if (box === 'reword') clearText();
+        if (box === 'reason') clearReason();
+        setBox(undefined);
+        return true;
+    };
+    /** Open `next`, starting from the latest reaction unless a draft of it is kept. */
+    const open = (next: ReactionBox) => {
+        if (box && box !== next && !close()) return;
+        if (next === 'reword' && loadTextDraft(scope, keys.reword) === undefined) setText(starts.reword);
+        if (next === 'reason' && loadTextDraft(scope, keys.reason) === undefined) setReason(starts.reason);
+        setFocus(true);
+        setBox(next);
+    };
+    // The W key, or the folded card's "Add a reason", opens a box once per press.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: only a new press opens it
+    useEffect(() => {
+        if (!request) return;
+        open(request.box);
+        onHandled?.();
+    }, [request]);
     const react = (request: { verdict: 'agree' | 'reword' | 'reject'; text?: string; reason?: string }) =>
-        quietly(track(send({ type: 'item.react', itemId: item.id, ...request })).then(() => setMode(undefined)));
+        quietly(
+            track(send({ type: 'item.react', itemId: item.id, ...request })).then(() => {
+                if (request.verdict === 'reword') clearText();
+                if (request.reason !== undefined) clearReason();
+                setBox(undefined);
+                triage.reacted(item.id);
+            })
+        );
     /** The chosen reaction's button stands out. */
     const look = (verdict: string) =>
         reaction?.verdict === verdict ? 'button-primary button-small' : 'button-secondary button-small';
@@ -85,6 +179,14 @@ function Reaction({ item }: { item: ItemRecord }) {
         </div>
     );
     if (readOnly || !current || posted) return status ?? null;
+    const rejected = reaction?.verdict === 'reject';
+    /** Escape closes the open box, after asking when it holds unsent text. */
+    const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+    };
     return (
         <div className="reaction">
             {status}
@@ -102,20 +204,25 @@ function Reaction({ item }: { item: ItemRecord }) {
                     type="button"
                     className={look('reword')}
                     aria-pressed={reaction?.verdict === 'reword'}
-                    aria-expanded={mode === 'reword'}
-                    onClick={() => setMode(mode === 'reword' ? undefined : 'reword')}
+                    aria-expanded={box === 'reword'}
+                    onClick={() => (box === 'reword' ? close() : open('reword'))}
                 >
                     Reword
                 </button>
                 <button
                     type="button"
                     className={look('reject')}
-                    aria-pressed={reaction?.verdict === 'reject'}
-                    aria-expanded={mode === 'reject'}
-                    onClick={() => setMode(mode === 'reject' ? undefined : 'reject')}
+                    aria-pressed={rejected}
+                    disabled={busy}
+                    onClick={() => react({ verdict: 'reject', ...(reaction?.reason ? { reason: reaction.reason } : {}) })}
                 >
                     Reject
                 </button>
+                {box !== 'reason' && (
+                    <button type="button" className="button-link small" aria-expanded={false} onClick={() => open('reason')}>
+                        {rejected && reaction.reason ? 'Change the reason' : 'Add a reason (optional)'}
+                    </button>
+                )}
                 <button
                     type="button"
                     className="button-link"
@@ -124,9 +231,10 @@ function Reaction({ item }: { item: ItemRecord }) {
                     Ask the agent
                 </button>
             </div>
-            {mode === 'reword' && (
+            {box === 'reword' && (
                 <form
                     className="reaction-form"
+                    onKeyDown={onKeyDown}
                     onSubmit={(event) => {
                         event.preventDefault();
                         if (text.trim()) react({ verdict: 'reword', text });
@@ -137,34 +245,47 @@ function Reaction({ item }: { item: ItemRecord }) {
                         label="The comment in your words"
                         value={text}
                         signed
+                        autoFocus={focus}
                         onChange={setText}
                     />
-                    <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>
-                        Use my wording
-                    </button>
+                    <div className="row">
+                        <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>
+                            Use my wording
+                        </button>
+                        <button type="button" className="button-text" onClick={close}>
+                            Cancel
+                        </button>
+                    </div>
                 </form>
             )}
-            {mode === 'reject' && (
+            {box === 'reason' && (
                 <form
                     className="reaction-form"
+                    onKeyDown={onKeyDown}
                     onSubmit={(event) => {
                         event.preventDefault();
                         if (reason.trim()) react({ verdict: 'reject', reason });
                     }}
                 >
                     <label className="field-label" id={`reject-${item.id}-label`} htmlFor={`reject-${item.id}`}>
-                        Why? The agent reads this and may soften related findings.
+                        Why you reject it, if you want to say. The agent reads it and may soften related findings.
                     </label>
                     <MarkdownEditor
                         id={`reject-${item.id}`}
                         labelId={`reject-${item.id}-label`}
                         rows={2}
                         value={reason}
+                        autoFocus={focus}
                         onChange={setReason}
                     />
-                    <button type="submit" className="button-primary button-small" disabled={busy || !reason.trim()}>
-                        Reject it
-                    </button>
+                    <div className="row">
+                        <button type="submit" className="button-primary button-small" disabled={busy || !reason.trim()}>
+                            {rejected ? 'Save the reason' : 'Reject with this reason'}
+                        </button>
+                        <button type="button" className="button-text" onClick={close}>
+                            Cancel
+                        </button>
+                    </div>
                 </form>
             )}
         </div>
@@ -188,6 +309,42 @@ function Part({ label, text }: { label: string; text: string | undefined }) {
             <div className="prose">
                 <Markdown source={text} />
             </div>
+        </div>
+    );
+}
+
+/**
+ * The earlier comment a follow-up replies to: how it stands now, its text, and what the author replied in its thread.
+ */
+function EarlierComment({
+    body,
+    label,
+    replies
+}: {
+    body: string;
+    label: EarlierLabel | undefined;
+    replies: readonly { author: string; text: string }[];
+}) {
+    return (
+        <div className="finding-part">
+            <span className="small strong">
+                Replying to your earlier comment{' '}
+                <span className={`badge label-${label ?? 'none'}`}>
+                    {label ? EARLIER_LABEL_NAMES[label] : 'Not labelled yet'}
+                </span>
+            </span>
+            <div className="prose">
+                <Markdown source={body} />
+            </div>
+            {replies.length > 0 && (
+                <ul className="replies" aria-label="The author's replies">
+                    {replies.map((reply, index) => (
+                        <li key={index}>
+                            <span className="strong">{reply.author}:</span> {reply.text}
+                        </li>
+                    ))}
+                </ul>
+            )}
         </div>
     );
 }
@@ -246,14 +403,32 @@ function DraftPreview({ item }: { item: ItemRecord }) {
  * comment it drafts, and its reaction. With `fold`, a finding reacted to folds to its title and reaction until opened;
  * it opens again when the agent changes it since.
  */
-const Finding = memo(function Finding({ id, fold }: { id: string; fold?: boolean }) {
+const Finding = memo(function Finding({ id, fold, focused }: { id: string; fold?: boolean; focused?: boolean }) {
     const item = useRecord('items', id);
     const reaction = useSelector((view) => view.reactions[id], deepEqual);
+    const editable = useSelector((view) => {
+        const last = view.review?.rounds.at(-1);
+        return (
+            last !== undefined && last.n === view.items[id]?.round && !last.postedAt && last.posts[`item:${id}`]?.id === undefined
+        );
+    });
+    const readOnly = useReadOnly();
+    const triage = useContext(TriageContext);
     const [expanded, setExpanded] = useState<boolean>();
+    const [request, setRequest] = useState<BoxRequest>();
+    // A key on the Review tab asks for one of this finding's boxes: open the card, then the box.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: only a new request opens it
+    useEffect(() => {
+        if (triage.request?.id !== id) return;
+        setExpanded(true);
+        setRequest(triage.request);
+        triage.handled();
+    }, [triage.request]);
     const earlier = useSelector((view) => {
         const replyTo = view.items[id]?.replyTo;
-        return replyTo ? view.review?.rounds.at(-1)?.earlier[replyTo]?.post.body : undefined;
-    });
+        const entry = replyTo ? view.review?.rounds.at(-1)?.earlier[replyTo] : undefined;
+        return entry && { body: entry.post.body, label: entry.label, replies: entry.replies };
+    }, deepEqual);
     const ref = useRef<HTMLElement>(null);
     useViewed(`item:${id}`, ref);
     if (!item) return null;
@@ -263,8 +438,11 @@ const Finding = memo(function Finding({ id, fold }: { id: string; fold?: boolean
         <article
             ref={ref}
             id={`item-${id}`}
-            className={`finding is-${item.kind}${item.severity ? ` is-${item.severity}` : ''}${open ? '' : ' is-folded'}`}
+            className={`finding is-${item.kind}${item.severity ? ` is-${item.severity}` : ''}${open ? '' : ' is-folded'}${focused ? ' is-focused' : ''}`}
             data-anchor-target={`item:${id}`}
+            tabIndex={-1}
+            aria-current={focused ? 'true' : undefined}
+            onFocus={() => triage.focused(id)}
         >
             <div className="finding-meta">
                 <span className="badge badge-kind">{KIND_NAMES[item.kind]}</span>
@@ -273,6 +451,18 @@ const Finding = memo(function Finding({ id, fold }: { id: string; fold?: boolean
                 <span className="small muted">{Math.round(item.confidence * 100)}% confidence</span>
                 <span className="mono small muted">{item.id}</span>
                 {!open && reaction && <span className="chip">{DONE[reaction.verdict]}</span>}
+                {!open && reaction?.verdict === 'reject' && !reaction.reason && editable && !readOnly && (
+                    <button
+                        type="button"
+                        className="button-link small"
+                        onClick={() => {
+                            setExpanded(true);
+                            setRequest({ box: 'reason', press: Date.now() });
+                        }}
+                    >
+                        Add a reason (optional)
+                    </button>
+                )}
                 {foldable && (
                     <button
                         type="button"
@@ -310,7 +500,7 @@ const Finding = memo(function Finding({ id, fold }: { id: string; fold?: boolean
                             ))}
                         </ContextFold>
                     )}
-                    {earlier && <Part label="Replying to your earlier comment" text={earlier} />}
+                    {earlier && <EarlierComment {...earlier} />}
                     <Part label="Evidence" text={item.evidence} />
                     <Part label="Suggested fix" text={item.suggestion} />
                     {item.likelihood !== undefined && item.impact !== undefined && (
@@ -321,7 +511,7 @@ const Finding = memo(function Finding({ id, fold }: { id: string; fold?: boolean
                     <Part label="Reasoning" text={item.reasoning} />
                     <Part label="The alternative weighed" text={item.alternative} />
                     <DraftPreview item={item} />
-                    <Reaction item={item} />
+                    <Reaction item={item} {...(request ? { request } : {})} onHandled={() => setRequest(undefined)} />
                 </div>
             )}
         </article>
@@ -640,16 +830,189 @@ function Locked({ round }: { round: RoundRecord }) {
     );
 }
 
+/** Which findings the Review tab shows: those with no reaction yet, of one severity, of one kind, or any mix. */
+export interface FindingFilter {
+    unreacted?: boolean;
+    severity?: Severity;
+    kind?: ItemKind;
+}
+
+/** Whether `item`, reacted to with `verdict` if at all, passes `filter`. */
+export function passes(filter: FindingFilter, item: Pick<ItemRecord, 'severity' | 'kind'>, verdict: string | undefined): boolean {
+    return (
+        (!filter.unreacted || !verdict) &&
+        (!filter.severity || item.severity === filter.severity) &&
+        (!filter.kind || item.kind === filter.kind)
+    );
+}
+
+/**
+ * The id after `from` in `order` that has no reaction, wrapping round to the start, never `from` itself; undefined once
+ * every other one has a reaction.
+ */
+export function nextUnreacted(
+    order: readonly string[],
+    from: string | undefined,
+    reacted: (id: string) => boolean
+): string | undefined {
+    const at = from === undefined ? -1 : order.indexOf(from);
+    return [...order.slice(at + 1), ...order.slice(0, Math.max(at, 0))].find((id) => id !== from && !reacted(id));
+}
+
+/** A chip that turns one filter on and off, with how many findings it would show. */
+function FilterChip({ label, count, on, onToggle }: { label: string; count: number; on: boolean; onToggle: () => void }) {
+    return (
+        <button type="button" className="filter-chip" aria-pressed={on} onClick={onToggle}>
+            {label} <span className="mono small">{count}</span>
+        </button>
+    );
+}
+
+/** The filter chips over the findings: no reaction yet, then each severity and each kind the round has. */
+function FilterChips({
+    items,
+    verdicts,
+    filter,
+    onChange
+}: {
+    items: ItemRecord[];
+    verdicts: Record<string, string | undefined>;
+    filter: FindingFilter;
+    onChange: (filter: FindingFilter) => void;
+}) {
+    const severities = SEVERITIES.filter((severity) => items.some((item) => item.severity === severity));
+    const kinds = ITEM_KINDS.filter((kind) => items.some((item) => item.kind === kind));
+    return (
+        <div className="chip-row finding-filters" role="group" aria-label="Show only">
+            <FilterChip
+                label="No reaction yet"
+                count={items.filter((item) => !verdicts[item.id]).length}
+                on={Boolean(filter.unreacted)}
+                onToggle={() => onChange({ ...filter, unreacted: !filter.unreacted })}
+            />
+            {severities.map((severity) => (
+                <FilterChip
+                    key={severity}
+                    label={upperFirst(severity)}
+                    count={items.filter((item) => item.severity === severity).length}
+                    on={filter.severity === severity}
+                    onToggle={() => onChange({ ...filter, severity: filter.severity === severity ? undefined : severity })}
+                />
+            ))}
+            {kinds.map((kind) => (
+                <FilterChip
+                    key={kind}
+                    label={KIND_NAMES[kind]}
+                    count={items.filter((item) => item.kind === kind).length}
+                    on={filter.kind === kind}
+                    onToggle={() => onChange({ ...filter, kind: filter.kind === kind ? undefined : kind })}
+                />
+            ))}
+        </div>
+    );
+}
+
+/** The id of the button that moves on to the Comments tab once every finding has a reaction. */
+const ON_TO_COMMENTS = 'findings-on-to-comments';
+
 /**
  * The Review tab: locked until the walkthrough is finished or skipped, then every verified finding with its reaction,
  * and the views the reviewer keeps on: charts, the risk matrix, the file heat map and the diff with cards beside lines.
+ * Chips filter the findings, and keys triage them: J and K move between them, A agrees, W rewords and R rejects. After
+ * each reaction, focus moves to the next finding with none, and once every one has a reaction a button moves on to the
+ * comments.
  */
 export function Findings() {
     const round = useShownRound();
     const items = useSelector((view) => roundItems(view, round.n), deepEqual);
-    const reacted = useSelector((view) => items.filter((item) => view.reactions[item.id]).length);
+    const verdicts = useSelector(
+        (view) => Object.fromEntries(items.map((item) => [item.id, view.reactions[item.id]?.verdict])),
+        deepEqual
+    );
+    const reasons = useSelector(
+        (view) => Object.fromEntries(items.map((item) => [item.id, view.reactions[item.id]?.reason])),
+        deepEqual
+    );
+    const reacted = items.filter((item) => verdicts[item.id]).length;
     const diff = useSelector((view) => view.preferences?.views.diff !== false);
+    const current = useIsCurrentRound(round);
+    const readOnly = useReadOnly();
+    const { send, setTab } = useActions();
     const unlocked = findingsUnlocked(round);
+    const canReact = current && !readOnly && !round.postedAt;
+    const [filter, setFilter] = useState<FindingFilter>({});
+    const [focused, setFocused] = useState<string>();
+    const [request, setRequest] = useState<Triage['request']>();
+    const shown = items.filter((item) => passes(filter, item, verdicts[item.id]));
+    const done = items.length > 0 ? reacted === items.length : noAiReview(round.reviewers) || Boolean(round.progress?.reviewedAt);
+    // The latest of what the keys and callbacks read, so the listener and the context stay put across renders.
+    const latest = useRef({ shown, verdicts, reasons, focused, canReact, posts: round.posts });
+    latest.current = { shown, verdicts, reasons, focused, canReact, posts: round.posts };
+    /** Focus the finding `id`'s card, scrolled into view, or the button on to the comments when there is none. */
+    const focusOn = useCallback((id: string | undefined) => {
+        setFocused(id);
+        const node = document.getElementById(id ? `item-${id}` : ON_TO_COMMENTS);
+        node?.focus({ preventScroll: true });
+        node?.scrollIntoView?.({ block: 'nearest' });
+    }, []);
+    /** Move on from `from` to the next shown finding with no reaction. */
+    const advance = useCallback(
+        (from: string) => {
+            const { shown, verdicts } = latest.current;
+            const ids = shown.map((item) => item.id);
+            focusOn(nextUnreacted(ids, from, (id) => Boolean(verdicts[id])));
+        },
+        [focusOn]
+    );
+    const triage = useMemo<Triage>(
+        () => ({
+            reacted: advance,
+            focused: setFocused,
+            ...(request ? { request } : {}),
+            handled: () => setRequest(undefined)
+        }),
+        [advance, request]
+    );
+    useEffect(() => {
+        if (!unlocked) return;
+        const onKey = (event: globalThis.KeyboardEvent) => {
+            if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey || typing(event.target)) return;
+            const key = event.key.toLowerCase();
+            const { shown, verdicts, reasons, focused, canReact, posts } = latest.current;
+            const ids = shown.map((item) => item.id);
+            const at = focused === undefined ? -1 : ids.indexOf(focused);
+            if (key === 'j' || key === 'k') {
+                const next = at === -1 ? ids[0] : ids[key === 'j' ? Math.min(at + 1, ids.length - 1) : Math.max(at - 1, 0)];
+                if (!next) return;
+                event.preventDefault();
+                focusOn(next);
+                return;
+            }
+            if (!['a', 'w', 'r'].includes(key) || !focused || !canReact) return;
+            if (posts[`item:${focused}`]?.id !== undefined) return;
+            event.preventDefault();
+            if (key === 'w') {
+                setRequest({ id: focused, box: 'reword', press: Date.now() });
+                return;
+            }
+            const reason = reasons[focused];
+            const verdict = key === 'a' ? 'agree' : 'reject';
+            if (verdicts[focused] === verdict && verdict === 'reject') {
+                advance(focused);
+                return;
+            }
+            quietly(
+                send({
+                    type: 'item.react',
+                    itemId: focused,
+                    verdict,
+                    ...(verdict === 'reject' && reason ? { reason } : {})
+                }).then(() => advance(focused))
+            );
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    }, [unlocked, send, focusOn, advance]);
     return (
         <>
             <Rail>
@@ -674,6 +1037,17 @@ export function Findings() {
                                     Each finding survived a pass that tried to refute it. Agree, reword or reject each one, or ask
                                     the agent about it first: only what you agree with or reword becomes a comment.
                                 </p>
+                                {items.length > 0 && (
+                                    <p className="small muted read-keys finding-keys">
+                                        <kbd>J</kbd> <kbd>K</kbd> finding to finding
+                                        {canReact && (
+                                            <>
+                                                {' '}
+                                                · <kbd>A</kbd> agree · <kbd>W</kbd> reword · <kbd>R</kbd> reject
+                                            </>
+                                        )}
+                                    </p>
+                                )}
                             </header>
                             {items.length === 0 ? (
                                 noAiReview(round.reviewers) ? (
@@ -694,10 +1068,37 @@ export function Findings() {
                             ) : (
                                 <>
                                     <Views round={round} items={items} />
-                                    {items.map((item) => (
-                                        <Finding key={item.id} id={item.id} fold />
-                                    ))}
+                                    <FilterChips items={items} verdicts={verdicts} filter={filter} onChange={setFilter} />
+                                    <TriageContext.Provider value={triage}>
+                                        {shown.map((item) => (
+                                            <Finding key={item.id} id={item.id} fold focused={focused === item.id} />
+                                        ))}
+                                    </TriageContext.Provider>
+                                    {shown.length === 0 && (
+                                        <p className="muted">
+                                            No finding matches.{' '}
+                                            <button type="button" className="button-link" onClick={() => setFilter({})}>
+                                                Show them all
+                                            </button>
+                                        </p>
+                                    )}
                                 </>
+                            )}
+                            {done && (
+                                <div className="findings-foot">
+                                    <span className="small muted">
+                                        <CheckIcon />{' '}
+                                        {items.length > 0 ? 'Every finding has a reaction.' : 'Nothing to react to.'}
+                                    </span>
+                                    <button
+                                        type="button"
+                                        id={ON_TO_COMMENTS}
+                                        className="button-primary"
+                                        onClick={() => setTab('comments')}
+                                    >
+                                        On to comments
+                                    </button>
+                                </div>
                             )}
                             {diff && <Files round={round} items={items} />}
                         </>

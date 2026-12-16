@@ -27,14 +27,29 @@ a short text or a text with a verdict shown by an icon as well as colour. A `cod
 a unified diff or a snippet in the code viewer, highlighted by its language and foldable by indentation. Every block
 SHALL support an optional caption, question references and a full-screen view, and no diagram SHALL require a caption or
 label. A block marked `technical` SHALL be folded behind a "Technical detail" toggle labelled with its caption, in any
-session kind. In full screen, diagrams, charts and images SHALL open fitted to the screen and SHALL zoom and scroll, as SHALL a
-pasted image.
+session kind. In the write-up, a diagram, chart or image on a line of its own SHALL take the write-up card's whole
+width rather than the text's. In the page, an app-drawn diagram or chart SHALL draw no smaller than 0.7 of its natural
+size; where the room is narrower, it SHALL scroll sideways with its hidden edges faded and a hint to open it full
+screen. In full screen, diagrams, charts and images SHALL fill the screen, open fitted to it, and zoom and scroll, as
+SHALL a pasted image. There a plain wheel or trackpad scroll SHALL pan, while a pinch, Ctrl or Cmd with the wheel, the
+zoom buttons, or + and − SHALL zoom, and a hint SHALL say so.
 
 #### Scenario: Zooming a diagram
 
-- **WHEN** the user opens an architecture diagram full screen and zooms in with the wheel over one node
+- **WHEN** the user opens an architecture diagram full screen and pinches to zoom in over one node
 - **THEN** that node stays under the pointer, the diagram scrolls in both directions as far as its edges and no
   further, and pressing 0 fits it to the screen again
+
+#### Scenario: Scrolling a zoomed diagram
+
+- **WHEN** the user scrolls a full-screen diagram on a trackpad without pinching
+- **THEN** the diagram pans and its zoom level stays the same
+
+#### Scenario: A diagram in a narrow column
+
+- **WHEN** a gantt chart drawn 600 pixels wide sits in a write-up column 380 pixels wide
+- **THEN** the chart draws 420 pixels wide and scrolls sideways, its right edge fades, and a line under it says
+  "Scroll sideways, or open full screen to zoom"
 
 #### Scenario: Markup in a config
 
@@ -205,12 +220,19 @@ assumption SHALL keep "Correct it" and offer "Undo", which leaves it unconfirmed
 
 Each agent edit to the write-up SHALL offer "Undo edit". Undo SHALL restore the affected blocks to their previous
 content as a new revision and notify the agent of what was reverted. Undo SHALL be disabled, with the reason, when any
-of those blocks has changed again since.
+of those blocks has changed again since. An undo SHALL itself be undoable: the section SHALL show "Undone" with
+"Redo", which puts the agent's edit back as a new revision named a redo of that edit, and undoing the redo undoes the
+edit again.
 
 #### Scenario: Undo
 
 - **WHEN** the user undoes the agent's edit to §4
 - **THEN** §4 returns to its prior content and the agent receives which revision and blocks were reverted
+
+#### Scenario: Redo an undone edit
+
+- **WHEN** the user undid the agent's edit to §4 and presses "Redo"
+- **THEN** §4 shows the agent's edit again, the history lists "Redid revision 2", and the agent is notified
 
 #### Scenario: Superseded edit
 
@@ -227,6 +249,16 @@ changes within each changed block.
 
 - **WHEN** the user diffs revision 3 against revision 4
 - **THEN** the page lists §4's bar chart as changed, with the Enterprise row's old and new values marked
+
+### Requirement: The contents follow the reading
+
+The write-up's contents rail SHALL mark the section being read as current, following the page as it scrolls, and keep
+the last one marked while no section heads the screen.
+
+#### Scenario: Scrolling into the next section
+
+- **WHEN** the user scrolls from §1 until §2 reaches the top of the screen
+- **THEN** the contents mark §2 as current instead of §1
 
 ### Requirement: The submit gate lists what still needs the user
 

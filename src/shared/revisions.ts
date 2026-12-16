@@ -78,6 +78,25 @@ export function undoBlocker(
     return null;
 }
 
+/**
+ * What undoing revision `n` does, and the edit it acts on. An agent's edit is undone; undoing an undo redoes that
+ * edit, and undoing the redo undoes it again, so the action alternates along the chain of undos. `original` is the
+ * agent's edit at the root of the chain.
+ */
+export function undoAction(
+    revisions: readonly Pick<RevisionMeta, 'n' | 'undoOf'>[],
+    n: number
+): { action: 'undo' | 'redo'; original: number } {
+    let depth = 0;
+    let current = n;
+    for (let at = revisions.find((rev) => rev.n === n); at?.undoOf !== undefined; ) {
+        depth += 1;
+        current = at.undoOf;
+        at = revisions.find((rev) => rev.n === current);
+    }
+    return { action: depth % 2 === 1 ? 'redo' : 'undo', original: current };
+}
+
 /** The write-up's content as it stood after revision `n`: every block and section by id. */
 export function documentAt(
     all: readonly Revision[],
