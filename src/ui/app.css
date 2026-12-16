@@ -3944,6 +3944,21 @@ button.rail-strip-item {
     pointer-events: none;
 }
 
+/* While the agent redraws the card for the user: a veil over the old card, which stays readable. */
+.pitch-redrawing {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
+    color: var(--ink);
+    font-weight: 600;
+    line-height: 1.4;
+    pointer-events: none;
+}
+
 .pitch-export {
     display: flex;
     flex-direction: column;
