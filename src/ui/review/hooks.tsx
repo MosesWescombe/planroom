@@ -7,16 +7,8 @@ import { plainTitle } from '../components/Markdown';
 import { deepEqual, useSelector } from '../store';
 import { useActions, useUiState } from '../ui';
 
-/** Whether a key press is someone typing, or in a dialog, which the deck's and the read-through's keys leave alone. */
-export function typing(target: EventTarget | null): boolean {
-    return (
-        target instanceof HTMLElement &&
-        (target.isContentEditable ||
-            target.closest('[contenteditable="true"]') !== null ||
-            ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName) ||
-            Boolean(target.closest('dialog, .modal')))
-    );
-}
+/** Whether a key press is someone typing, or in a dialog: the page's one guard, kept here for the review's imports. */
+export { typing } from '../keys';
 
 /** The round on show: the one the reviewer switched to, else the current one. */
 export function useShownRound(): RoundRecord {

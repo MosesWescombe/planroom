@@ -1,11 +1,11 @@
 import upperFirst from 'lodash/upperFirst';
 import { useState } from 'react';
 import { flushSync } from 'react-dom';
-import type { AgentStatus } from '../../shared/view';
+import { useStatus } from '../agentStatus';
 import { exportHtml } from '../exportHtml';
 import { setPrinting } from '../hooks';
 import { ReviewTabs } from '../review/ReviewTabs';
-import { type Connection, deepEqual, useConnection, useSelector } from '../store';
+import { useSelector } from '../store';
 import { useActions, useUiState } from '../ui';
 import { EndSessionButton } from './EndSession';
 import { DownloadIcon, MenuIcon, PanelIcon } from './icons';
@@ -14,33 +14,12 @@ import { SameChangeLink } from './OpenSessions';
 import { PhaseTabs } from './PhaseTabs';
 import { SettingsButton } from './Settings';
 
-export type ConnectionState = 'live' | 'editing' | 'working' | 'reconnecting' | 'offline';
-
-/** Exactly one of the five connection states, and its words. `viewOnly`: a read-only plan with no agent to describe. */
-export function describeConnection(
-    connection: Connection,
-    agent: AgentStatus,
-    viewOnly = false
-): { state: ConnectionState; label: string } {
-    if (connection === 'closed') return { state: 'offline', label: 'Planroom closed' };
-    if (connection !== 'live') return { state: 'reconnecting', label: 'Reconnecting…' };
-    if (viewOnly) return { state: 'offline', label: 'Read-only' };
-    if (agent.editing) return { state: 'editing', label: `Agent editing ${agent.editing}` };
-    if (agent.working) return { state: 'working', label: `Agent ${agent.doing ?? 'thinking'}` };
-    if (agent.mode === 'offline')
-        return { state: 'offline', label: agent.queued ? `Agent offline · ${agent.queued} queued` : 'Agent offline' };
-    return { state: 'live', label: 'Agent connected · live' };
-}
-
-/** The connection and agent status pill. Hovering it lists what each running subagent is doing. */
+/** The status pill: the page's one wording of where things stand. Hovering it says more, and lists each subagent. */
 export function ConnectionPill() {
-    const connection = useConnection();
-    const agent = useSelector((view) => view.agent, deepEqual);
-    const viewOnly = useSelector((view) => Boolean(view.viewOnly));
-    const { state, label } = describeConnection(connection, agent, viewOnly);
-    const title = [label, ...(agent.subagents ?? []).map((task) => `· ${upperFirst(task)}`)].join('\n');
+    const { state, label, detail, subagents } = useStatus();
+    const title = [detail ?? label, ...subagents.map((task) => `· ${upperFirst(task)}`)].join('\n');
     return (
-        <div className={`pill pill-${state}`} role="status" aria-live="polite" title={title}>
+        <div className={`pill pill-${state}`} role="status" aria-live="polite" aria-label={label} title={title}>
             <span className="pill-dot" aria-hidden="true" />
             <span className="pill-label">{label}</span>
         </div>
@@ -69,7 +48,14 @@ function ExportButton() {
     };
     return (
         <>
-            <button type="button" className="icon-button" aria-label="Export" title="Export" onClick={() => setOpen(true)}>
+            <button
+                type="button"
+                className="icon-button"
+                aria-label="Export"
+                title="Export"
+                aria-haspopup="dialog"
+                onClick={() => setOpen(true)}
+            >
                 <DownloadIcon />
             </button>
             {open && (
@@ -83,7 +69,7 @@ function ExportButton() {
                         <button type="button" className="button-secondary" onClick={html}>
                             HTML
                         </button>
-                        <button type="button" className="button-primary" onClick={pdf}>
+                        <button type="button" className="button-primary" data-autofocus onClick={pdf}>
                             PDF
                         </button>
                     </div>

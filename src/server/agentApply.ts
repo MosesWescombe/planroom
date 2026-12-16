@@ -358,6 +358,11 @@ function tradeoffsProblems(draft: Draft, round: RoundRecord): string[] {
     );
 }
 
+/** `n` and the word, plural unless `n` is 1: "1 slide", "3 slides". */
+function count(n: number, word: string): string {
+    return `${n} ${word}${n === 1 ? '' : 's'}`;
+}
+
 /** Publish the deck's first part, Why to What it might impact, once nothing keeps it back. Trade-offs stays staged. */
 function publishFirstPart(draft: Draft, round: RoundRecord, index: number, fail: Fail): void {
     const slides = deckSlides(draft.state, round.n).filter((slide) => slide.chapter !== 'tradeoffs');
@@ -371,8 +376,9 @@ function publishFirstPart(draft: Draft, round: RoundRecord, index: number, fail:
     draft.updateRound(round.n, (current) => ({ ...current, publishedAt: draft.now }));
     draft.note({
         title: 'Published the walkthrough',
-        detail: `${slides.length} slides, up to ${CHAPTER_TITLES.touches}`,
-        kind: 'question'
+        detail: `${count(slides.length, 'slide')}, up to ${CHAPTER_TITLES.touches}`,
+        ref: 'tab:walkthrough',
+        kind: 'deck'
     });
 }
 
@@ -390,7 +396,7 @@ function publishTradeoffs(draft: Draft, round: RoundRecord, index: number, fail:
     if (problems.length) return;
     const slides = deckSlides(draft.state, round.n).filter((slide) => slide.chapter === 'tradeoffs');
     draft.updateRound(round.n, (current) => ({ ...current, tradeoffsAt: draft.now }));
-    draft.note({ title: 'Published Trade-offs', detail: `${slides.length} slides`, kind: 'question' });
+    draft.note({ title: 'Published Trade-offs', detail: count(slides.length, 'slide'), ref: 'tab:walkthrough', kind: 'deck' });
 }
 
 /** The deck as a batch found it: its slides and blocks, and the round's publishing then. */
@@ -988,7 +994,12 @@ function restructure(
     }
     for (const tick of unticked) draft.removeTick(tick);
     if (!round.readthrough) {
-        draft.note({ title: 'Opened the read-through', detail: `${pages.length} pages coming`, kind: 'question' });
+        draft.note({
+            title: 'Opened the read-through',
+            detail: `${count(pages.length, 'page')} coming`,
+            ref: 'tab:readthrough',
+            kind: 'deck'
+        });
         return;
     }
     const coming = pages.filter((page) => !ownRecord(draft.state.pages, pageKey(round.n, page.id))?.content).length;

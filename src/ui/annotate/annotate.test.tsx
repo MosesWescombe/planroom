@@ -136,7 +136,7 @@ describe('the scope and the density', () => {
         );
         expect(within(scope).getByText('Cap the retry policy')).toBeInTheDocument();
         expect(screen.queryByRole('navigation', { name: 'Planning phases' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'End session…' })).toBeInTheDocument();
     });
 
     it('asks for the scope when no ticket was found, and sends what the author writes', async () => {
@@ -281,21 +281,21 @@ describe('opinions, suggestions and pushback', () => {
     it('pushes back on a whole file with no comment', async () => {
         renderAnnotate({ annotations: [annotation('a1', 'why', 2)] });
         const files = screen.getByRole('region', { name: 'Files with no comment' });
-        await userEvent.click(within(files).getAllByRole('button', { name: 'Push back' })[0]!);
+        await userEvent.click(within(files).getAllByRole('button', { name: 'Change this' })[0]!);
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         act(() => editorOf(within(composer).getByRole('textbox')).dispatch({ changes: { from: 0, insert: 'Undo this file' } }));
-        await userEvent.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await userEvent.click(within(composer).getByRole('button', { name: 'Send' }));
         expect(posted).toEqual([
             { type: 'comment.create', anchor: { target: 'changed:src/policy.ts' }, intent: 'change', text: 'Undo this file' }
         ]);
     });
 
-    it('files pushback under Pushback in the side panel, and titles its thread so', async () => {
+    it('files pushback under On the code in the side panel, and titles its thread so', async () => {
         renderAnnotate({ annotations: [annotation('a1', 'why', 2)], threads: [commentThread('C-1', 'annotation:a1')] });
         await userEvent.click(screen.getByRole('tab', { name: /Comments/ }));
-        const pushback = screen.getByRole('region', { name: 'Pushback' });
+        const pushback = screen.getByRole('region', { name: 'On the code' });
         await userEvent.click(within(pushback).getByRole('button', { name: /Please change/ }));
-        expect(screen.getByRole('dialog', { name: 'Pushback' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Comment on the code' })).toBeInTheDocument();
     });
 
     it('offers no pushback or rework while rework is off, and says why', () => {
@@ -304,7 +304,7 @@ describe('opinions, suggestions and pushback', () => {
             annotations: [annotation('a1', 'why', 2, { opinion: 'This log could go.' })]
         });
         expect(screen.getByText('Rework is off')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Push back' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Change this' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Commit and push' })).not.toBeInTheDocument();
     });
 });
@@ -331,6 +331,28 @@ describe('posting', () => {
         expect(screen.getByText(/published on Bitbucket at once and resolved.*Each one emails/)).toBeInTheDocument();
         await userEvent.click(screen.getByRole('button', { name: 'Post' }));
         expect(posted).toEqual([{ type: 'annotations.post' }]);
+    });
+
+    it('before posting, says the agent is still writing and how many comments are not opened yet, and Post asks nothing more', async () => {
+        renderAnnotate(
+            { annotations: [annotation('a1', 'why', 2), annotation('a2', 'why', 3)] },
+            {
+                agent: { mode: 'push', working: true, queued: 0 },
+                activity: [
+                    { id: 2, at: NOW, title: 'Drafted a comment', ref: 'annotation:a2' },
+                    { id: 1, at: NOW, title: 'Drafted a comment', ref: 'annotation:a1' }
+                ]
+            }
+        );
+        expect(screen.getByText(/to keep their inboxes quiet/)).toBeInTheDocument();
+        expect(screen.getByText('The agent is still writing comments. 2 comments not opened yet.')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+        expect(posted).toEqual([{ type: 'annotations.post' }]);
+    });
+
+    it('says nothing more before posting once the agent is done and every comment has been opened', () => {
+        renderAnnotate({ annotations: [annotation('a1', 'why', 2)] });
+        expect(screen.queryByText(/still writing|not opened yet/)).not.toBeInTheDocument();
     });
 
     it('counts a comment posted but not resolved as failed, so Retry resolves it', () => {

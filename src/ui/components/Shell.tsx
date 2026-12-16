@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { type RefObject, useCallback, useEffect, useRef } from 'react';
 import { type PagePhase, pagePhase } from '../../shared/derive';
 import { Annotate } from '../annotate/Annotate';
 import { Ask } from '../ask/Ask';
 import { CommentLayer } from '../comments/CommentLayer';
+import { NotAnswering } from '../connection';
 import { DirectionSwitcher, DirectionsPhase, Interrogate } from '../interrogate/Interrogate';
 import { Pitch } from '../pitch/Pitch';
 import { Proposal } from '../proposal/Proposal';
@@ -12,10 +13,13 @@ import { ReviewPins } from '../review/hooks';
 import { Readthrough } from '../review/Readthrough';
 import { Walkthrough } from '../review/Walkthrough';
 import { useTrackSeen } from '../seen';
+import { useAnnounceChanges, usePageTitle } from '../signals';
 import { useConnection, useSelector } from '../store';
 import { quietly, type Tab, useActions, useBusy, useUiState } from '../ui';
 import { Writeup } from '../writeup/Writeup';
+import { dialogOpen } from './Modal';
 import { Notices } from './Notices';
+import { ShortcutsDialog } from './Shortcuts';
 import { SidePanel } from './SidePanel';
 import { TopBar } from './TopBar';
 
@@ -165,23 +169,92 @@ function EarlierRound() {
     );
 }
 
+/** The drawer's element in the page: the navigator rail or the side panel. */
+function drawerElement(app: HTMLElement, drawer: 'nav' | 'panel'): HTMLElement | null {
+    return app.querySelector<HTMLElement>(drawer === 'nav' ? '.rail-wrap' : '.panel');
+}
+
+/**
+ * While a narrow screen's drawer is open, it holds the focus: focus moves into it, the page around it is inert, and
+ * Escape closes it unless a dialog is open over it, which takes Escape first. Closing it returns focus to where it was,
+ * the toggle that opened it.
+ */
+function useDrawerFocus(app: RefObject<HTMLDivElement | null>, drawer: 'nav' | 'panel' | undefined, close: () => void): void {
+    useEffect(() => {
+        const root = app.current;
+        if (!drawer || !root) return undefined;
+        const onKey = (event: KeyboardEvent) => {
+            if (event.key === 'Escape' && !dialogOpen()) close();
+        };
+        window.addEventListener('keydown', onKey);
+        const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+        const panel = drawerElement(root, drawer);
+        // Everything beside the drawer goes inert, except the scrim that closes it and the notices.
+        const body = root.querySelector('.body');
+        const around = [...root.children, ...(body?.children ?? [])].filter(
+            (element): element is HTMLElement =>
+                element instanceof HTMLElement &&
+                element !== body &&
+                element !== panel &&
+                !element.contains(panel) &&
+                !element.matches('.scrim, .notices, .live-announcer')
+        );
+        for (const element of around) element.inert = true;
+        if (panel) {
+            const first = panel.querySelector<HTMLElement>('button:not([disabled]), [href], input, select, textarea');
+            if (first) first.focus();
+            else {
+                panel.tabIndex = -1;
+                panel.focus();
+            }
+        }
+        return () => {
+            window.removeEventListener('keydown', onKey);
+            for (const element of around) element.inert = false;
+            if (opener?.isConnected) opener.focus();
+        };
+    }, [app, drawer, close]);
+}
+
+/** The first Tab stop: jumps past the top row and the navigator to the tab's own content. */
+function SkipLink() {
+    return (
+        // biome-ignore lint/a11y/useValidAnchor: a real link to #main; the click also moves focus there, as a main is not focusable
+        <a
+            className="skip-link"
+            href="#main"
+            onClick={(event) => {
+                const main = document.getElementById('main');
+                if (!main) return;
+                event.preventDefault();
+                if (!main.hasAttribute('tabindex')) main.setAttribute('tabindex', '-1');
+                main.focus();
+            }}
+        >
+            Skip to content
+        </a>
+    );
+}
+
 export function Shell() {
     const { tab, drawer } = useUiState();
     const { setDrawer } = useActions();
     const kind = useSelector((view) => view.kind);
+    const changeId = useSelector((view) => view.changeId);
     const review = kind === 'review';
+    const app = useRef<HTMLDivElement>(null);
     useFollowPhase();
     useFollowRound();
     useTrackSeen();
-    useEffect(() => {
-        if (!drawer) return undefined;
-        const onKey = (event: KeyboardEvent) => event.key === 'Escape' && setDrawer(undefined);
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [drawer, setDrawer]);
+    usePageTitle();
+    useAnnounceChanges();
+    const closeDrawer = useCallback(() => setDrawer(undefined), [setDrawer]);
+    useDrawerFocus(app, drawer, closeDrawer);
     return (
-        <div className="app" data-drawer={drawer ?? 'none'}>
+        <div className="app" data-drawer={drawer ?? 'none'} ref={app}>
+            <SkipLink />
             <TopBar />
+            <NotAnswering changeId={changeId} />
             {tab === 'directions' && <DirectionSwitcher />}
             <Accepted />
             {review && <EarlierRound />}
@@ -212,6 +285,7 @@ export function Shell() {
                 {drawer && <button type="button" className="scrim" aria-label="Close" onClick={() => setDrawer(undefined)} />}
             </div>
             <CommentLayer />
+            <ShortcutsDialog />
             <Notices />
         </div>
     );

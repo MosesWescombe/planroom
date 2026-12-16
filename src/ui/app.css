@@ -82,7 +82,8 @@ button {
     cursor: pointer;
 }
 
-button:disabled {
+button:disabled,
+button[aria-disabled="true"] {
     cursor: not-allowed;
 }
 
@@ -136,6 +137,68 @@ p {
     border: 0;
 }
 
+/* The first Tab stop: hidden until it has focus, then shown over the top left corner. */
+.skip-link {
+    position: absolute;
+    top: 8px;
+    left: 8px;
+    z-index: 100;
+    padding: 8px 14px;
+    border-radius: 6px;
+    background: var(--ink);
+    color: var(--paper);
+    font-weight: 600;
+    text-decoration: none;
+    transform: translateY(-200%);
+}
+
+.skip-link:focus {
+    transform: none;
+}
+
+/* The keyboard shortcuts, in their dialog and in Settings: the keys, then what they do. */
+.shortcut-list {
+    display: grid;
+    gap: 14px;
+}
+
+.shortcut-list dl {
+    display: grid;
+    gap: 6px;
+    margin: 6px 0 0;
+}
+
+.shortcut-row {
+    display: grid;
+    grid-template-columns: minmax(8rem, auto) 1fr;
+    gap: 12px;
+    align-items: baseline;
+    font-size: 14px;
+}
+
+.shortcut-row dt {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.shortcut-row dd {
+    margin: 0;
+    color: var(--ink-2);
+}
+
+kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--sunken);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
 .muted {
     color: var(--muted);
 }
@@ -167,6 +230,11 @@ p {
     gap: 8px;
 }
 
+/* The send key's hint, beside a Send button, pushed to the start of its row. */
+.row-end > .send-hint {
+    margin-right: auto;
+}
+
 .spread {
     justify-content: space-between;
 }
@@ -193,7 +261,9 @@ p {
 
 .loading {
     display: grid;
-    place-items: center;
+    place-content: center;
+    justify-items: center;
+    gap: 16px;
     height: 100%;
     color: var(--muted);
 }
@@ -247,6 +317,18 @@ p {
 
 .button-primary:disabled,
 .button-inverse:disabled {
+    background: var(--line);
+    color: var(--muted);
+}
+
+/* A button that ends or deletes something for good, such as End session. */
+.button-danger {
+    border: none;
+    background: var(--danger, #b3261e);
+    color: var(--danger-ink, #fffefb);
+}
+
+.button-danger:disabled {
     background: var(--line);
     color: var(--muted);
 }
@@ -491,6 +573,18 @@ input[type="checkbox"] {
     color: var(--accent-text);
     font-size: 14px;
     border-bottom: 1px solid var(--line);
+}
+
+/* Something is wrong with the page itself, such as its server not answering. */
+.banner-warning {
+    background: var(--agent-soft);
+    color: var(--agent-text);
+}
+
+.loading .banner-warning {
+    max-width: 40rem;
+    border: 1px solid var(--agent-border);
+    border-radius: 8px;
 }
 
 /* ------------------------------------------------------------ shell */
@@ -742,6 +836,16 @@ input[type="checkbox"] {
     background: var(--closed);
 }
 
+/* The agent is not checking in: what the user sends waits for it. */
+.pill-away {
+    background: var(--sunken);
+    color: var(--ink);
+}
+
+.pill-away .pill-dot {
+    background: var(--warning, #b7791f);
+}
+
 .field-select {
     height: 38px;
     padding: 0 8px;
@@ -782,7 +886,7 @@ input[type="checkbox"] {
     color: var(--ink);
 }
 
-.phase-tab:disabled .phase-title {
+.phase-tab[aria-disabled="true"] .phase-title {
     color: var(--ink-2);
 }
 
@@ -1203,18 +1307,11 @@ input[type="checkbox"] {
     color: var(--ink);
 }
 
-.agent-now-state {
-    margin-left: 2px;
-    font-weight: 400;
-    color: var(--ink-2);
-}
-
 .agent-now.is-busy {
     background: var(--agent-wash);
 }
 
-.agent-now.is-busy .agent-now-label,
-.agent-now.is-busy .agent-now-state {
+.agent-now.is-busy .agent-now-label {
     color: var(--agent-text);
 }
 
@@ -1225,6 +1322,15 @@ input[type="checkbox"] {
 
 .agent-now.is-offline .agent-now-dot {
     background: var(--closed);
+}
+
+.agent-now.is-away .agent-now-dot {
+    background: var(--warning, #b7791f);
+}
+
+.agent-now.is-reconnecting .agent-now-dot {
+    border: 1.5px solid var(--ink-2);
+    background: transparent;
 }
 
 .agent-now-dots {
@@ -4046,6 +4152,21 @@ button.rail-strip-item {
 
 .pitch-pin.is-dropping {
     background: var(--accent);
+    pointer-events: none;
+}
+
+/* While the agent redraws the card for the user: a veil over the old card, which stays readable. */
+.pitch-redrawing {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    background: color-mix(in srgb, var(--paper) 55%, transparent);
+    color: var(--ink);
+    font-weight: 600;
+    line-height: 1.4;
     pointer-events: none;
 }
 

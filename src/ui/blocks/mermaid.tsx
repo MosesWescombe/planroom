@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { BlockProps } from './Block';
+import { type BlockProps, ErrorCard } from './Block';
 import { loadMermaid } from './mermaidLoader';
 
 let renderCount = 0;
@@ -23,9 +23,10 @@ function useThemeName(): string | undefined {
 /**
  * The Mermaid fallback, loaded lazily and run with `securityLevel: 'strict'`, which
  * sanitizes its SVG output and disables click handlers and HTML labels. It is the
- * only block whose markup is not built by the page's own components.
+ * only block whose markup is not built by the page's own components. A source Mermaid cannot draw shows the
+ * blocks' error card, with Ask agent to fix.
  */
-export default function MermaidBlock({ config }: BlockProps<'mermaid'>) {
+export default function MermaidBlock({ id, config, placement }: BlockProps<'mermaid'>) {
     const theme = useThemeName();
     const [state, setState] = useState<{ svg?: string; error?: string }>({});
     useEffect(() => {
@@ -65,13 +66,15 @@ export default function MermaidBlock({ config }: BlockProps<'mermaid'>) {
         };
     }, [config.source, theme]);
 
+    // The same card as any block that fails to draw, so the agent can be asked to fix the source in one click.
     if (state.error) {
         return (
-            <div className="block-error">
-                <span className="block-error-title">This Mermaid diagram couldn&apos;t render</span>
-                <code>{state.error}</code>
-                <pre className="raw-config">{config.source}</pre>
-            </div>
+            <ErrorCard
+                block={{ id, type: 'mermaid', config: { source: config.source } }}
+                issues={[{ path: '', message: state.error }]}
+                placement={placement}
+                thrown={state.error.slice(0, 2000)}
+            />
         );
     }
     if (!state.svg) return <div className="block-loading">Drawing…</div>;

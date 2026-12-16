@@ -1,13 +1,18 @@
-import { memo, useEffect, useState } from 'react';
-import type { ThreadRecord } from '../../shared/records';
+import { memo, useEffect, useRef, useState } from 'react';
+import type { ThreadMessage } from '../../shared/records';
+import { useAgentReachable } from '../agentStatus';
 import { BlockView } from '../blocks/Block';
 import { useAnchorState } from '../comments/anchorStatus';
+import { INTENT_TITLES } from '../comments/composer';
+import { useCanSend } from '../connection';
 import { plural, relativeTime } from '../format';
 import { useNow } from '../hooks';
 import { storageScope } from '../local';
 import { useReadOnly } from '../readOnly';
 import { isSeen, markSeen, useSeen } from '../seen';
+import { sendHint, useSendKey } from '../sendKey';
 import { useRecord, useSelector } from '../store';
+import { confirmDiscard, loadTextDraft, saveTextDraft, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { Attachments, usePastes } from './Attachments';
 import { Markdown } from './Markdown';
@@ -25,11 +30,10 @@ export function AgentDots() {
     );
 }
 
-const INTENT: Record<NonNullable<ThreadRecord['intent']>, string> = {
-    question: 'Question',
-    change: 'Change this',
-    wrong: "It's wrong"
-};
+/** The key a reply to thread `id` is kept under until it is sent. */
+export function replyDraftKey(id: string): string {
+    return `reply:${id}`;
+}
 
 /** What the agent says it is doing about thread `id`, while it works on that thread. */
 function useAgentOn(id: string): string | undefined {
@@ -50,6 +54,87 @@ function Avatar({ author }: { author: 'user' | 'agent' }) {
 }
 
 /**
+ * Edit and Delete for the user's own latest message, while the agent has not replied or started on it. Editing keeps
+ * its unsent words in this browser; deleting asks first, and takes the thread with it when the message is its `only`
+ * one.
+ */
+function OwnMessageTools({ threadId, message, only }: { threadId: string; message: ThreadMessage; only: boolean }) {
+    const { send } = useActions();
+    const [busy, track] = useBusy();
+    const canSend = useCanSend();
+    const sendKey = useSendKey();
+    const [text, setText, clearText] = useTextDraft(`edit:${message.id}`, message.text);
+    const [editing, setEditing] = useState(() => text !== message.text);
+    const save = () => {
+        if (busy || !canSend || (!text.trim() && !message.attachments?.length)) return;
+        quietly(
+            track(send({ type: 'thread.edit', threadId, messageId: message.id, text: text.trim() })).then(() => {
+                clearText();
+                setEditing(false);
+            })
+        );
+    };
+    const remove = () => {
+        const what = only ? 'comment' : 'reply';
+        if (!window.confirm(`Delete your ${what}? The agent has not answered it yet.`)) return;
+        quietly(track(send({ type: 'thread.delete', threadId, messageId: message.id })));
+    };
+    if (editing)
+        return (
+            <form
+                className="reply-form"
+                onSubmit={(event) => {
+                    event.preventDefault();
+                    save();
+                }}
+            >
+                <label className="visually-hidden" id={`edit-${message.id}-label`} htmlFor={`edit-${message.id}`}>
+                    Edit your message
+                </label>
+                <MarkdownEditor
+                    id={`edit-${message.id}`}
+                    labelId={`edit-${message.id}-label`}
+                    rows={2}
+                    value={text}
+                    onChange={setText}
+                    autoFocus
+                />
+                <div className="row-end">
+                    <span className="small muted send-hint">{sendHint(sendKey)}</span>
+                    <button
+                        type="button"
+                        className="button-text"
+                        onClick={() => {
+                            if (text !== message.text && !confirmDiscard(text)) return;
+                            clearText();
+                            setEditing(false);
+                        }}
+                    >
+                        Cancel
+                    </button>
+                    <button
+                        type="submit"
+                        className="button-primary button-small"
+                        disabled={busy || !canSend || (!text.trim() && !message.attachments?.length)}
+                    >
+                        Save
+                    </button>
+                </div>
+            </form>
+        );
+    return (
+        <span className="row thread-own-tools">
+            <button type="button" className="button-link small" onClick={() => setEditing(true)}>
+                Edit
+            </button>
+            <button type="button" className="button-link small" disabled={busy || !canSend} onClick={remove}>
+                Delete
+            </button>
+        </span>
+    );
+}
+
+/**
  * A comment thread or a direct-message thread in full, as its dialog shows it: every message as markdown, the
  * agent's diagrams and what its replies touched, then, while a reply is due or the agent works on it, the agent's status.
  */
@@ -58,12 +143,16 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
     const anchorState = useAnchorState(id);
     const { send, goTo } = useActions();
     const readOnly = useReadOnly();
-    const [reply, setReply] = useState('');
-    const [replying, setReplying] = useState(false);
+    const [reply, setReply, clearReply] = useTextDraft(replyDraftKey(id));
+    // A reply left unsent last time opens again with its box.
+    const [replying, setReplying] = useState(() => reply.trim() !== '');
     const [busy, track] = useBusy();
+    const canSend = useCanSend();
+    const sendKey = useSendKey();
     const pastes = usePastes();
     const now = useNow();
     const agentOn = useAgentOn(id);
+    const reachable = useAgentReachable();
     if (!thread) return null;
     const resolved = thread.status === 'resolved';
     const awaiting = !resolved && thread.messages.at(-1)?.author === 'user';
@@ -71,10 +160,10 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
     const sendReply = () => {
         const text = reply.trim();
         const attachments = pastes.items.length ? pastes.items : undefined;
-        if ((!text && !attachments) || busy || pastes.uploading) return;
+        if ((!text && !attachments) || busy || pastes.uploading || !canSend) return;
         quietly(
             track(send({ type: 'thread.reply', threadId: thread.id, text, attachments })).then(() => {
-                setReply('');
+                clearReply();
                 pastes.clear();
                 setReplying(false);
             })
@@ -96,7 +185,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
                     )}
                     {thread.anchor.lines?.text && <p className="thread-quote is-code">{thread.anchor.lines.text}</p>}
                     <div className="thread-meta">
-                        {thread.intent && <span className="chip">{INTENT[thread.intent]}</span>}
+                        {thread.intent && <span className="chip">{INTENT_TITLES[thread.intent]}</span>}
                         {anchorState === 'detached' && (
                             <span className="chip chip-attention">Detached · the quoted text is gone</span>
                         )}
@@ -136,13 +225,18 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
                             </ul>
                         )}
                         <span className="thread-time">{relativeTime(message.at, now)}</span>
+                        {/* Your latest message stays yours to change until the agent replies or starts on it. */}
+                        {!readOnly && awaiting && !agentOn && message.id === thread.messages.at(-1)?.id && (
+                            <OwnMessageTools threadId={thread.id} message={message} only={thread.messages.length === 1} />
+                        )}
                     </div>
                 </div>
             ))}
             {(agentOn || awaiting) && (
                 <p className="thread-status" role="status">
                     {agentOn ? `Agent ${agentOn}` : 'Waiting for the agent'}
-                    <AgentDots />
+                    {/* The dots say a reply is on its way: only while the agent can hear the page. */}
+                    {(agentOn || reachable) && <AgentDots />}
                 </p>
             )}
             {!readOnly && (
@@ -169,10 +263,13 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
                             />
                             <Attachments items={pastes.items} onRemove={pastes.remove} />
                             <div className="row-end">
+                                <span className="small muted send-hint">{sendHint(sendKey)}</span>
                                 <button
                                     type="button"
                                     className="button-text"
                                     onClick={() => {
+                                        if (!confirmDiscard(reply.trim() || (pastes.items.length ? 'pasted' : ''))) return;
+                                        clearReply();
                                         pastes.clear();
                                         setReplying(false);
                                     }}
@@ -182,7 +279,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
                                 <button
                                     type="submit"
                                     className="button-primary button-small"
-                                    disabled={busy || pastes.uploading || (!reply.trim() && !pastes.items.length)}
+                                    disabled={busy || !canSend || pastes.uploading || (!reply.trim() && !pastes.items.length)}
                                 >
                                     Send
                                 </button>
@@ -230,6 +327,7 @@ export const ThreadRow = memo(function ThreadRow({
     const thread = useRecord('threads', id);
     const anchorState = useAnchorState(id);
     const agentOn = useAgentOn(id);
+    const reachable = useAgentReachable();
     const now = useNow();
     const seen = useSeen();
     if (!thread) return null;
@@ -262,7 +360,8 @@ export const ThreadRow = memo(function ThreadRow({
                 ) : (
                     <>
                         Waiting for the agent
-                        {thread.status !== 'resolved' && <AgentDots />}
+                        {/* The dots say a reply is on its way: only while the agent can hear the page. */}
+                        {thread.status !== 'resolved' && reachable && <AgentDots />}
                     </>
                 )}
                 {figures > 0 && ` · ${plural(figures, 'figure')}`}
@@ -289,6 +388,13 @@ export function ThreadDialog({
     onShow?: () => void;
 }) {
     const scope = useSelector(storageScope);
+    // A thread the user deleted closes its dialog.
+    const exists = useSelector((view) => Object.hasOwn(view.threads, id));
+    const close = useRef(onClose);
+    close.current = onClose;
+    useEffect(() => {
+        if (!exists) close.current();
+    }, [exists]);
     const lastAt = useSelector((view) => {
         const thread = view.threads[id];
         return thread && (thread.messages.at(-1)?.at ?? thread.updatedAt);
@@ -296,8 +402,14 @@ export function ThreadDialog({
     useEffect(() => {
         if (lastAt) markSeen(scope, `thread:${id}`, lastAt);
     }, [scope, id, lastAt]);
+    // Escape, the backdrop and the close button ask before an unsent reply is thrown away.
+    const confirmClose = () => {
+        if (!confirmDiscard(loadTextDraft(scope, replyDraftKey(id)))) return false;
+        saveTextDraft(scope, replyDraftKey(id), '');
+        return true;
+    };
     return (
-        <Modal label={title} onClose={onClose} className="dialog-thread">
+        <Modal label={title} onClose={onClose} confirmClose={confirmClose} className="dialog-thread">
             <h2 className="dialog-title">{title}</h2>
             {onShow && (
                 <button

@@ -2,13 +2,19 @@ import upperFirst from 'lodash/upperFirst';
 import { memo, useMemo, useRef, useState } from 'react';
 import { describeAnchor } from '../../shared/anchors';
 import { openComments, RESOLVED, type ThreadScope, threadScope } from '../../shared/derive';
-import type { ActivityEntry, AgentStatus } from '../../shared/view';
+import type { QuestionStatus } from '../../shared/questions';
+import type { ActivityEntry } from '../../shared/view';
+import { useStatus } from '../agentStatus';
+import { useCanSend } from '../connection';
 import { plural, relativeTime } from '../format';
 import { useNarrow, useNow } from '../hooks';
 import { ReviewPanel } from '../proposal/ReviewPanel';
 import { useReadOnly } from '../readOnly';
-import { isSeen, useSeen } from '../seen';
-import { type Connection, deepEqual, useConnection, useSelector } from '../store';
+import { isSeen, useSeen, useUnseen } from '../seen';
+import { sendHint, useSendKey } from '../sendKey';
+import { useUnreadReplies } from '../signals';
+import { deepEqual, useSelector } from '../store';
+import { useTextDraft } from '../textDraft';
 import { type PanelTab, quietly, useActions, useBusy, useUiState } from '../ui';
 import { Attachments, usePastes } from './Attachments';
 import { type ActivityRun, foldRuns, runTitle } from './activityRuns';
@@ -17,32 +23,20 @@ import { MarkdownEditor } from './MarkdownEditor';
 import { type PaneSize, ResizeHandle, useStoredWidth } from './Resizer';
 import { AgentDots, ThreadDialog, ThreadRow } from './Thread';
 
-/** What the agent is doing right now, and whether it is busy enough to animate. */
-export function describeAgentNow(connection: Connection, agent: AgentStatus): { busy: boolean; label: string } {
-    if (connection === 'closed') return { busy: false, label: 'finished' };
-    if (connection !== 'live') return { busy: false, label: 'Unknown until the page reconnects' };
-    if (agent.working)
-        return { busy: true, label: agent.editing ? `Editing ${agent.editing}` : upperFirst(agent.doing ?? 'thinking') };
-    if (agent.mode === 'waiting') return { busy: false, label: 'Waiting for you' };
-    if (agent.mode === 'push') return { busy: false, label: 'Listening for your changes' };
-    return { busy: false, label: agent.queued ? `Offline · ${plural(agent.queued, 'change')} queued` : 'Offline' };
-}
-
-/** The feed's live first row: the agent's current state, animated while it works, and what its subagents are doing. */
+/**
+ * The feed's live first row: where things stand, in the same words as the top bar's pill, animated while the agent
+ * works, and what its subagents are doing.
+ */
 export function AgentNow() {
-    const connection = useConnection();
-    const agent = useSelector((view) => view.agent, deepEqual);
-    const { busy, label } = describeAgentNow(connection, agent);
+    const { state, busy, label, detail, subagents } = useStatus();
     return (
-        <div className={`agent-now${busy ? ' is-busy' : ''}${agent.mode === 'offline' ? ' is-offline' : ''}`}>
+        <div className={`agent-now${busy ? ' is-busy' : ''} is-${state}`} title={detail}>
             <span className="agent-now-dot" aria-hidden="true" />
-            <span className="agent-now-label">
-                Agent <span className="agent-now-state">{label}</span>
-            </span>
+            <span className="agent-now-label">{label}</span>
             {busy && <AgentDots />}
-            {agent.subagents && (
+            {subagents.length > 0 && (
                 <ul className="agent-now-subagents" aria-label="Subagents">
-                    {agent.subagents.map((task, index) => (
+                    {subagents.map((task, index) => (
                         <li key={index}>{upperFirst(task)}</li>
                     ))}
                 </ul>
@@ -82,16 +76,27 @@ function When({ entry, now }: EntryProps) {
     );
 }
 
-/** A question the agent added: a card while it waits for an answer, a quiet line once resolved. */
+/** How a resolved question's status reads in the feed, in the words its card's badge uses. */
+const RESOLVED_WORDS: Partial<Record<QuestionStatus, string>> = { answered: 'answered', closed: 'closed', merged: 'merged' };
+
+/**
+ * A question the agent added: a card while it waits for an answer, a quiet line once resolved. A review's deck or
+ * read-through opening for reading stands out the same way, under its own title.
+ */
 function QuestionEntry({ entry, now }: EntryProps) {
     const status = useSelector((view) => (entry.ref ? view.questions[entry.ref]?.status : undefined));
     const resolved = status !== undefined && RESOLVED.has(status);
+    const deck = entry.kind === 'deck';
     return (
         <li className={`activity-question${resolved ? ' is-resolved' : ''}`}>
             <RefLink refId={entry.ref}>
                 <span className="activity-head">
                     <span className="activity-eyebrow">
-                        {resolved ? `${entry.title} · ${status}` : `New question · ${entry.ref ?? entry.title}`}
+                        {deck
+                            ? entry.title
+                            : resolved
+                              ? `${entry.title} · ${RESOLVED_WORDS[status] ?? status}`
+                              : `New question · ${entry.ref ?? entry.title}`}
                     </span>
                     <When entry={entry} now={now} />
                 </span>
@@ -192,7 +197,7 @@ const Activity = memo(function Activity() {
                     {feed.map((entry) =>
                         'stem' in entry ? (
                             <RunEntry key={`run-${entry.entries[0]?.id}`} run={entry} now={now} />
-                        ) : entry.kind === 'question' ? (
+                        ) : entry.kind === 'question' || entry.kind === 'deck' ? (
                             <QuestionEntry key={entry.id} entry={entry} now={now} />
                         ) : entry.kind === 'yours' ? (
                             <YoursEntry key={entry.id} entry={entry} now={now} />
@@ -277,11 +282,11 @@ const Comments = memo(function Comments() {
             }))
             .filter((group) => group.open.length + group.resolved.length > 0);
     }, deepEqual);
-    // An annotation's comments are pushback on its comments and code, filed as the review's.
+    // An annotation's comments are on its comments and code, filed as the review's.
     const annotate = useSelector((view) => view.kind === 'annotate');
-    const pushback = (scope: ThreadScope) => annotate && scope === 'review';
-    const titleOf = (scope: ThreadScope) => (pushback(scope) ? 'Pushback' : SCOPE_TITLES[scope]);
-    const dialogTitleOf = (scope: ThreadScope) => (pushback(scope) ? 'Pushback' : DIALOG_TITLES[scope]);
+    const onCode = (scope: ThreadScope) => annotate && scope === 'review';
+    const titleOf = (scope: ThreadScope) => (onCode(scope) ? 'On the code' : SCOPE_TITLES[scope]);
+    const dialogTitleOf = (scope: ThreadScope) => (onCode(scope) ? 'Comment on the code' : DIALOG_TITLES[scope]);
     if (groups.length === 0) {
         return (
             <p className="empty">No comments yet. Select any text on the page to comment on it, or press C with text selected.</p>
@@ -313,17 +318,20 @@ const Comments = memo(function Comments() {
 function MessageBox({ formRef }: { formRef: React.RefObject<HTMLFormElement | null> }) {
     const { send } = useActions();
     const readOnly = useReadOnly();
-    const [text, setText] = useState('');
+    // Kept in this browser until sent, so collapsing the panel or reloading never loses it.
+    const [text, setText, clearText] = useTextDraft('message');
     const [busy, track] = useBusy();
+    const canSend = useCanSend();
+    const sendKey = useSendKey();
     const pastes = usePastes();
     if (readOnly) return null;
     const submit = () => {
         const message = text.trim();
         const attachments = pastes.items.length ? pastes.items : undefined;
-        if ((!message && !attachments) || busy || pastes.uploading) return;
+        if ((!message && !attachments) || busy || pastes.uploading || !canSend) return;
         quietly(
             track(send({ type: 'message.send', text: message, attachments })).then(() => {
-                setText('');
+                clearText();
                 pastes.clear();
             })
         );
@@ -351,10 +359,11 @@ function MessageBox({ formRef }: { formRef: React.RefObject<HTMLFormElement | nu
             />
             <Attachments items={pastes.items} onRemove={pastes.remove} />
             <div className="row-end">
+                <span className="small muted send-hint">{sendHint(sendKey)}</span>
                 <button
                     type="submit"
                     className="button-primary button-small"
-                    disabled={busy || pastes.uploading || (!text.trim() && !pastes.items.length)}
+                    disabled={busy || !canSend || pastes.uploading || (!text.trim() && !pastes.items.length)}
                 >
                     Send
                 </button>
@@ -370,7 +379,9 @@ export function SidePanel() {
     const { tab, panelCollapsed, panelTab } = useUiState();
     const { setPanelCollapsed, setPanelTab } = useActions();
     const openCount = useSelector((view) => openComments(view).length);
-    const liveDot = useSelector((view) => view.agent.mode !== 'offline' || Boolean(view.agent.editing));
+    // What the user has not seen yet: agent replies not opened, and changes not on screen yet.
+    const unread = useUnreadReplies().length;
+    const unseen = useUnseen().size;
     const messageRef = useRef<HTMLFormElement>(null);
     // A drawer on a narrow screen always opens expanded.
     const narrow = useNarrow();
@@ -392,7 +403,7 @@ export function SidePanel() {
                     type="button"
                     className="icon-button"
                     aria-label="Expand side panel"
-                    title="Expand panel"
+                    title="Expand side panel"
                     onClick={() => setPanelCollapsed(false)}
                 >
                     <PanelIcon open={false} />
@@ -406,20 +417,20 @@ export function SidePanel() {
                 <button
                     type="button"
                     className="icon-button has-badge"
-                    aria-label="Activity"
+                    aria-label={unseen ? `Activity, ${unseen} new` : 'Activity'}
                     onClick={() => expandTo('activity')}
                 >
                     <ActivityIcon />
-                    {liveDot && <span className="live-dot" aria-hidden="true" />}
+                    {unseen > 0 && <span className="live-dot" aria-hidden="true" />}
                 </button>
                 <button
                     type="button"
                     className="icon-button has-badge"
-                    aria-label={`Comments, ${openCount} open`}
+                    aria-label={`Comments, ${openCount} open${unread ? `, ${plural(unread, 'unread reply', 'unread replies')}` : ''}`}
                     onClick={() => expandTo('comments')}
                 >
                     <CommentIcon />
-                    {openCount > 0 && <span className="count-badge">{openCount}</span>}
+                    {unread > 0 && <span className="count-badge">{unread}</span>}
                 </button>
                 <button type="button" className="icon-button" aria-label="Message the agent" onClick={() => expandTo('message')}>
                     <SendIcon />
@@ -429,6 +440,25 @@ export function SidePanel() {
     }
 
     const labels: Record<PanelTab, string> = { review: 'Review', activity: 'Activity', comments: 'Comments' };
+    // The tabs are one Tab stop; the arrow keys, Home and End move between them, as the ARIA tabs pattern has it.
+    const onTabKey = (event: React.KeyboardEvent<HTMLDivElement>) => {
+        const at = tabsShown.indexOf(current);
+        const to =
+            event.key === 'ArrowRight'
+                ? (at + 1) % tabsShown.length
+                : event.key === 'ArrowLeft'
+                  ? (at - 1 + tabsShown.length) % tabsShown.length
+                  : event.key === 'Home'
+                    ? 0
+                    : event.key === 'End'
+                      ? tabsShown.length - 1
+                      : -1;
+        const next = tabsShown[to];
+        if (!next) return;
+        event.preventDefault();
+        setPanelTab(next);
+        event.currentTarget.querySelector<HTMLElement>(`#panel-tab-${next}`)?.focus();
+    };
     // Its threads and messages are no text to comment on: they have replies of their own.
     return (
         <aside data-no-comment className="panel" aria-label="Side panel" style={narrow ? undefined : { width }}>
@@ -436,7 +466,7 @@ export function SidePanel() {
                 <ResizeHandle label="Resize side panel" edge="left" size={PANEL_SIZE} width={width} setWidth={setWidth} />
             )}
             <div className="panel-head">
-                <div role="tablist" aria-label="Side panel" className="panel-tabs">
+                <div role="tablist" aria-label="Side panel" className="panel-tabs" onKeyDown={onTabKey}>
                     {tabsShown.map((id) => (
                         <button
                             key={id}
@@ -445,11 +475,17 @@ export function SidePanel() {
                             id={`panel-tab-${id}`}
                             aria-selected={current === id}
                             aria-controls="panel-body"
+                            tabIndex={current === id ? 0 : -1}
                             className="panel-tab"
                             onClick={() => setPanelTab(id)}
                         >
                             {labels[id]}
-                            {id === 'comments' && openCount > 0 && <span className="count">{openCount}</span>}
+                            {id === 'comments' && unread > 0 && (
+                                <span className="count">
+                                    {unread}
+                                    <span className="visually-hidden"> unread</span>
+                                </span>
+                            )}
                         </button>
                     ))}
                 </div>
@@ -457,7 +493,7 @@ export function SidePanel() {
                     type="button"
                     className="icon-button wide-only"
                     aria-label="Collapse side panel"
-                    title="Collapse panel"
+                    title="Collapse side panel"
                     onClick={() => setPanelCollapsed(true)}
                 >
                     <PanelIcon open />

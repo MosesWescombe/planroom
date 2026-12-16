@@ -1,5 +1,6 @@
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { type Handoff, type PageInput, postEvent, RequestError } from './api';
+import { useReducedMotion } from './hooks';
 import { readSetting, writeSetting } from './local';
 import { useStore } from './store';
 
@@ -17,9 +18,13 @@ export type Drawer = 'nav' | 'panel' | undefined;
  */
 export type Target = string;
 
+/** How a notice behaves: an error stays until it is dismissed; info goes by itself after a few seconds. */
+export type NoticeTone = 'error' | 'info';
+
 export interface Notice {
     id: number;
     text: string;
+    tone: NoticeTone;
 }
 
 /** UI state that changes: which tab, panel, drawer and file are showing, and the notices. */
@@ -55,8 +60,11 @@ export interface UiActions {
     setPage: (page: string | undefined) => void;
     /** Send a page event; a refusal is shown as a notice and rethrown for the caller. */
     send: (request: PageInput) => Promise<{ seq?: number; handoff?: Handoff }>;
-    notify: (text: string) => void;
+    /** Show a notice; an error, the default, stays until dismissed, info goes after a few seconds. */
+    notify: (text: string, tone?: NoticeTone) => void;
     dismiss: (id: number) => void;
+    /** Say `text` to a screen reader through the page's one polite announcer, without showing it. */
+    announce: (text: string) => void;
 }
 
 const StateContext = createContext<UiState | null>(null);
@@ -126,8 +134,8 @@ function tabFor(target: Target): Tab | undefined {
     return TABS.find((tab) => target === `tab:${tab}`);
 }
 
-/** Scroll an element into view and focus it, once a tab switch has rendered. */
-function reveal(id: string): void {
+/** Scroll an element into view and focus it, once a tab switch has rendered; `still` jumps there with no animation. */
+function reveal(id: string, still: boolean): void {
     // Wait for a tab switch to render, then bring the element into view and focus it for keyboard users.
     window.requestAnimationFrame(() => {
         const element = document.getElementById(id);
@@ -138,15 +146,21 @@ function reveal(id: string): void {
         // So does a link to anything inside a fold, such as a dropped comment or a file in a folded folder.
         for (let outer = element.parentElement?.closest('details'); outer; outer = outer.parentElement?.closest('details'))
             outer.open = true;
-        element.scrollIntoView?.({ block: 'start', behavior: 'smooth' });
+        element.scrollIntoView?.({ block: 'start', behavior: still ? 'auto' : 'smooth' });
         if (!element.hasAttribute('tabindex')) element.setAttribute('tabindex', '-1');
         element.focus?.({ preventScroll: true });
     });
 }
 
-/** A failed request in words for a notice: the server's reasons when it gave any. */
+/** Whether `error` is the browser failing to reach the server at all: "Failed to fetch", "Load failed" and the like. */
+function unreachable(error: unknown): boolean {
+    return error instanceof TypeError && /fetch|network|load failed/i.test(error.message);
+}
+
+/** A failed request in words for a notice: the server's reasons when it gave any, plain words when it never answered. */
 export function describeError(error: unknown): string {
     if (error instanceof RequestError && error.issues.length) return error.issues.map((issue) => issue.message).join('; ');
+    if (unreachable(error)) return "Planroom isn't answering, so that was not sent. Your text is kept: try again in a moment.";
     return error instanceof Error ? error.message : 'The page could not reach Planroom';
 }
 
@@ -169,6 +183,10 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
     const [page, setPage] = useState(opened.page);
     const [notices, setNotices] = useState<Notice[]>([]);
     const noticeId = useRef(0);
+    const [announcement, setAnnouncement] = useState<{ id: number; text: string }>();
+    // Read when a link is followed, so the actions stay stable while the preference can still change.
+    const reducedMotion = useRef(false);
+    reducedMotion.current = useReducedMotion();
 
     const settled = useRef(false);
     useEffect(() => {
@@ -196,11 +214,12 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
     }, [inUrl]);
 
     const actions = useMemo<UiActions>(() => {
-        const notify = (text: string) => {
+        const notify = (text: string, tone: NoticeTone = 'error') => {
             noticeId.current += 1;
             const id = noticeId.current;
-            setNotices((current) => [...current.slice(-3), { id, text }]);
-            window.setTimeout(() => setNotices((current) => current.filter((notice) => notice.id !== id)), 8000);
+            setNotices((current) => [...current.slice(-3), { id, text, tone }]);
+            if (tone === 'info')
+                window.setTimeout(() => setNotices((current) => current.filter((notice) => notice.id !== id)), 8000);
         };
         const setPanelCollapsed = (collapsed: boolean) => {
             setCollapsed(collapsed);
@@ -218,6 +237,8 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
             setPage,
             notify,
             dismiss: (id) => setNotices((current) => current.filter((notice) => notice.id !== id)),
+            // A new id remounts the words, so the same words said twice are announced twice.
+            announce: (text) => setAnnouncement((current) => ({ id: (current?.id ?? 0) + 1, text })),
             goTo: (target) => {
                 if (target.startsWith('thread:')) {
                     setPanelCollapsed(false);
@@ -242,7 +263,7 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
                     if (target.startsWith('page:')) setPage(target.slice(5));
                     setDrawer(undefined);
                 }
-                reveal(elementIdFor(target));
+                reveal(elementIdFor(target), reducedMotion.current);
             },
             send: async (request) => {
                 try {
@@ -262,6 +283,9 @@ export function UiProvider({ initialTab, inUrl = false, children }: { initialTab
     return (
         <ActionsContext.Provider value={actions}>
             <StateContext.Provider value={state}>{children}</StateContext.Provider>
+            <div className="visually-hidden live-announcer" aria-live="polite" aria-atomic="true">
+                {announcement && <span key={announcement.id}>{announcement.text}</span>}
+            </div>
         </ActionsContext.Provider>
     );
 }

@@ -4,7 +4,7 @@ import type { CodeAnchor, PostRecord } from '../../shared/review';
 import { fetchDiff } from '../api';
 import { type CodeRow, CodeViewer, type LineSelection, parsePatch } from '../code/CodeViewer';
 import { resolveLanguage } from '../code/highlight';
-import { commentOnWhole, openComposer } from '../comments/composer';
+import { commentOnWhole, INTENT_TITLES, openComposer } from '../comments/composer';
 import { MAX_QUOTE, type SelectionBox } from '../comments/selection';
 import { CheckIcon, WarningIcon } from '../components/icons';
 import { BitbucketMarkdown } from '../components/Markdown';
@@ -125,7 +125,7 @@ function PickedLines({
                         onDone();
                     }}
                 >
-                    Push back on them
+                    {INTENT_TITLES.change}
                 </button>
             )}
             <button type="button" className="button-secondary button-small" onClick={() => setWriting(true)}>
@@ -395,7 +395,7 @@ export function AnnotationCard({
                             className="button-link small"
                             onClick={(event) => commentOnWhole(comment.key, 'change', event.currentTarget)}
                         >
-                            Push back
+                            {INTENT_TITLES.change}
                         </button>
                     )}
                     {post?.id !== undefined && !post.error && (
@@ -403,7 +403,7 @@ export function AnnotationCard({
                             <CheckIcon /> {post.resolved ? 'Posted and resolved' : 'Posted'}
                         </span>
                     )}
-                    {post?.dropped && <span className="small muted">Not posted: you dropped it when its lines changed</span>}
+                    {post?.dropped && <span className="small muted">Not posted: its lines changed</span>}
                     {post?.error && (
                         <span className="small error-text" role="alert">
                             <WarningIcon size={13} /> {post.error}
@@ -454,7 +454,7 @@ export function SuggestionCard({
                         className="button-link small"
                         onClick={(event) => commentOnWhole(target, 'change', event.currentTarget)}
                     >
-                        Push back
+                        {INTENT_TITLES.change}
                     </button>
                 </footer>
             )}

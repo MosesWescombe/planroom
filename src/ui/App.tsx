@@ -4,6 +4,7 @@ import { pagePhase } from '../shared/derive';
 import { currentRound, reviewStage } from '../shared/review';
 import { PlanBrowser } from './components/PlanSwitcher';
 import { Shell, tabForPhase } from './components/Shell';
+import { NotAnswering } from './connection';
 import { tabForStage } from './review/ReviewTabs';
 import { keepScroll } from './scrollKeeper';
 import { StoreContext, type ViewStore } from './store';
@@ -14,10 +15,10 @@ export function App({ store }: { store: ViewStore }) {
     const changeId = useSyncExternalStoreWithSelector(store.subscribe, store.getView, undefined, (view) => view?.changeId);
     const browsing = useSyncExternalStoreWithSelector(store.subscribe, store.getBrowsing, undefined, (value) => value);
     useEffect(() => keepScroll(store, () => document.getElementById('main')), [store]);
+    // A plan's page keeps its own title, with its unread replies, in the shell.
     useEffect(() => {
-        if (changeId) document.title = `${changeId} · Planroom`;
-        else if (browsing) document.title = 'Plans · Planroom';
-    }, [changeId, browsing]);
+        if (browsing) document.title = 'Plans · Planroom';
+    }, [browsing]);
     const view = store.getView();
     return (
         <StoreContext.Provider value={store}>
@@ -37,8 +38,9 @@ export function App({ store }: { store: ViewStore }) {
                     <Shell />
                 </UiProvider>
             ) : (
-                <div className="loading" role="status">
-                    Connecting to Planroom…
+                <div className="loading">
+                    <NotAnswering />
+                    <span role="status">Connecting to Planroom…</span>
                 </div>
             )}
         </StoreContext.Provider>

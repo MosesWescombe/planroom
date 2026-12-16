@@ -168,37 +168,61 @@ export function assetUrl(src: string, still = false): string {
     return still && /\.svg$/i.test(name) ? `api/assets/${name}?still=1` : `api/assets/${name}`;
 }
 
+/** The longest wait between attempts to reopen a stream the browser gave up on. */
+const MAX_RETRY_MS = 10_000;
+
 /**
- * Follow the server's event stream: a snapshot on every (re)connect, then patches.
- * EventSource reconnects by itself until the server says the session is closed; this reports each state change.
- * When the page's URL starts serving another session, the page reloads onto it.
+ * Follow the server's event stream: a snapshot on every (re)connect, then patches. EventSource reconnects by itself
+ * after a dropped connection; when the browser gives up instead (the server refused the stream or could not be
+ * reached at all), the stream is opened again after a growing wait, until the server says the session is closed.
+ * This reports each state change. When the page's URL starts serving another session, the page reloads onto it.
  */
 export function openStream(handlers: {
     onMessage: (message: Exclude<StreamMessage, { type: 'closed' | 'reload' }>) => void;
     onState: (state: 'live' | 'reconnecting' | 'closed') => void;
 }): () => void {
-    const source = new EventSource('api/stream');
-    source.onopen = () => handlers.onState('live');
-    source.onerror = () => handlers.onState('reconnecting');
-    source.onmessage = (event: MessageEvent<string>) => {
-        let message: StreamMessage;
-        try {
-            message = JSON.parse(event.data) as StreamMessage;
-        } catch {
-            // A malformed frame is skipped; the next snapshot corrects any gap.
-            return;
-        }
-        if (message.type === 'reload') {
+    let source: EventSource;
+    let retry: ReturnType<typeof setTimeout> | undefined;
+    let wait = 1000;
+    let stopped = false;
+    const connect = () => {
+        source = new EventSource('api/stream');
+        source.onopen = () => {
+            wait = 1000;
+            handlers.onState('live');
+        };
+        source.onerror = () => {
+            handlers.onState('reconnecting');
+            if (source.readyState !== EventSource.CLOSED || stopped) return;
+            retry = setTimeout(connect, wait);
+            wait = Math.min(wait * 2, MAX_RETRY_MS);
+        };
+        source.onmessage = (event: MessageEvent<string>) => {
+            let message: StreamMessage;
+            try {
+                message = JSON.parse(event.data) as StreamMessage;
+            } catch {
+                // A malformed frame is skipped; the next snapshot corrects any gap.
+                return;
+            }
+            if (message.type === 'reload') {
+                source.close();
+                window.location.reload();
+                return;
+            }
+            if (message.type !== 'closed') {
+                handlers.onMessage(message);
+                return;
+            }
+            stopped = true;
             source.close();
-            window.location.reload();
-            return;
-        }
-        if (message.type !== 'closed') {
-            handlers.onMessage(message);
-            return;
-        }
-        source.close();
-        handlers.onState('closed');
+            handlers.onState('closed');
+        };
     };
-    return () => source.close();
+    connect();
+    return () => {
+        stopped = true;
+        clearTimeout(retry);
+        source.close();
+    };
 }

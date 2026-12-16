@@ -31,7 +31,7 @@ When the agent opens a pitch with a card, Planroom SHALL serve a page showing th
 
 ### Requirement: The user comments by dropping a pin on the card
 
-The user SHALL comment by clicking a spot on the card to drop a numbered pin, with the comment beside the card. Planroom SHALL name the part under the pin, such as "the ask", when it can tell. The agent SHALL receive the comment, the spot, the part's name and the card picture.
+The user SHALL comment by clicking a spot on the card to drop a numbered pin, with the comment beside the card. Planroom SHALL name the part under the pin, such as "the ask", when it can tell. The agent SHALL receive the comment, the spot, the part's name and the card picture. A pin on the card, or in the rail's list of pins, SHALL open its comment thread in a dialog over the card. After a layout pick or a new pin, the card SHALL say "Agent is redrawing…" while the agent works, and SHALL stop saying so when the agent stops working.
 
 #### Scenario: Pin on the ask
 
@@ -42,6 +42,16 @@ The user SHALL comment by clicking a spot on the card to drop a numbered pin, wi
 
 - **WHEN** the user clicks the card's margin
 - **THEN** the pin is dropped with no part name and the agent still receives it
+
+#### Scenario: Open a pin
+
+- **WHEN** the user clicks pin 1 on the card
+- **THEN** pin 1's comment thread opens in a dialog over the card
+
+#### Scenario: The agent redraws after a pin
+
+- **WHEN** the user drops a pin and the agent starts working
+- **THEN** the card says "Agent is redrawing…" until the agent stops working
 
 ### Requirement: Layouts can be compared and unavailable ones can be filled
 

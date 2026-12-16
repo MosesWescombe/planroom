@@ -5,25 +5,19 @@ import type { View } from '../../shared/view';
 import { Attachments, usePastes } from '../components/Attachments';
 import { CommentIcon } from '../components/icons';
 import { MarkdownEditor } from '../components/MarkdownEditor';
+import { useCanSend } from '../connection';
+import { typing } from '../keys';
 import { useReadOnly } from '../readOnly';
 import { sendHint, useSendKey } from '../sendKey';
 import { useStore } from '../store';
+import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { type AnchorState, setAnchorStates } from './anchorStatus';
-import { closeComposer, openComposer, useComposition } from './composer';
+import { closeComposer, composerDraftKey, INTENT_TITLES, openComposer, useComposition } from './composer';
 import { captureSelection, locateAnchor, place, rangeFromOffsets, type SelectionAnchor } from './selection';
 
-const INTENTS: { intent: CommentIntent; toolbar: string; composer: string }[] = [
-    { intent: 'question', toolbar: 'Comment', composer: 'Question' },
-    { intent: 'change', toolbar: 'Ask to change', composer: 'Change this' },
-    { intent: 'wrong', toolbar: 'Wrong', composer: "It's wrong" }
-];
-
-/** Whether keyboard input is going into a field, where `C` is just a letter. */
-function typing(event: KeyboardEvent): boolean {
-    const element = event.target as HTMLElement | null;
-    return Boolean(element?.closest?.('input, textarea, select, [contenteditable="true"]'));
-}
+/** The comment types in the order the toolbar and the comment box offer them. */
+const INTENTS: readonly CommentIntent[] = ['question', 'change', 'wrong'];
 
 /** Whether the browser has the CSS Custom Highlight API. */
 function supportsHighlights(): boolean {
@@ -111,39 +105,47 @@ function usePendingHighlight(composition: ReturnType<typeof useComposition>): vo
     }, [composition]);
 }
 
-/** The comment box for the open composition: its quote, intent, text and pastes, and sending it to the agent. */
+/**
+ * The comment box for the open composition: its quote, intent, text and pastes, and sending it to the agent. The text
+ * is kept per anchor in this browser until it is sent, so a reload or a closed box never loses it; Escape and Cancel
+ * ask before throwing typed text away.
+ */
 function Composer() {
     const composition = useComposition();
     const { send } = useActions();
-    const [text, setText] = useState('');
+    const [text, setText, clearText] = useTextDraft(composition && composerDraftKey(composition.anchor));
     const [intent, setIntent] = useState<CommentIntent>('question');
     const [busy, track] = useBusy();
+    const canSend = useCanSend();
     const sendKey = useSendKey();
     const pastes = usePastes();
     const clearPastes = pastes.clear;
     usePendingHighlight(composition);
 
-    // Opening a box over the one already open keeps its unsent text and pastes; closing the box clears them.
+    // Opening the box takes the intent it was opened with; closing it drops its pastes, which are not kept.
     useEffect(() => {
-        if (composition) {
-            setIntent(composition.intent);
-        } else {
-            setText('');
-            clearPastes();
-        }
+        if (composition) setIntent(composition.intent);
+        else clearPastes();
     }, [composition, clearPastes]);
 
     if (!composition) return null;
     const submit = () => {
         const comment = text.trim();
         const attachments = pastes.items.length ? pastes.items : undefined;
-        if ((!comment && !attachments) || busy || pastes.uploading) return;
+        if ((!comment && !attachments) || busy || pastes.uploading || !canSend) return;
         quietly(
             track(send({ type: 'comment.create', anchor: composition.anchor, intent, text: comment, attachments })).then(() => {
+                clearText();
                 closeComposer();
                 window.getSelection()?.removeAllRanges();
             })
         );
+    };
+    // Cancel and Escape: throw the comment away, once the user agrees to lose what they typed or pasted.
+    const cancel = () => {
+        if (!confirmDiscard(text.trim() || (pastes.items.length ? 'pasted' : ''))) return;
+        clearText();
+        closeComposer();
     };
     return (
         <div
@@ -155,7 +157,7 @@ function Composer() {
                 if (event.key !== 'Escape') return;
                 // The box can sit over a dialog: Escape closes only the box.
                 event.stopPropagation();
-                closeComposer();
+                cancel();
             }}
         >
             <blockquote className={`composer-quote${composition.anchor.lines?.text ? ' is-code' : ''}`}>
@@ -167,14 +169,14 @@ function Composer() {
             <div role="radiogroup" aria-label="Comment type" className="chip-row">
                 {INTENTS.map((option) => (
                     <button
-                        key={option.intent}
+                        key={option}
                         type="button"
                         role="radio"
-                        aria-checked={intent === option.intent}
-                        className={`choice-chip small${intent === option.intent ? ' is-pressed' : ''}`}
-                        onClick={() => setIntent(option.intent)}
+                        aria-checked={intent === option}
+                        className={`choice-chip small${intent === option ? ' is-pressed' : ''}`}
+                        onClick={() => setIntent(option)}
                     >
-                        {option.composer}
+                        {INTENT_TITLES[option]}
                     </button>
                 ))}
             </div>
@@ -195,16 +197,16 @@ function Composer() {
             <div className="row spread">
                 <span className="small muted">{sendHint(sendKey)}</span>
                 <div className="row">
-                    <button type="button" className="button-text" onClick={closeComposer}>
+                    <button type="button" className="button-text" onClick={cancel}>
                         Cancel
                     </button>
                     <button
                         type="button"
                         className="button-primary button-small"
-                        disabled={busy || pastes.uploading || (!text.trim() && !pastes.items.length)}
+                        disabled={busy || !canSend || pastes.uploading || (!text.trim() && !pastes.items.length)}
                         onClick={submit}
                     >
-                        Send to agent
+                        Send
                     </button>
                 </div>
             </div>
@@ -214,7 +216,7 @@ function Composer() {
 
 /**
  * Commenting on any text: a toolbar over any selection inside a commentable element
- * (Comment, Ask to change, Wrong, or the `C` key), the composer, and the highlights.
+ * (Question, Change this, It's wrong, or the `C` key for a question), the composer, and the highlights.
  */
 export function CommentLayer() {
     const readOnly = useReadOnly();
@@ -235,7 +237,8 @@ export function CommentLayer() {
             if (!frame) frame = window.requestAnimationFrame(update);
         };
         const onKey = (event: KeyboardEvent) => {
-            if (event.key.toLowerCase() !== 'c' || event.metaKey || event.ctrlKey || event.altKey || typing(event)) return;
+            if (event.key.toLowerCase() !== 'c' || event.metaKey || event.ctrlKey || event.altKey || typing(event.target, false))
+                return;
             const current = latest.current ?? captureSelection();
             if (!current) return;
             event.preventDefault();
@@ -262,15 +265,15 @@ export function CommentLayer() {
                 >
                     {INTENTS.map((option, index) => (
                         <button
-                            key={option.intent}
+                            key={option}
                             type="button"
                             className={index === 0 ? 'is-first' : undefined}
                             // Keep the selection: a mousedown on a button would otherwise clear it.
                             onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => openComposer({ anchor: selection.anchor, intent: option.intent, at: selection.rect })}
+                            onClick={() => openComposer({ anchor: selection.anchor, intent: option, at: selection.rect })}
                         >
                             {index === 0 && <CommentIcon size={13} />}
-                            {option.toolbar}
+                            {INTENT_TITLES[option]}
                         </button>
                     ))}
                 </div>

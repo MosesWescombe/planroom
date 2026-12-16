@@ -9,8 +9,9 @@ anchors that stay attached while the content around them changes.
 ### Requirement: Any selected text can be commented on
 
 Selecting text anywhere on the page, including prose, table cells, list items, diagram labels, question cards and the
-rendered proposal, SHALL show a toolbar offering Comment, Ask to change and Wrong, also reachable with the `C` key. The
-composer SHALL carry the chosen intent, and sending SHALL notify the agent with the comment, its intent and its anchor.
+rendered proposal, SHALL show a toolbar offering Question, Change this and It's wrong, with `C` opening a Question.
+Those three names SHALL be the comment types' only names: the composer, a thread's type and every button that opens a
+comment of one type SHALL use them. The composer SHALL open with the type the toolbar button named, and sending SHALL notify the agent with the comment, its intent and its anchor.
 The anchor SHALL be on the nearest commentable element around the whole selection, so a selection across two passages
 is on what holds them both, and text outside any card, such as a heading or a file name, SHALL be a comment on the tab
 it is on (`tab:<name>`) quoting what was selected, filed with that tab's phase. The side panel, the lists of comments
@@ -37,6 +38,36 @@ anchor quotes, so a quote is never found in a list that repeats it.
 
 - **WHEN** the reviewer selects code in a read-through piece
 - **THEN** only the code's own toolbar shows
+
+### Requirement: Unsent text is never lost
+
+A comment, a reply and a message to the agent SHALL be kept in that browser while unsent, one comment per spot, so
+closing its box, collapsing the side panel, switching tab or reloading never loses it. Escape, Cancel, the close button
+and a click on a dialog's backdrop SHALL ask before throwing typed text away, and SHALL keep the text when the user
+says no. Sending SHALL forget it. Closing the comment box SHALL return focus to where it was when the box opened.
+
+#### Scenario: Half a reply
+
+- **WHEN** the user types half a reply in a thread's dialog and presses Escape
+- **THEN** the page asks before discarding it; on No the dialog stays open with the reply, and after a reload the
+  thread opens with the reply still in its box
+
+### Requirement: The user can change their own message until the agent answers
+
+The user SHALL be able to edit or delete their own latest message in a thread, a comment or a reply, while the agent
+has neither replied to it nor started on it. Deleting SHALL ask first, and deleting a comment with no replies SHALL
+take its thread away. The agent SHALL receive the edit or the deletion as an event naming the message. Once the agent
+has replied after it, Planroom SHALL refuse to change the message.
+
+#### Scenario: A typo caught in time
+
+- **WHEN** the user edits their comment on §4 before the agent has started on it
+- **THEN** the thread shows the new words and the agent receives a `thread.edit` event with them
+
+#### Scenario: Too late to change
+
+- **WHEN** the agent has replied to the user's comment
+- **THEN** the thread offers Reply and Resolve but no Edit or Delete, and Planroom refuses an edit of the comment
 
 ### Requirement: Any write-up block can be commented on whole
 

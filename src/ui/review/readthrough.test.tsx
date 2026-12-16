@@ -456,7 +456,7 @@ describe('the read-through tab', () => {
         await userEvent.click(shown.getByRole('button', { name: 'Ask about this step' }));
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         typeInto(within(composer).getByLabelText('Comment'), 'Is the limit inclusive?');
-        await userEvent.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await userEvent.click(within(composer).getByRole('button', { name: 'Send' }));
         await waitFor(() =>
             expect(posted).toContainEqual(
                 expect.objectContaining({
@@ -1308,7 +1308,7 @@ describe('reading and commenting', () => {
         const composer = within(screen.getByRole('dialog', { name: 'Comment' }));
         expect(composer.getByText('policy.maxAttempts')).toHaveClass('is-code');
         typeInto(composer.getByRole('textbox', { name: 'Comment' }), 'Can it be zero?');
-        await userEvent.click(composer.getByRole('button', { name: 'Send to agent' }));
+        await userEvent.click(composer.getByRole('button', { name: 'Send' }));
         expect(posted).toContainEqual(
             expect.objectContaining({
                 type: 'comment.create',
@@ -1329,10 +1329,10 @@ describe('reading and commenting', () => {
         selection.addRange(defined(rangeFromOffsets(note, 14, 29)));
         fireEvent(document, new Event('selectionchange'));
         const toolbar = await screen.findByRole('toolbar', { name: 'Selection actions' });
-        await userEvent.click(within(toolbar).getByRole('button', { name: 'Comment' }));
+        await userEvent.click(within(toolbar).getByRole('button', { name: 'Question' }));
         const composer = within(screen.getByRole('dialog', { name: 'Comment' }));
         typeInto(composer.getByRole('textbox', { name: 'Comment' }), 'Which limit?');
-        await userEvent.click(composer.getByRole('button', { name: 'Send to agent' }));
+        await userEvent.click(composer.getByRole('button', { name: 'Send' }));
         expect(posted).toContainEqual(
             expect.objectContaining({
                 type: 'comment.create',
@@ -1354,10 +1354,10 @@ describe('reading and commenting', () => {
         selection.addRange(defined(rangeFromOffsets(where, 0, 11)));
         fireEvent(document, new Event('selectionchange'));
         const toolbar = await screen.findByRole('toolbar', { name: 'Selection actions' });
-        await userEvent.click(within(toolbar).getByRole('button', { name: 'Comment' }));
+        await userEvent.click(within(toolbar).getByRole('button', { name: 'Question' }));
         const composer = within(screen.getByRole('dialog', { name: 'Comment' }));
         typeInto(composer.getByRole('textbox', { name: 'Comment' }), 'Why this file?');
-        await userEvent.click(composer.getByRole('button', { name: 'Send to agent' }));
+        await userEvent.click(composer.getByRole('button', { name: 'Send' }));
         expect(posted).toContainEqual(
             expect.objectContaining({
                 type: 'comment.create',

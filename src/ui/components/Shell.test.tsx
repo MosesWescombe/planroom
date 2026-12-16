@@ -5,27 +5,40 @@ import type { ActivityEntry, AgentStatus, PlanSummary, RepoPlans } from '../../s
 import { AGREED, commentThread, NOW, phasesWith, questionRecord } from '../../test/fixtures';
 import { defined, instance, makeView, OnScreen, posted, storeWith } from '../../test/harness';
 import { App } from '../App';
+import { describeStatus } from '../agentStatus';
 import { keepScroll } from '../scrollKeeper';
 import { ViewStore } from '../store';
 import { applyTheme, cssName, NON_TEXT_PAIRS, resolveTheme, TEXT_PAIRS, themes } from '../theme';
-import { describeAgentNow } from './SidePanel';
-import { describeConnection } from './TopBar';
 
 function renderApp(store: ViewStore) {
     return render(<App store={store} />);
 }
 
 describe('connection status', () => {
-    it('shows exactly one of the five states', () => {
-        expect(describeConnection('live', { mode: 'waiting', queued: 0 }).label).toBe('Agent connected · live');
-        expect(describeConnection('live', { mode: 'push', queued: 0, editing: '§4' }).label).toBe('Agent editing §4');
-        expect(describeConnection('live', { mode: 'waiting', queued: 0, working: true, doing: 'drafting the write-up' })).toEqual(
-            { state: 'working', label: 'Agent drafting the write-up' }
-        );
-        expect(describeConnection('reconnecting', { mode: 'waiting', queued: 0 }).label).toBe('Reconnecting…');
-        expect(describeConnection('closed', { mode: 'waiting', queued: 0 }).label).toBe('Planroom closed');
-        expect(describeConnection('live', { mode: 'offline', queued: 2 }).label).toBe('Agent offline · 2 queued');
-        expect(describeConnection('live', { mode: 'offline', queued: 0 }, true).label).toBe('Read-only');
+    it('says where things stand in one wording, the same in the top bar and the feed', () => {
+        const label = (...args: Parameters<typeof describeStatus>) => describeStatus(...args).label;
+        expect(label('live', { mode: 'waiting', queued: 0 })).toBe('Waiting for you');
+        expect(label('live', { mode: 'push', queued: 0 }, { open: 3 })).toBe('Waiting for you · 3 open');
+        expect(label('live', { mode: 'push', queued: 0, editing: '§4' })).toBe('Editing §4');
+        expect(describeStatus('live', { mode: 'waiting', queued: 0, working: true, doing: 'drafting the write-up' })).toEqual({
+            state: 'working',
+            label: 'Drafting the write-up',
+            busy: true,
+            reachable: true
+        });
+        expect(label('live', { mode: 'waiting', queued: 0, working: true })).toBe('Thinking');
+        expect(label('live', { mode: 'waiting', queued: 0, working: true, subagents: ['a', 'b'] })).toBe('Working · 2 subagents');
+        expect(label('reconnecting', { mode: 'waiting', queued: 0 })).toBe('Reconnecting…');
+        expect(label('reconnecting', { mode: 'waiting', queued: 0 }, { stalled: true })).toBe("Planroom isn't answering");
+        expect(label('closed', { mode: 'waiting', queued: 0 })).toBe('Session ended');
+        expect(describeStatus('live', { mode: 'offline', queued: 2 })).toEqual({
+            state: 'away',
+            label: 'Agent away · 2 queued',
+            busy: false,
+            reachable: false,
+            detail: 'The agent is not checking the page right now. It gets 2 changes when it next checks in.'
+        });
+        expect(label('live', { mode: 'offline', queued: 0 }, { viewOnly: true })).toBe('Read-only');
     });
 
     it('stream drops: shows Reconnecting…, then both questions appear once each on reconnect', () => {
@@ -33,7 +46,7 @@ describe('connection status', () => {
         const store = storeWith(view);
         renderApp(store);
         act(() => store.setConnection('reconnecting'));
-        expect(screen.getByText('Reconnecting…')).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Reconnecting…' })).toBeInTheDocument();
         act(() => {
             store.snapshot({
                 ...view,
@@ -48,11 +61,15 @@ describe('connection status', () => {
 });
 
 describe('phase tabs', () => {
-    it('write-up locked: the tab is disabled and reads "After phase 2"', () => {
+    it('write-up locked: the tab reads "After phase 2", stays a Tab stop for its reason, and does not open', () => {
         renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
         const tab = screen.getByRole('button', { name: /Write-up/ });
-        expect(tab).toBeDisabled();
-        expect(tab).toHaveTextContent('After phase 2');
+        expect(tab).not.toBeDisabled();
+        expect(tab).toHaveAttribute('aria-disabled', 'true');
+        expect(tab).toHaveAccessibleName(/After phase 2/);
+        fireEvent.click(tab);
+        expect(tab).not.toHaveAttribute('aria-current');
+        expect(screen.getByRole('button', { name: /Interrogate/ })).toHaveAttribute('aria-current', 'page');
     });
 
     it('one top row: four phases, then status and settings; the brand and the change id head the rail', () => {
@@ -69,7 +86,7 @@ describe('phase tabs', () => {
             '3Write-upAfter phase 2',
             '4ProposalAfter submit'
         ]);
-        expect(within(row).getByRole('status')).toHaveTextContent('Agent connected · live');
+        expect(within(row).getByRole('status')).toHaveTextContent('Waiting for you · 1 open');
         expect(within(row).getByRole('button', { name: 'Settings' })).toBeInTheDocument();
         expect(within(row).queryByText('add-x')).toBeNull();
         const rail = instance(screen.getByRole('button', { name: 'Collapse navigation' }).closest('.rail-wrap'), HTMLElement);
@@ -103,7 +120,7 @@ describe('phase tabs', () => {
         const store = storeWith(view);
         renderApp(store);
         expect(screen.getByRole('button', { name: /Interrogate/ })).toHaveTextContent('Explore · 0 of 2 resolved');
-        expect(screen.getByRole('button', { name: /Directions/ })).toBeDisabled();
+        expect(screen.getByRole('button', { name: /Directions/ })).toHaveAttribute('aria-disabled', 'true');
         expect(screen.queryByRole('navigation', { name: 'Directions' })).toBeNull();
 
         act(() => store.apply([{ field: 'questions', id: 'Q-3', value: offer(['redis', 'gateway']) }]));
@@ -302,7 +319,7 @@ describe('old plans', () => {
     it('a plan the standalone browser shows is read-only and says how to work on it, with no Reopen or Cancel', () => {
         renderApp(storeWith(makeView({}, { viewOnly: true })));
         expect(screen.getByText(/ask Claude in this repo to resume/)).toBeInTheDocument();
-        expect(screen.getByText('Read-only')).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Read-only' })).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
     });
@@ -320,7 +337,7 @@ describe('old plans', () => {
         act(() => store.setConnection('closed'));
         expect(screen.getByText(/Proposal accepted\./)).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Reopen' })).toBeNull();
-        expect(screen.getByText('Planroom closed')).toBeInTheDocument();
+        expect(screen.getAllByText('Session ended').length).toBeGreaterThan(0);
     });
 });
 
@@ -365,39 +382,90 @@ describe('side panel', () => {
     });
 });
 
+describe('keyboard and focus', () => {
+    it('skip link: the first Tab stop, it moves focus to the main column', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        const skip = screen.getByRole('link', { name: 'Skip to content' });
+        expect(document.querySelector('.app a, .app button')).toBe(skip);
+        fireEvent.click(skip);
+        expect(document.activeElement).toBe(document.getElementById('main'));
+    });
+
+    it('a drawer takes focus, makes the page around it inert, and gives focus back to its toggle on Escape', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        const toggle = screen.getByRole('button', { name: 'Open side panel' });
+        toggle.focus();
+        fireEvent.click(toggle);
+        const panel = screen.getByRole('complementary', { name: 'Side panel' });
+        expect(panel.contains(document.activeElement)).toBe(true);
+        expect(instance(document.querySelector('.topbar'), HTMLElement).inert).toBe(true);
+        expect(instance(document.getElementById('main'), HTMLElement).inert).toBe(true);
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(document.querySelector('.app')).toHaveAttribute('data-drawer', 'none');
+        expect(instance(document.querySelector('.topbar'), HTMLElement).inert).toBe(false);
+        expect(document.activeElement).toBe(toggle);
+    });
+
+    it('Escape in a dialog opened from a drawer closes only the dialog', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        fireEvent.click(screen.getByRole('button', { name: 'Open navigation' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
+        expect(screen.getByRole('dialog', { name: 'Settings' })).toBeInTheDocument();
+        fireEvent.keyDown(window, { key: 'Escape' });
+        expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
+        expect(document.querySelector('.app')).toHaveAttribute('data-drawer', 'nav');
+    });
+
+    it('side panel tabs: one Tab stop, the arrow keys move between them', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        const activity = screen.getByRole('tab', { name: 'Activity' });
+        expect(activity).toHaveAttribute('tabindex', '0');
+        expect(screen.getByRole('tab', { name: /Comments/ })).toHaveAttribute('tabindex', '-1');
+        activity.focus();
+        fireEvent.keyDown(activity, { key: 'ArrowRight' });
+        const comments = screen.getByRole('tab', { name: /Comments/ });
+        expect(comments).toHaveAttribute('aria-selected', 'true');
+        expect(document.activeElement).toBe(comments);
+        fireEvent.keyDown(comments, { key: 'Home' });
+        expect(screen.getByRole('tab', { name: 'Activity' })).toHaveAttribute('aria-selected', 'true');
+    });
+
+    it('dialog buttons say they open a dialog, and a dialog can start focus on its main control', () => {
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] })));
+        const settings = screen.getByRole('button', { name: 'Settings' });
+        expect(settings).toHaveAttribute('aria-haspopup', 'dialog');
+        expect(settings).toHaveAttribute('title', 'Settings');
+        const exporter = screen.getByRole('button', { name: 'Export' });
+        expect(exporter).toHaveAttribute('aria-haspopup', 'dialog');
+        fireEvent.click(exporter);
+        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'PDF' }));
+    });
+});
+
 describe('activity feed', () => {
-    it('says what the agent is doing, and animates only while it works', () => {
-        expect(describeAgentNow('live', { mode: 'push', queued: 0, working: true, editing: 'Q-3' })).toEqual({
-            busy: true,
-            label: 'Editing Q-3'
-        });
-        expect(describeAgentNow('live', { mode: 'waiting', queued: 0, working: true })).toEqual({
-            busy: true,
-            label: 'Thinking'
-        });
-        expect(describeAgentNow('live', { mode: 'waiting', queued: 0, working: true, doing: 'researching the callers' })).toEqual(
-            {
-                busy: true,
-                label: 'Researching the callers'
-            }
+    it("the feed says what the agent is doing in the top bar's words, and animates only while it works", () => {
+        const agent: AgentStatus = { mode: 'offline', queued: 2 };
+        const store = storeWith(makeView({ questions: [questionRecord('Q-1')] }, { agent }));
+        renderApp(store);
+        const panel = within(screen.getByRole('complementary', { name: 'Side panel' }));
+        expect(panel.getByText('Agent away · 2 queued')).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Agent away · 2 queued' })).toHaveAttribute(
+            'title',
+            'The agent is not checking the page right now. It gets 2 changes when it next checks in.'
         );
-        expect(describeAgentNow('live', { mode: 'waiting', queued: 0, editing: 'Q-3' })).toEqual({
-            busy: false,
-            label: 'Waiting for you'
-        });
-        expect(describeAgentNow('live', { mode: 'offline', queued: 2 })).toEqual({
-            busy: false,
-            label: 'Offline · 2 changes queued'
-        });
+        expect(document.querySelector('.agent-now .agent-now-dots')).toBeNull();
+        act(() => store.apply([{ field: 'agent', value: { mode: 'waiting', queued: 0, working: true } }]));
+        expect(panel.getByText('Thinking')).toBeInTheDocument();
+        expect(document.querySelector('.agent-now .agent-now-dots')).not.toBeNull();
     });
 
     it('agent researching: the top bar says what the agent is on until it waits again', () => {
         const agent: AgentStatus = { mode: 'push', queued: 0, working: true, doing: 'researching how alarms are indexed' };
         const store = storeWith(makeView({ questions: [questionRecord('Q-1')] }, { agent }));
         renderApp(store);
-        expect(screen.getByRole('status', { name: 'Agent researching how alarms are indexed' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Researching how alarms are indexed' })).toBeInTheDocument();
         act(() => store.apply([{ field: 'agent', value: { mode: 'waiting', queued: 0 } }]));
-        expect(screen.getByRole('status', { name: 'Agent connected · live' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Waiting for you · 1 open' })).toBeInTheDocument();
     });
 
     it('agent replying to a comment: the top bar says so, and so does the comment row in place of waiting for the agent', () => {
@@ -412,7 +480,7 @@ describe('activity feed', () => {
             messages: [{ id: 'C-1.1', author: 'user', text: 'Overrides need an owner', at: NOW }]
         });
         renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')], threads: [thread] }, { agent })));
-        expect(screen.getByRole('status', { name: 'Agent replying to your comment on §4' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Replying to your comment on §4' })).toBeInTheDocument();
         const panel = within(screen.getByRole('complementary', { name: 'Side panel' }));
         fireEvent.click(panel.getByRole('tab', { name: /Comments/ }));
         const row = panel.getByRole('button', { name: /Overrides need an owner/ });
@@ -420,7 +488,7 @@ describe('activity feed', () => {
         expect(row).not.toHaveTextContent('Waiting for the agent');
     });
 
-    it('agent waiting on its subagents: the feed lists what each one is doing, and the top bar says how many', () => {
+    it('agent working on its subagents: the feed lists what each one is doing, and the top bar says how many', () => {
         const agent: AgentStatus = {
             mode: 'waiting',
             queued: 0,
@@ -430,18 +498,14 @@ describe('activity feed', () => {
         };
         renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] }, { agent })));
         const panel = within(screen.getByRole('complementary', { name: 'Side panel' }));
-        expect(panel.getByText('Waiting on 2 subagents')).toBeInTheDocument();
+        expect(panel.getByText('Working · 2 subagents')).toBeInTheDocument();
         expect(
             within(panel.getByRole('list', { name: 'Subagents' }))
                 .getAllByRole('listitem')
                 .map((item) => item.textContent)
         ).toEqual(['Reading the billing service', 'Tracing alarm writes']);
-        const pill = screen.getByRole('status', { name: /^Agent waiting on 2 subagents/ });
-        expect(pill).toHaveTextContent('Agent waiting on 2 subagents');
-        expect(pill).toHaveAttribute(
-            'title',
-            'Agent waiting on 2 subagents\n· Reading the billing service\n· Tracing alarm writes'
-        );
+        const pill = screen.getByRole('status', { name: 'Working · 2 subagents' });
+        expect(pill).toHaveAttribute('title', 'Working · 2 subagents\n· Reading the billing service\n· Tracing alarm writes');
     });
 
     it('a new question stands out until it is resolved, and your answer stays folded away', () => {
@@ -452,7 +516,7 @@ describe('activity feed', () => {
         ];
         renderApp(storeWith(makeView({ questions: [questionRecord('Q-1', 'answered'), questionRecord('Q-2')] }, { activity })));
         const panel = within(screen.getByRole('complementary', { name: 'Side panel' }));
-        expect(panel.getByText('Waiting for you')).toBeInTheDocument();
+        expect(panel.getByText('Waiting for you · 1 open')).toBeInTheDocument();
         expect(panel.getByText('New question · Q-2')).toBeInTheDocument();
         expect(panel.queryByText('New question · Q-1')).not.toBeInTheDocument();
         expect(panel.getByText('Added Q-1 · answered')).toBeInTheDocument();
@@ -486,6 +550,71 @@ describe('activity feed', () => {
         cleanup();
         renderApp(storeWith(view));
         expect(screen.queryByText('Unread:')).not.toBeInTheDocument();
+    });
+
+    it('a background tab and a collapsed panel say what is new: the title, the Comments count and the Activity dot', () => {
+        const reply = commentThread('C-1', 'question:Q-1', {
+            messages: [
+                { id: 'C-1.1', author: 'user', text: 'Please change', at: NOW },
+                { id: 'C-1.2', author: 'agent', text: 'Changed it.', at: NOW }
+            ]
+        });
+        const store = storeWith(makeView({ questions: [questionRecord('Q-1')] }));
+        renderApp(store);
+        expect(document.title).toBe('Waiting for you · add-x · Planroom');
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse side panel' }));
+        expect(screen.getByRole('button', { name: 'Activity' }).querySelector('.live-dot')).toBeNull();
+
+        act(() =>
+            store.apply([
+                { field: 'threads', id: 'C-1', value: reply },
+                { field: 'activity', value: [{ id: 1, at: NOW, title: 'Reworded Q-1', ref: 'Q-1' }] }
+            ])
+        );
+        expect(document.title).toBe('(1) add-x · Planroom');
+        expect(screen.getByRole('button', { name: 'Activity, 1 new' }).querySelector('.live-dot')).not.toBeNull();
+        expect(screen.getByRole('button', { name: 'Comments, 1 open, 1 unread reply' })).toHaveTextContent('1');
+        fireEvent.click(screen.getByRole('button', { name: 'Expand side panel' }));
+        expect(screen.getByRole('tab', { name: /^Comments\s*1\s*unread$/ })).toBeInTheDocument();
+    });
+
+    it('a published deck stands out under its own title, not as a new question', () => {
+        const activity: ActivityEntry[] = [
+            { id: 1, at: NOW, title: 'Published Trade-offs', detail: '1 slide', ref: 'tab:walkthrough', kind: 'deck' }
+        ];
+        renderApp(storeWith(makeView({ questions: [questionRecord('Q-1')] }, { activity })));
+        const panel = within(screen.getByRole('complementary', { name: 'Side panel' }));
+        expect(panel.getByText('Published Trade-offs')).toHaveClass('activity-eyebrow');
+        expect(panel.getByText('1 slide')).toBeInTheDocument();
+        expect(panel.queryByText(/New question/)).toBeNull();
+    });
+
+    it('a screen reader hears agent replies and new changes as they arrive', () => {
+        const store = storeWith(
+            makeView({ questions: [questionRecord('Q-3')], threads: [commentThread('C-1', 'question:Q-3')] })
+        );
+        renderApp(store);
+        const announcer = instance(document.querySelector('.live-announcer'), HTMLElement);
+        expect(announcer).toHaveAttribute('aria-live', 'polite');
+        expect(announcer).toHaveTextContent('');
+        const replied = commentThread('C-1', 'question:Q-3', {
+            messages: [
+                { id: 'C-1.1', author: 'user', text: 'Please change', at: NOW },
+                { id: 'C-1.2', author: 'agent', text: 'Changed it.', at: NOW }
+            ]
+        });
+        const activity: ActivityEntry[] = [
+            { id: 3, at: NOW, title: 'Replied to a comment', ref: 'thread:C-1' },
+            { id: 2, at: NOW, title: 'Added Q-4', ref: 'Q-4', kind: 'question' },
+            { id: 1, at: NOW, title: 'Reworded Q-3', ref: 'Q-3' }
+        ];
+        act(() =>
+            store.apply([
+                { field: 'threads', id: 'C-1', value: replied },
+                { field: 'activity', value: activity }
+            ])
+        );
+        expect(announcer).toHaveTextContent('Agent replied on Q-3. 2 new changes.');
     });
 });
 

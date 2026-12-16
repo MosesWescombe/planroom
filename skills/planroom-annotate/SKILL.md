@@ -154,6 +154,7 @@ When `rework` is off, change nothing, and reply with the reason from `rework.off
 | Event | Do |
 | ----- | -- |
 | `comment.create`, `thread.reply`, `message.send` | Pushback, a question or a note. Reply with `comment.reply`, and rework the code when it asks for a change (`intent: "change"`). The thread's `anchor.target` says what it is about: `annotation:<id>` is a comment or a suggestion; `note:<id>` is a comment the author wrote; `changed:<path>` is a whole file with no comment; `pull-request` is the whole PR. `anchor.lines` holds lines the author picked on a card, with their code in `anchor.lines.text`. `attachments` holds what the author pasted: Read each image at its `path`. |
+| `thread.edit`, `thread.delete` | The user rewrote their message `messageId` (its new words are in `text`) or took it back before you replied. Answer the message as it is now, or drop the reply you were writing; `thread: true` means the whole thread is gone. |
 | `scope.edit` | The author corrected the scope. Add out-of-scope comments it now calls for, and withdraw those it no longer does. Leave every comment the author kept or reworded as it is. |
 | `density.set` | Add or withdraw `why` comments to match the new `density`. Keep every moved and out-of-scope comment, and every comment the author kept or reworded. |
 | `annotation.mark` | The author dropped, restored or reworded a comment. Leave their choice alone, and do not redraft a reworded one. It never ends a wait on its own. |

@@ -50,7 +50,8 @@ export function usePastes(): Pastes {
             }
         } else if (text.length > SNIPPET_CHARS || lines(text) > SNIPPET_LINES) {
             event.preventDefault();
-            if (text.length > MAX_SNIPPET) notify(`That paste is over ${MAX_SNIPPET.toLocaleString()} characters; trim it first`);
+            if (text.length > MAX_SNIPPET)
+                notify(`That paste is over ${MAX_SNIPPET.toLocaleString()} characters; trim it first`, 'info');
             else add({ kind: 'text', text });
         }
     };

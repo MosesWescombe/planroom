@@ -60,7 +60,7 @@ While the page says "Not pushed yet", it SHALL offer Commit and push. Pressing i
 
 ### Requirement: Comments go up live and resolved, with no summary and no tasks
 
-Post SHALL create each comment live: on Bitbucket as a published comment, not a draft, and on Azure DevOps as a thread. Post SHALL resolve each comment as soon as it is created, so reviewers read it as a note and not as an open question: on Bitbucket by resolving the comment, and on Azure DevOps by setting its thread to resolved (`fixed`). Post MUST NOT create a summary comment, an overview comment or a task. The page SHALL say that the comments post resolved, that live comments notify the PR's reviewers one by one, and that annotating a draft PR or before adding reviewers keeps their inbox quiet.
+Post SHALL create each comment live: on Bitbucket as a published comment, not a draft, and on Azure DevOps as a thread. Post SHALL resolve each comment as soon as it is created, so reviewers read it as a note and not as an open question: on Bitbucket by resolving the comment, and on Azure DevOps by setting its thread to resolved (`fixed`). Post MUST NOT create a summary comment, an overview comment or a task. The page SHALL say that the comments post resolved, that live comments notify the PR's reviewers one by one, and that annotating a draft PR or before adding reviewers keeps their inbox quiet. Before posting, the Post bar SHALL say when the agent is still writing comments and how many kept comments the author has not opened yet. Neither SHALL block Post or add a confirm prompt.
 
 #### Scenario: Bitbucket live and resolved
 
@@ -76,6 +76,11 @@ Post SHALL create each comment live: on Bitbucket as a published comment, not a 
 
 - **WHEN** the author posts
 - **THEN** no comment on the PR as a whole is created and no task is created
+
+#### Scenario: Before posting
+
+- **WHEN** the agent is still working, or the author has not opened two of the kept comments yet
+- **THEN** the Post bar says "The agent is still writing comments" or "2 comments not opened yet", and Post still posts without asking again
 
 ### Requirement: Placement and bodies follow Review's rules
 

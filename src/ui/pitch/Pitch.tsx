@@ -1,8 +1,10 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { type CardPart, LAYOUTS, type Layout, layoutBlocks, layoutFit, partAt } from '../../shared/pitch';
+import { useStatus } from '../agentStatus';
 import { cardPngUrl, fetchCard } from '../api';
 import { openComposer, useComposition } from '../comments/composer';
 import { Rail } from '../components/Rail';
+import { AgentDots, ThreadDialog } from '../components/Thread';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
 import { quietly, useActions, useBusy } from '../ui';
@@ -42,6 +44,34 @@ function usePins(): PinMark[] {
     );
 }
 
+/**
+ * Whether the agent is redrawing the card for the user: set by a layout pick or a new pin, and shown while the agent
+ * works on it. It clears when the agent stops working, so an agent that is away never leaves it on screen.
+ */
+function useRedrawing(): { redrawing: boolean; asked: () => void } {
+    const pinCount = usePins().length;
+    const { busy } = useStatus();
+    const [waiting, setWaiting] = useState(false);
+    // A pin added since the page opened is the user's: the agent hears about it and may redraw.
+    const seenPins = useRef(pinCount);
+    useEffect(() => {
+        if (pinCount > seenPins.current) setWaiting(true);
+        seenPins.current = pinCount;
+    }, [pinCount]);
+    // The agent took the change and finished with it.
+    const wasBusy = useRef(busy);
+    useEffect(() => {
+        if (wasBusy.current && !busy) setWaiting(false);
+        wasBusy.current = busy;
+    }, [busy]);
+    return { redrawing: waiting && busy, asked: () => setWaiting(true) };
+}
+
+/** A pin's thread in a dialog over the card, named by its number. */
+function PinDialog({ pin, onClose }: { pin: PinMark | undefined; onClose: () => void }) {
+    return pin ? <ThreadDialog id={pin.id} title={`Pin ${pin.n} on the card`} onClose={onClose} /> : null;
+}
+
 /** The marked parts of the card version on screen, fetched again whenever the card changes. */
 function useCardParts(version: number | undefined): CardPart[] | undefined {
     const [drawing, setDrawing] = useState<{ version: number; parts: CardPart[] }>();
@@ -73,7 +103,7 @@ function onCard(value: number): number {
  * leaves some out; one it cannot fill is greyed out, says what it needs, and offers Fill it, which asks the agent to
  * write the missing part.
  */
-function LayoutButtons() {
+function LayoutButtons({ onPick }: { onPick: () => void }) {
     const card = useSelector((view) => view.pitch?.card);
     const version = useSelector((view) => view.pitch?.version);
     const readOnly = useReadOnly();
@@ -96,7 +126,7 @@ function LayoutButtons() {
                             className={`choice-chip${current ? ' is-pressed' : ''}`}
                             aria-pressed={current}
                             disabled={!fit.ok || readOnly || busy}
-                            onClick={() => !current && quietly(track(send({ type: 'layout.pick', layout })))}
+                            onClick={() => !current && quietly(track(send({ type: 'layout.pick', layout })).then(onPick))}
                         >
                             {LAYOUT_TITLES[layout]}
                         </button>
@@ -139,16 +169,17 @@ function LayoutButtons() {
 
 /**
  * The card as the PNG Copy and Download file, with its numbered pins. A click on it drops the next pin and opens the
- * comment box, naming the part under the pin when the drawing marks one there. A pin opens its thread.
+ * comment box, naming the part under the pin when the drawing marks one there. A pin opens its thread in a dialog.
+ * While the agent works on a change the user asked for, the card says the agent is redrawing it.
  */
-function CardPreview() {
+function CardPreview({ redrawing }: { redrawing: boolean }) {
     const version = useSelector((view) => view.pitch?.version);
     const title = useSelector((view) => view.pitch?.card.title ?? '');
     const pins = usePins();
     const parts = useCardParts(version);
     const composition = useComposition();
     const readOnly = useReadOnly();
-    const { goTo } = useActions();
+    const [open, setOpen] = useState<PinMark>();
     if (version === undefined) return <p className="muted">The agent is drafting the card. It appears here.</p>;
     const dropping = composition?.anchor.target === 'card' ? composition.anchor.pin : undefined;
     const drop = (event: React.MouseEvent<HTMLImageElement>) => {
@@ -167,7 +198,7 @@ function CardPreview() {
         });
     };
     return (
-        <div className="pitch-frame" data-anchor-target="card">
+        <div className="pitch-frame" data-anchor-target="card" aria-busy={redrawing || undefined}>
             {/* biome-ignore lint/a11y/useKeyWithClickEvents: a pin needs a spot on the picture; the side panel's comment box is the keyboard way to comment. */}
             <img
                 className={`pitch-card${readOnly ? '' : ' is-pinnable'}`}
@@ -182,7 +213,8 @@ function CardPreview() {
                     className={`pin pitch-pin${pin.resolved ? ' is-resolved' : ''}`}
                     style={{ left: `${pin.x * 100}%`, top: `${pin.y * 100}%` }}
                     aria-label={`Pin ${pin.n}: open its comment`}
-                    onClick={() => goTo(`thread:${pin.id}`)}
+                    aria-haspopup="dialog"
+                    onClick={() => setOpen(pin)}
                 >
                     {pin.n}
                 </button>
@@ -192,6 +224,13 @@ function CardPreview() {
                     {pins.length + 1}
                 </span>
             )}
+            {redrawing && (
+                <div className="pitch-redrawing" role="status">
+                    <AgentDots />
+                    Agent is redrawing…
+                </div>
+            )}
+            <PinDialog pin={open} onClose={() => setOpen(undefined)} />
         </div>
     );
 }
@@ -262,14 +301,14 @@ function ExportButtons() {
     );
 }
 
-/** The rail's list of pins: each one's number and comment, opening its thread. */
+/** The rail's list of pins: each one's number and comment, opening its thread in a dialog. */
 function PinList() {
     const pins = usePins();
     const texts = useSelector(
         (view) => Object.fromEntries(pins.map((pin) => [pin.id, view.threads[pin.id]?.messages[0]?.text ?? ''])),
         deepEqual
     );
-    const { goTo } = useActions();
+    const [open, setOpen] = useState<PinMark>();
     return (
         <nav className="pitch-pins" aria-label="Pins">
             <div className="eyebrow">PINS</div>
@@ -279,13 +318,14 @@ function PinList() {
                 <ol className="pin-list">
                     {pins.map((pin) => (
                         <li key={pin.id} className={pin.resolved ? 'muted' : undefined}>
-                            <button type="button" className="button-text" onClick={() => goTo(`thread:${pin.id}`)}>
+                            <button type="button" className="button-text" aria-haspopup="dialog" onClick={() => setOpen(pin)}>
                                 {texts[pin.id] || 'A pasted picture'}
                             </button>
                         </li>
                     ))}
                 </ol>
             )}
+            <PinDialog pin={open} onClose={() => setOpen(undefined)} />
         </nav>
     );
 }
@@ -296,6 +336,7 @@ function PinList() {
  */
 export function Pitch() {
     const title = useSelector((view) => view.title);
+    const { redrawing, asked } = useRedrawing();
     return (
         <>
             <Rail>
@@ -311,8 +352,8 @@ export function Pitch() {
                             the ticket.
                         </p>
                     </header>
-                    <LayoutButtons />
-                    <CardPreview />
+                    <LayoutButtons onPick={asked} />
+                    <CardPreview redrawing={redrawing} />
                     <ExportButtons />
                 </div>
             </main>

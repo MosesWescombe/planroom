@@ -67,7 +67,7 @@ describe('a pitch page', () => {
         expect(screen.getByRole('heading', { name: card.title })).toBeInTheDocument();
         expect(cardImage().getAttribute('src')).toBe('api/card.png?v=1');
         expect(screen.queryByRole('navigation', { name: 'Planning phases' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'End session…' })).toBeInTheDocument();
     });
 
     it('keeps the card a light picture in dark mode', () => {
@@ -90,7 +90,7 @@ describe('pins on the card', () => {
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         expect(within(composer).getByText('Pin 2 on the ask')).toBeInTheDocument();
         act(() => editorOf(within(composer).getByRole('textbox')).dispatch({ changes: { from: 0, insert: 'the ask is wrong' } }));
-        await userEvent.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await userEvent.click(within(composer).getByRole('button', { name: 'Send' }));
         expect(posted).toEqual([
             {
                 type: 'comment.create',
@@ -101,15 +101,51 @@ describe('pins on the card', () => {
         ]);
     });
 
-    it('a pin on the margin names the card, and a pin opens its thread', async () => {
+    it('a pin on the margin names the card', async () => {
         stubCard();
         renderPitch();
         await act(async () => undefined);
         fireEvent.click(cardImage(), { clientX: 4, clientY: 300 });
         expect(screen.getByText('Pin 2 on the card')).toBeInTheDocument();
+    });
+
+    it('a pin on the card, or in the rail, opens its thread in a dialog', async () => {
+        stubCard();
+        renderPitch();
         await userEvent.click(screen.getByRole('button', { name: 'Pin 1: open its comment' }));
-        expect(screen.getByRole('tab', { name: /Comments/, selected: true })).toBeInTheDocument();
-        expect(screen.getByText('Pins on the card')).toBeInTheDocument();
+        const dialog = screen.getByRole('dialog', { name: 'Pin 1 on the card' });
+        expect(within(dialog).getByText('Comment C-1')).toBeInTheDocument();
+        await userEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+        expect(screen.queryByRole('dialog', { name: 'Pin 1 on the card' })).not.toBeInTheDocument();
+
+        await userEvent.click(
+            within(screen.getByRole('navigation', { name: 'Pins' })).getByRole('button', { name: 'Comment C-1' })
+        );
+        expect(screen.getByRole('dialog', { name: 'Pin 1 on the card' })).toBeInTheDocument();
+    });
+});
+
+describe('while the agent redraws the card', () => {
+    it('a layout pick says the agent is redrawing while it works, and stops saying so when it finishes', async () => {
+        stubCard();
+        const store = renderPitch();
+        expect(screen.queryByText('Agent is redrawing…')).not.toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'Before and after' }));
+        // Not before the agent picks the change up: an agent that is away never leaves it on screen.
+        expect(screen.queryByText('Agent is redrawing…')).not.toBeInTheDocument();
+        act(() => store.apply([{ field: 'agent', value: { mode: 'push', working: true, queued: 0 } }]));
+        expect(screen.getByText('Agent is redrawing…')).toHaveAttribute('role', 'status');
+        act(() => store.apply([{ field: 'agent', value: { mode: 'waiting', queued: 0 } }]));
+        expect(screen.queryByText('Agent is redrawing…')).not.toBeInTheDocument();
+    });
+
+    it('a new pin says it too, but the agent working on its own does not', () => {
+        stubCard();
+        const store = renderPitch();
+        act(() => store.apply([{ field: 'agent', value: { mode: 'push', working: true, queued: 0 } }]));
+        expect(screen.queryByText('Agent is redrawing…')).not.toBeInTheDocument();
+        act(() => store.apply([{ field: 'threads', id: 'C-2', value: pinThread('C-2', 0.2, 0.2, '2026-12-14T10:00:00.000Z') }]));
+        expect(screen.getByText('Agent is redrawing…')).toBeInTheDocument();
     });
 });
 

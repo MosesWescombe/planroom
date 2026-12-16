@@ -99,6 +99,52 @@ describe('comments', () => {
         });
     });
 
+    it('the user edits their comment before the agent replies, and the agent gets the new text', async () => {
+        const { session } = await withComment();
+        const ack = await session.handlePage({
+            type: 'thread.edit',
+            threadId: 'C-1',
+            messageId: 'C-1.1',
+            text: 'Overrides need an owner'
+        });
+        expect(session.current.threads['C-1']?.messages.map((message) => message.text)).toEqual(['Overrides need an owner']);
+        expect((await session.wait(defined(ack.seq) - 1, 1)).events[0]).toMatchObject({
+            type: 'thread.edit',
+            threadId: 'C-1',
+            messageId: 'C-1.1',
+            text: 'Overrides need an owner'
+        });
+    });
+
+    it('once the agent has replied, the comment can no longer be edited or deleted', async () => {
+        const { session } = await withComment();
+        await session.emit({ events: [{ type: 'comment.reply', threadId: 'C-1', text: 'Which owner?' }] });
+        await expect(
+            session.handlePage({ type: 'thread.edit', threadId: 'C-1', messageId: 'C-1.1', text: 'Something else' })
+        ).rejects.toThrow(/has replied/);
+        await expect(session.handlePage({ type: 'thread.delete', threadId: 'C-1', messageId: 'C-1.2' })).rejects.toThrow(
+            /only your own/
+        );
+    });
+
+    it('deleting a reply keeps the thread; deleting a comment with nothing else takes the thread away', async () => {
+        const { session } = await withComment();
+        await session.emit({ events: [{ type: 'comment.reply', threadId: 'C-1', text: 'Which owner?' }] });
+        await session.handlePage({ type: 'thread.reply', threadId: 'C-1', text: 'The account manager' });
+        const reply = await session.handlePage({ type: 'thread.delete', threadId: 'C-1', messageId: 'C-1.3' });
+        expect(session.current.threads['C-1']?.messages).toHaveLength(2);
+        expect((await session.wait(defined(reply.seq) - 1, 1)).events[0]).toMatchObject({
+            type: 'thread.delete',
+            messageId: 'C-1.3',
+            thread: false
+        });
+
+        await session.handlePage({ type: 'comment.create', anchor: { target: 'block:img' }, intent: 'question', text: 'Hm' });
+        const whole = await session.handlePage({ type: 'thread.delete', threadId: 'C-2', messageId: 'C-2.1' });
+        expect(session.current.threads['C-2']).toBeUndefined();
+        expect((await session.wait(defined(whole.seq) - 1, 1)).events[0]).toMatchObject({ type: 'thread.delete', thread: true });
+    });
+
     it('reply with a diagram: stored on the message, and a block that fails its schema is reported', async () => {
         const { session } = await withComment();
         const flow = { type: 'flow', config: { nodes: [{ id: 'a', label: 'Request' }], edges: [] } };

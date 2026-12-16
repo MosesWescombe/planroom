@@ -356,8 +356,24 @@ const THREAD_REQUESTS: ReadonlySet<PageRequest['type']> = new Set([
     'comment.create',
     'thread.reply',
     'comment.resolve',
+    'thread.edit',
+    'thread.delete',
     'message.send'
 ]);
+
+/**
+ * The user's own message a thread ends on, which they may still edit or take back: refused once the agent has replied
+ * after it, and on a resolved thread.
+ */
+function ownLatest(draft: Draft, threadId: string, messageId: string): { record: ThreadRecord; message: ThreadMessage } {
+    const record = thread(draft, threadId);
+    const message =
+        record.messages.find((each) => each.id === messageId) ?? reject(`message ${messageId} does not exist`, 'messageId', 404);
+    if (message.author !== 'user') reject('only your own messages can be changed', 'messageId');
+    if (record.status === 'resolved') reject(`thread ${record.id} is resolved`);
+    if (record.messages.at(-1)?.id !== message.id) reject('the agent has replied to it, so it stays as it is: reply instead');
+    return { record, message };
+}
 
 /** The review's current round, refused when there is no review or Post is under way. */
 function workingRound(draft: Draft): RoundRecord {
@@ -883,6 +899,33 @@ export function applyPageRequest(
             if (record.status === 'resolved') reject(`thread ${record.id} is already resolved`);
             draft.putThread({ ...record, status: 'resolved', version: record.version + 1, updatedAt: now });
             return { event: { type: 'comment.resolve', threadId: record.id } };
+        }
+        case 'thread.edit': {
+            const { record, message } = ownLatest(draft, request.threadId, request.messageId);
+            if (!request.text && !message.attachments?.length) reject('write a message, or delete it instead', 'text');
+            if (request.text === message.text) return {};
+            draft.putThread({
+                ...record,
+                messages: record.messages.map((each) => (each.id === message.id ? { ...each, text: request.text } : each)),
+                version: record.version + 1,
+                updatedAt: now
+            });
+            noteYours(draft, { title: 'You edited your comment', detail: gist(request), ref: `thread:${record.id}` });
+            return { event: { type: 'thread.edit', threadId: record.id, messageId: message.id, text: request.text } };
+        }
+        case 'thread.delete': {
+            const { record, message } = ownLatest(draft, request.threadId, request.messageId);
+            const whole = record.messages.length === 1;
+            if (whole) draft.removeThread(record.id);
+            else
+                draft.putThread({
+                    ...record,
+                    messages: record.messages.slice(0, -1),
+                    version: record.version + 1,
+                    updatedAt: now
+                });
+            noteYours(draft, { title: whole ? 'You deleted your comment' : 'You deleted your reply', detail: gist(message) });
+            return { event: { type: 'thread.delete', threadId: record.id, messageId: message.id, thread: whole } };
         }
         case 'message.send': {
             const record = newThread(draft, 'message', request, {});

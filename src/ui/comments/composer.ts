@@ -12,7 +12,19 @@ export interface Composition {
     label?: string;
 }
 
+/**
+ * What each comment type is called, the same on the selection toolbar, in the comment box, on a thread and on every
+ * button that opens a comment of that type, such as an annotation's Change this.
+ */
+export const INTENT_TITLES: Record<CommentIntent, string> = {
+    question: 'Question',
+    change: 'Change this',
+    wrong: "It's wrong"
+};
+
 let current: Composition | undefined;
+/** Where focus was when the composer opened, to give it back when the composer closes. */
+let returnTo: HTMLElement | undefined;
 const listeners = new Set<() => void>();
 
 /** Tell every listener the composition changed. */
@@ -22,14 +34,33 @@ function emit(): void {
 
 /** Open the composer for a new comment, replacing any comment being composed. */
 export function openComposer(composition: Composition): void {
+    if (!current && document.activeElement instanceof HTMLElement && document.activeElement !== document.body)
+        returnTo = document.activeElement;
     current = composition;
     emit();
 }
 
-/** Close the composer, dropping the comment being composed. */
+/**
+ * Close the composer. Its text stays in the anchor's draft unless the caller clears it. Focus goes back to where it
+ * was when the composer opened, when that is still on the page.
+ */
 export function closeComposer(): void {
     current = undefined;
     emit();
+    const back = returnTo;
+    returnTo = undefined;
+    if (back?.isConnected) back.focus({ preventScroll: true });
+}
+
+/** The key a comment's unsent text is kept under: one draft per anchor, so each spot keeps its own. */
+export function composerDraftKey(anchor: Anchor): string {
+    const parts = [
+        anchor.target,
+        anchor.pin && `pin ${anchor.pin.x.toFixed(3)},${anchor.pin.y.toFixed(3)}`,
+        anchor.lines && `${anchor.lines.file}:${anchor.lines.side}${anchor.lines.start}-${anchor.lines.end}`,
+        anchor.quote?.exact.slice(0, 200)
+    ];
+    return `comment:${parts.filter(Boolean).join('|')}`;
 }
 
 /** The comment being composed, if any. */

@@ -37,9 +37,9 @@ export function isSeen(seen: Seen, entry: Pick<ActivityEntry, 'ref' | 'at'>): bo
     return entry.ref === undefined || (seen[entry.ref] ?? '') >= entry.at;
 }
 
-/** Entries shown as unread until seen: agent and server changes, not your own actions or new-question cards. */
+/** Entries shown as unread until seen: agent and server changes, not your own actions, new questions or a deck opening. */
 function tracked(entry: ActivityEntry): entry is ActivityEntry & { ref: string } {
-    return entry.ref !== undefined && entry.kind !== 'yours' && entry.kind !== 'question';
+    return entry.ref !== undefined && entry.kind !== 'yours' && entry.kind !== 'question' && entry.kind !== 'deck';
 }
 
 /** What this browser has seen, updated live, including by other tabs on the same page. */

@@ -40,10 +40,11 @@ export const activityEntry = z.object({
     /** A record the entry links to: a question id, `section:<id>`, `thread:<id>`. */
     ref: z.string().optional(),
     /**
-     * How the page shows it: `question` (the agent asked one; an info card is a plain change) stands out, `yours` (your own action) stays
-     * quiet with its detail folded away, `attention` and `closed` are marked. Unset: any other change.
+     * How the page shows it: `question` (the agent asked one; an info card is a plain change) stands out, `deck` (a
+     * review's walkthrough or read-through opened for reading) stands out too, `yours` (your own action) stays quiet
+     * with its detail folded away, `attention` and `closed` are marked. Unset: any other change.
      */
-    kind: z.enum(['question', 'yours', 'attention', 'closed']).optional()
+    kind: z.enum(['question', 'deck', 'yours', 'attention', 'closed']).optional()
 });
 export type ActivityEntry = z.infer<typeof activityEntry>;
 
