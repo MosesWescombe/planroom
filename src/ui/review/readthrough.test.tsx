@@ -590,9 +590,15 @@ describe('the read-through tab', () => {
         expect(piece('src/jobs/email.ts:4')).toHaveClass('is-read');
         expect(screen.getByText('Page read')).toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Mark the page read' })).not.toBeInTheDocument();
-        expect(within(rail().getByRole('button', { name: /The retry limit/ })).getByLabelText('2 of 2 read')).toHaveClass(
-            'is-read'
-        );
+        const count = within(rail().getByRole('button', { name: /The retry limit/ })).getByLabelText('2 of 2 read');
+        expect(count).toHaveClass('is-read');
+        // A tick as well as the colour, and none on a page not read yet.
+        expect(count.querySelector('svg')).toBeInTheDocument();
+        expect(
+            within(rail().getByRole('button', { name: /Tests of the send loop/ }))
+                .getByLabelText('0 of 2 read')
+                .querySelector('svg')
+        ).toBeNull();
         expect(rail().getByText('CONCEPTS')).toHaveClass('is-read');
         expect(rail().getByText('TESTS')).not.toHaveClass('is-read');
 

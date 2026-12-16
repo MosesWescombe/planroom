@@ -8229,7 +8229,7 @@ button.nav-item {
     align-items: center;
     gap: 8px;
     height: var(--read-bar);
-    margin: -28px 0 -12px;
+    margin: -20px 0 -12px;
     padding: 0 2px;
     border-bottom: 1px solid var(--line);
     background: var(--paper);
