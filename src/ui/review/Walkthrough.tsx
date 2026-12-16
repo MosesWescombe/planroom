@@ -5,6 +5,7 @@ import {
     CHAPTERS,
     DEFAULT_PREFERENCES,
     deckSlides,
+    describeReviewers,
     hasDeck,
     impactMapOf,
     noAiReview,
@@ -92,13 +93,15 @@ function Slide({ id, number, total }: { id: string; number: number; total: numbe
  * Until the reviewer starts the round: how to review it, the deck, the read-through, both or the agent's review alone,
  * and how many reviewer subagents the agent sends off and at what model and effort, each offered from their last
  * choice. The strength follows the technique until they pick one here: none with the read-through, standard for the
- * deck alone. The agent's review alone needs an AI review, so Start stays off while it has none. The agent builds
- * nothing and starts no reviewer before this.
+ * deck alone. The agent's review alone needs an AI review, so Start stays off while it has none. The AI and plan review
+ * settings fold under Advanced, summed up in one line, so Start shows without scrolling; it also sticks to the card's
+ * foot. The agent builds nothing and starts no reviewer before this.
  */
 export function StartReview({ round }: { round: RoundRecord }) {
     const preferences = useSelector((view) => view.preferences, deepEqual) ?? DEFAULT_PREFERENCES;
     const [technique, setTechnique] = useState<Technique>();
     const [choice, setChoice] = useState<ReviewerSettings>();
+    const [advanced, setAdvanced] = useState(false);
     const current = useIsCurrentRound(round);
     const readOnly = useReadOnly();
     const { send, setTab } = useActions();
@@ -117,8 +120,8 @@ export function StartReview({ round }: { round: RoundRecord }) {
         <section className="start-review" aria-labelledby="start-review-title">
             <h2 id="start-review-title">Start the review</h2>
             <p className="small muted">
-                Choose how to review this change and whether agents review it too. Claude reads it meanwhile, and starts when you
-                press Start. Your choices are kept for next time.
+                Choose how to review this change and whether agents review it too. The agent reads it meanwhile, and starts when
+                you press Start. Your choices are kept for next time.
             </p>
             <fieldset className="technique-choice">
                 <legend className="small strong">How to review</legend>
@@ -139,30 +142,45 @@ export function StartReview({ round }: { round: RoundRecord }) {
                     </label>
                 ))}
             </fieldset>
-            <span className="small strong">AI review</span>
-            <ReviewerFields value={reviewers} onChange={setChoice} />
-            {noReview && <p className="small muted">Agent review only needs an AI review: pick a code or plan review.</p>}
-            <button type="button" className="button-primary" disabled={busy || noReview} onClick={start}>
-                Start review
-            </button>
+            <details
+                className="start-advanced"
+                open={advanced || noReview}
+                onToggle={(event) => setAdvanced(event.currentTarget.open)}
+            >
+                <summary>
+                    <span className="small strong">Advanced</span>{' '}
+                    <span className="small muted">{describeReviewers(reviewers)}</span>
+                </summary>
+                <span className="small strong">AI review</span>
+                <ReviewerFields value={reviewers} onChange={setChoice} />
+            </details>
+            <div className="start-review-actions">
+                {noReview && <p className="small muted">Agent review only needs an AI review: pick a code or plan review.</p>}
+                <button type="button" className="button-primary" disabled={busy || noReview} onClick={start}>
+                    Start review
+                </button>
+            </div>
         </section>
     );
 }
 
 /**
  * While the agent builds the deck: an animated bar, what the agent and its subagents are doing, and how far the deck
- * and review are. The deck replaces it whole once the agent publishes; `label` names what is being built.
+ * and review are. The deck replaces it whole once the agent publishes; `label` names what is being built. Until the
+ * reviewer starts the round nothing is being built, so the start card shows with no bar and no progress.
  */
 function Building({ round, label = 'Building the walkthrough' }: { round: RoundRecord; label?: string }) {
     const drafted = useSelector((view) => deckSlides(view, round.n).length);
     const planned = round.outline?.length;
     const { pictures, review } = round.progress ?? {};
+    const waiting = !round.reviewers && !round.publishedAt;
     return (
         <div className="deck-building">
             <StartReview round={round} />
-            <div className="loading-bar" role="progressbar" aria-label={label} />
+            {waiting && <p className="small muted">Waiting for you to start.</p>}
+            {!waiting && <div className="loading-bar" role="progressbar" aria-label={label} />}
             <AgentNow />
-            <ul className="progress-list small muted">
+            <ul className="progress-list small muted" hidden={waiting}>
                 <li>{planned ? `${drafted} of ${plural(planned, 'slide')}` : plural(drafted, 'slide')} drafted</li>
                 {pictures && (
                     <li>

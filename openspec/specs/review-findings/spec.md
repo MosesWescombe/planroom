@@ -7,7 +7,7 @@ The agent's own review of the PR: how findings are produced and verified, when t
 
 ### Requirement: Review runs at the reviewer's strength and is then verified
 
-As a round opens, the page SHALL ask the reviewer to start its review, offering a strength of none, single, standard or thorough and the subagents' model and effort, pre-filled from their preferences. The strength SHALL start at none when the technique includes the read-through and at standard for the deck alone, and after that at the reviewer's last choice. The agent SHALL start no `planroom-reviewer` subagent until the reviewer starts the round, then SHALL start them as the chosen strength says, each reading the diff and the worktree and each at the chosen model and effort. The round SHALL record the choice, and `planroom_review` and `planroom_state` SHALL return it. At `none` the agent SHALL start no reviewer and no verify pass, and the round SHALL have no findings. At `single` one reviewer SHALL cover every dimension and verify its own findings. At `standard` one reviewer SHALL cover every dimension and a verify pass SHALL follow. At `thorough` one reviewer SHALL run per dimension (correctness, security, performance, design fit, design principles and tests), splitting the files between them for a large diff, and a verify pass SHALL follow. A verify pass, the same agent told to refute rather than find, SHALL drop every item it cannot confirm from the code. Each surviving item SHALL show its confidence. The agent SHALL report when it has sent its last finding, and until then the Review tab SHALL say the review is still running, so a review that found nothing reads as finished.
+As a round opens, the page SHALL ask the reviewer to start its review, offering a strength of none, single, standard or thorough and the subagents' model and effort, pre-filled from their preferences. The strength SHALL start at none when the technique includes the read-through and at standard for the deck alone, and after that at the reviewer's last choice. The AI review and plan review settings SHALL fold under an "Advanced" disclosure that sums up the current choice in one line, a strength of none SHALL hide its model and effort, and the Start button SHALL stay in view at the card's foot. Until the reviewer starts the round, the Walkthrough tab SHALL say "Waiting for you to start" and show no loading bar. The agent SHALL start no `planroom-reviewer` subagent until the reviewer starts the round, then SHALL start them as the chosen strength says, each reading the diff and the worktree and each at the chosen model and effort. The round SHALL record the choice, and `planroom_review` and `planroom_state` SHALL return it. At `none` the agent SHALL start no reviewer and no verify pass, and the round SHALL have no findings. At `single` one reviewer SHALL cover every dimension and verify its own findings. At `standard` one reviewer SHALL cover every dimension and a verify pass SHALL follow. At `thorough` one reviewer SHALL run per dimension (correctness, security, performance, design fit, design principles and tests), splitting the files between them for a large diff, and a verify pass SHALL follow. A verify pass, the same agent told to refute rather than find, SHALL drop every item it cannot confirm from the code. Each surviving item SHALL show its confidence. The agent SHALL report when it has sent its last finding, and until then the Review tab SHALL say the review is still running, so a review that found nothing reads as finished.
 
 #### Scenario: Unconfirmed item dropped
 
@@ -22,7 +22,12 @@ As a round opens, the page SHALL ask the reviewer to start its review, offering 
 #### Scenario: Reviewers wait for the reviewer
 
 - **WHEN** a review opens
-- **THEN** the page shows the strength, model and effort from the reviewer's preferences with a Start button, and the agent starts no reviewer subagent until it is pressed
+- **THEN** the page shows the strength, model and effort from the reviewer's preferences, summed up under Advanced, with a Start button, the Walkthrough tab says "Waiting for you to start" with no loading bar, and the agent starts no reviewer subagent until Start is pressed
+
+#### Scenario: No review hides model and effort
+
+- **WHEN** the reviewer opens Advanced and sets the strength to none
+- **THEN** the model and effort for the AI review are hidden, and the summary reads "AI review none"
 
 #### Scenario: Nothing found
 

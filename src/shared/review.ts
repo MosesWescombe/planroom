@@ -399,6 +399,16 @@ export function noAiReview(reviewers: Pick<ReviewerSettings, 'strength' | 'plans
     return reviewers?.strength === 'none' && reviewers.plans.strength === 'none';
 }
 
+/**
+ * The reviewer subagents in one line, as the start card's folded Advanced settings show them: the code review, then the
+ * plan review, each by strength, with its model and effort unless it is none.
+ */
+export function describeReviewers(reviewers: Pick<ReviewerSettings, 'strength' | 'model' | 'effort' | 'plans'>): string {
+    const one = ({ strength, model, effort }: { strength: string; model: string; effort: string }) =>
+        strength === 'none' ? 'none' : `${strength}, ${model} at ${effort} effort`;
+    return `AI review ${one(reviewers)} · plan review ${one(reviewers.plans)}`;
+}
+
 /** The reviewer subagents as preferences: the strength is unset until the reviewer first picks one. */
 const reviewerPreference = reviewerSettings.extend({ strength: z.enum(REVIEW_STRENGTHS).optional() });
 export type ReviewerPreference = z.infer<typeof reviewerPreference>;

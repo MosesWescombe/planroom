@@ -121,7 +121,7 @@ function ChoiceRow<T extends string>({
 /**
  * The reviewer subagents' strength, model and effort, then the plan reviewer's own, in Settings and on the card that
  * starts a round's review. In Settings the code review's strength can be left to how the reviewer reviews, which
- * `unset` names.
+ * `unset` names. A strength of none hides its model and effort, which then mean nothing.
  */
 export function ReviewerFields<T extends ReviewerPreference>({
     value,
@@ -152,18 +152,22 @@ export function ReviewerFields<T extends ReviewerPreference>({
                     if (strength || unset) onChange({ ...value, strength });
                 }}
             />
-            <ChoiceRow
-                label="Model"
-                choices={REVIEWER_MODELS}
-                value={value.model}
-                onChange={(model) => model && onChange({ ...value, model })}
-            />
-            <ChoiceRow
-                label="Effort"
-                choices={REVIEWER_EFFORTS}
-                value={value.effort}
-                onChange={(effort) => effort && onChange({ ...value, effort })}
-            />
+            {value.strength !== 'none' && (
+                <>
+                    <ChoiceRow
+                        label="Model"
+                        choices={REVIEWER_MODELS}
+                        value={value.model}
+                        onChange={(model) => model && onChange({ ...value, model })}
+                    />
+                    <ChoiceRow
+                        label="Effort"
+                        choices={REVIEWER_EFFORTS}
+                        value={value.effort}
+                        onChange={(effort) => effort && onChange({ ...value, effort })}
+                    />
+                </>
+            )}
             <span className="small strong">Plan review</span>
             <span className="small muted">
                 A separate reviewer grills planning documents in the change, such as an OpenSpec change, and looks for better
@@ -180,18 +184,22 @@ export function ReviewerFields<T extends ReviewerPreference>({
                 value={value.plans.strength}
                 onChange={(strength) => strength && onChange({ ...value, plans: { ...value.plans, strength } })}
             />
-            <ChoiceRow
-                label="Plan model"
-                choices={REVIEWER_MODELS}
-                value={value.plans.model}
-                onChange={(model) => model && onChange({ ...value, plans: { ...value.plans, model } })}
-            />
-            <ChoiceRow
-                label="Plan effort"
-                choices={REVIEWER_EFFORTS}
-                value={value.plans.effort}
-                onChange={(effort) => effort && onChange({ ...value, plans: { ...value.plans, effort } })}
-            />
+            {value.plans.strength !== 'none' && (
+                <>
+                    <ChoiceRow
+                        label="Plan model"
+                        choices={REVIEWER_MODELS}
+                        value={value.plans.model}
+                        onChange={(model) => model && onChange({ ...value, plans: { ...value.plans, model } })}
+                    />
+                    <ChoiceRow
+                        label="Plan effort"
+                        choices={REVIEWER_EFFORTS}
+                        value={value.plans.effort}
+                        onChange={(effort) => effort && onChange({ ...value, plans: { ...value.plans, effort } })}
+                    />
+                </>
+            )}
         </>
     );
 }

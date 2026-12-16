@@ -6165,6 +6165,42 @@ button.rail-strip-item {
     margin-top: 6px;
 }
 
+/* The AI and plan review settings, folded to a one-line summary of the current choice. */
+.start-advanced {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.start-advanced > summary {
+    cursor: pointer;
+    padding-block: 4px;
+}
+
+.start-advanced[open] > summary {
+    margin-bottom: 4px;
+}
+
+/* Start stays in view at the card's foot however long the settings above it run. */
+.start-review-actions {
+    position: sticky;
+    bottom: 0;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+    margin-inline: -16px;
+    margin-bottom: -16px;
+    padding: 8px 16px 16px;
+    border-radius: 0 0 12px 12px;
+    background: var(--paper);
+}
+
+.start-review-actions p {
+    margin: 0;
+}
+
 .progress-list {
     display: flex;
     flex-wrap: wrap;

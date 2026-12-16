@@ -202,7 +202,8 @@ describe('the walkthrough while it builds', () => {
                     { chapter: 'why', title: 'Retries ran forever' },
                     { chapter: 'how', title: 'A cap of two' }
                 ],
-                progress: { pictures: { drawn: 2, total: 4 }, review: '3 of 5 reviewers done' }
+                progress: { pictures: { drawn: 2, total: 4 }, review: '3 of 5 reviewers done' },
+                reviewers: { ...DEFAULT_PREFERENCES.reviewers, strength: 'standard', at: NOW }
             },
             slides: SLIDES.slice(0, 1)
         });
@@ -234,6 +235,10 @@ describe('the walkthrough while it builds', () => {
         };
         render(<App store={storeWith(reviewView({ preferences }))} />);
         const card = within(screen.getByRole('region', { name: 'Start the review' }));
+        expect(card.getByText(/^Advanced/).closest('summary')).toHaveTextContent(
+            'Advanced AI review thorough, opus at high effort · plan review standard, sonnet at high effort'
+        );
+        await userEvent.click(card.getByText('Advanced'));
         expect(card.getByRole('combobox', { name: /Strength/ })).toHaveValue('thorough');
         await userEvent.selectOptions(card.getByRole('combobox', { name: /Strength/ }), 'single');
         await userEvent.selectOptions(card.getByRole('combobox', { name: 'Effort' }), 'low');
@@ -253,6 +258,22 @@ describe('the walkthrough while it builds', () => {
                 }
             }
         ]);
+    });
+
+    it('says it waits for you before Start, with no loading bar, and hides model and effort for no review', async () => {
+        render(<App store={storeWith(reviewView())} />);
+        expect(screen.getByRole('button', { name: /Walkthrough/ })).toHaveTextContent('Waiting for you to start');
+        expect(screen.queryByRole('progressbar')).toBeNull();
+        const card = within(screen.getByRole('region', { name: 'Start the review' }));
+        expect(card.getByRole('button', { name: 'Start review' })).toBeInTheDocument();
+        await userEvent.click(card.getByText('Advanced'));
+        expect(card.getByRole('combobox', { name: 'Model' })).toBeInTheDocument();
+        await userEvent.selectOptions(card.getByRole('combobox', { name: /^Strength/ }), 'none');
+        expect(card.queryByRole('combobox', { name: 'Model' })).toBeNull();
+        expect(card.queryByRole('combobox', { name: 'Effort' })).toBeNull();
+        await userEvent.selectOptions(card.getByRole('combobox', { name: /Plan strength/ }), 'none');
+        expect(card.queryByRole('combobox', { name: 'Plan model' })).toBeNull();
+        expect(card.getByText(/^AI review none/)).toHaveTextContent('AI review none · plan review none');
     });
 
     it('hides the start card once the round has started its reviewers', () => {

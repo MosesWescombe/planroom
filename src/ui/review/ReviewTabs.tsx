@@ -90,7 +90,9 @@ export function ReviewTabs() {
                     stage === 'next-round'
                         ? `Round ${round.n} is starting`
                         : !round.publishedAt
-                          ? `Agent is building · ${plural(drafted, 'slide')}`
+                          ? round.reviewers
+                              ? `Agent is building · ${plural(drafted, 'slide')}`
+                              : 'Waiting for you to start'
                           : !round.tradeoffsAt && round.impact?.sentAt
                             ? 'Agent is writing Trade-offs'
                             : round.walkthrough
