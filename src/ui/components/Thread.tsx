@@ -1,8 +1,8 @@
 import { memo, useEffect, useState } from 'react';
-import type { ThreadRecord } from '../../shared/records';
 import { useAgentReachable } from '../agentStatus';
 import { BlockView } from '../blocks/Block';
 import { useAnchorState } from '../comments/anchorStatus';
+import { INTENT_TITLES } from '../comments/composer';
 import { useCanSend } from '../connection';
 import { plural, relativeTime } from '../format';
 import { useNow } from '../hooks';
@@ -28,12 +28,6 @@ export function AgentDots() {
         </span>
     );
 }
-
-const INTENT: Record<NonNullable<ThreadRecord['intent']>, string> = {
-    question: 'Question',
-    change: 'Change this',
-    wrong: "It's wrong"
-};
 
 /** The key a reply to thread `id` is kept under until it is sent. */
 export function replyDraftKey(id: string): string {
@@ -109,7 +103,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
                     )}
                     {thread.anchor.lines?.text && <p className="thread-quote is-code">{thread.anchor.lines.text}</p>}
                     <div className="thread-meta">
-                        {thread.intent && <span className="chip">{INTENT[thread.intent]}</span>}
+                        {thread.intent && <span className="chip">{INTENT_TITLES[thread.intent]}</span>}
                         {anchorState === 'detached' && (
                             <span className="chip chip-attention">Detached · the quoted text is gone</span>
                         )}

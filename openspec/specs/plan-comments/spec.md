@@ -9,8 +9,9 @@ anchors that stay attached while the content around them changes.
 ### Requirement: Any selected text can be commented on
 
 Selecting text anywhere on the page, including prose, table cells, list items, diagram labels, question cards and the
-rendered proposal, SHALL show a toolbar offering Comment, Ask to change and Wrong, also reachable with the `C` key. The
-composer SHALL carry the chosen intent, and sending SHALL notify the agent with the comment, its intent and its anchor.
+rendered proposal, SHALL show a toolbar offering Question, Change this and It's wrong, with `C` opening a Question.
+Those three names SHALL be the comment types' only names: the composer, a thread's type and every button that opens a
+comment of one type SHALL use them. The composer SHALL open with the type the toolbar button named, and sending SHALL notify the agent with the comment, its intent and its anchor.
 The anchor SHALL be on the nearest commentable element around the whole selection, so a selection across two passages
 is on what holds them both, and text outside any card, such as a heading or a file name, SHALL be a comment on the tab
 it is on (`tab:<name>`) quoting what was selected, filed with that tab's phase. The side panel, the lists of comments

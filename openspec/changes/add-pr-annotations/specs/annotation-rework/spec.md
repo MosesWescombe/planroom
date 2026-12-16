@@ -8,7 +8,7 @@ Defines live rework: how the author pushes back on a change, how the agent rewor
 
 ### Requirement: The author can push back and the agent reworks the code
 
-The author SHALL be able to push back on a comment's card, on lines in a card's code, on a whole file listed with no comment, or in a thread about the PR as a whole. The agent SHALL reply in the thread, rework the code when the ask is clear and ask first when it is not. The agent SHALL edit the files in the checkout the session started in.
+The author SHALL be able to push back on a comment's card, on lines in a card's code, on a whole file listed with no comment, or in a thread about the PR as a whole. Each way to push back SHALL be labelled Change this, the comment type it sends, as everywhere else on the page, and the side panel SHALL file these threads under On the code. The agent SHALL reply in the thread, rework the code when the ask is clear and ask first when it is not. The agent SHALL edit the files in the checkout the session started in.
 
 #### Scenario: Push back on lines
 

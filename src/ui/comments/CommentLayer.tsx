@@ -13,14 +13,11 @@ import { useStore } from '../store';
 import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { type AnchorState, setAnchorStates } from './anchorStatus';
-import { closeComposer, composerDraftKey, openComposer, useComposition } from './composer';
+import { closeComposer, composerDraftKey, INTENT_TITLES, openComposer, useComposition } from './composer';
 import { captureSelection, locateAnchor, place, rangeFromOffsets, type SelectionAnchor } from './selection';
 
-const INTENTS: { intent: CommentIntent; toolbar: string; composer: string }[] = [
-    { intent: 'question', toolbar: 'Comment', composer: 'Question' },
-    { intent: 'change', toolbar: 'Ask to change', composer: 'Change this' },
-    { intent: 'wrong', toolbar: 'Wrong', composer: "It's wrong" }
-];
+/** The comment types in the order the toolbar and the comment box offer them. */
+const INTENTS: readonly CommentIntent[] = ['question', 'change', 'wrong'];
 
 /** Whether the browser has the CSS Custom Highlight API. */
 function supportsHighlights(): boolean {
@@ -172,14 +169,14 @@ function Composer() {
             <div role="radiogroup" aria-label="Comment type" className="chip-row">
                 {INTENTS.map((option) => (
                     <button
-                        key={option.intent}
+                        key={option}
                         type="button"
                         role="radio"
-                        aria-checked={intent === option.intent}
-                        className={`choice-chip small${intent === option.intent ? ' is-pressed' : ''}`}
-                        onClick={() => setIntent(option.intent)}
+                        aria-checked={intent === option}
+                        className={`choice-chip small${intent === option ? ' is-pressed' : ''}`}
+                        onClick={() => setIntent(option)}
                     >
-                        {option.composer}
+                        {INTENT_TITLES[option]}
                     </button>
                 ))}
             </div>
@@ -219,7 +216,7 @@ function Composer() {
 
 /**
  * Commenting on any text: a toolbar over any selection inside a commentable element
- * (Comment, Ask to change, Wrong, or the `C` key), the composer, and the highlights.
+ * (Question, Change this, It's wrong, or the `C` key for a question), the composer, and the highlights.
  */
 export function CommentLayer() {
     const readOnly = useReadOnly();
@@ -268,15 +265,15 @@ export function CommentLayer() {
                 >
                     {INTENTS.map((option, index) => (
                         <button
-                            key={option.intent}
+                            key={option}
                             type="button"
                             className={index === 0 ? 'is-first' : undefined}
                             // Keep the selection: a mousedown on a button would otherwise clear it.
                             onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => openComposer({ anchor: selection.anchor, intent: option.intent, at: selection.rect })}
+                            onClick={() => openComposer({ anchor: selection.anchor, intent: option, at: selection.rect })}
                         >
                             {index === 0 && <CommentIcon size={13} />}
-                            {option.toolbar}
+                            {INTENT_TITLES[option]}
                         </button>
                     ))}
                 </div>

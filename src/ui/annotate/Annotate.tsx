@@ -14,7 +14,7 @@ import {
     uncommentedFiles
 } from '../../shared/annotate';
 import { DENSITIES, describeCodeAnchor, hostOf } from '../../shared/review';
-import { commentOnWhole } from '../comments/composer';
+import { commentOnWhole, INTENT_TITLES } from '../comments/composer';
 import { FileTree, FOLD_OVER, treeOf } from '../components/FileTree';
 import { ChevronIcon } from '../components/icons';
 import { Rail } from '../components/Rail';
@@ -511,7 +511,7 @@ function UncommentedFiles({
                                             commentOnWhole(changedFileTarget(path), 'change', event.currentTarget)
                                         }
                                     >
-                                        Push back
+                                        {INTENT_TITLES.change}
                                     </button>
                                 )}
                             </span>
@@ -585,7 +585,7 @@ export function Annotate() {
                                 className="button-link small"
                                 onClick={(event) => commentOnWhole(PULL_REQUEST_TARGET, 'change', event.currentTarget)}
                             >
-                                Push back on the whole pull request
+                                {INTENT_TITLES.change}: the whole pull request
                             </button>
                         )}
                     </header>

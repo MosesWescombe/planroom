@@ -1172,7 +1172,7 @@ describe('reading and commenting', () => {
         selection.addRange(defined(rangeFromOffsets(note, 14, 29)));
         fireEvent(document, new Event('selectionchange'));
         const toolbar = await screen.findByRole('toolbar', { name: 'Selection actions' });
-        await userEvent.click(within(toolbar).getByRole('button', { name: 'Comment' }));
+        await userEvent.click(within(toolbar).getByRole('button', { name: 'Question' }));
         const composer = within(screen.getByRole('dialog', { name: 'Comment' }));
         typeInto(composer.getByRole('textbox', { name: 'Comment' }), 'Which limit?');
         await userEvent.click(composer.getByRole('button', { name: 'Send' }));
@@ -1197,7 +1197,7 @@ describe('reading and commenting', () => {
         selection.addRange(defined(rangeFromOffsets(where, 0, 11)));
         fireEvent(document, new Event('selectionchange'));
         const toolbar = await screen.findByRole('toolbar', { name: 'Selection actions' });
-        await userEvent.click(within(toolbar).getByRole('button', { name: 'Comment' }));
+        await userEvent.click(within(toolbar).getByRole('button', { name: 'Question' }));
         const composer = within(screen.getByRole('dialog', { name: 'Comment' }));
         typeInto(composer.getByRole('textbox', { name: 'Comment' }), 'Why this file?');
         await userEvent.click(composer.getByRole('button', { name: 'Send' }));

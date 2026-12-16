@@ -168,7 +168,13 @@ describe('commenting on any selected text', () => {
         select(screen.getByText('support can raise one key'), 'support can raise one key');
         fireEvent(document, new Event('selectionchange'));
         const toolbar = await screen.findByRole('toolbar', { name: 'Selection actions' });
-        fireEvent.click(within(toolbar).getByRole('button', { name: 'Ask to change' }));
+        // One set of names: the toolbar's button names the type the comment box opens with.
+        expect(
+            within(toolbar)
+                .getAllByRole('button')
+                .map((button) => button.textContent)
+        ).toEqual(['Question', 'Change this', "It's wrong"]);
+        fireEvent.click(within(toolbar).getByRole('button', { name: 'Change this' }));
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         expect(within(composer).getByRole('radio', { name: 'Change this' })).toHaveAttribute('aria-checked', 'true');
         const user = userEvent.setup();
@@ -215,7 +221,7 @@ describe('commenting on any selected text', () => {
         });
         fireEvent(document, new Event('selectionchange'));
         const toolbar = await screen.findByRole('toolbar', { name: 'Selection actions' });
-        fireEvent.click(within(toolbar).getByRole('button', { name: 'Comment' }));
+        fireEvent.click(within(toolbar).getByRole('button', { name: 'Question' }));
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         expect(within(composer).getByText('stress-testing this change')).toBeInTheDocument();
         act(() => closeComposer());

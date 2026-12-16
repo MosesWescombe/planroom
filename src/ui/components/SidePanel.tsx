@@ -270,11 +270,11 @@ const Comments = memo(function Comments() {
             }))
             .filter((group) => group.open.length + group.resolved.length > 0);
     }, deepEqual);
-    // An annotation's comments are pushback on its comments and code, filed as the review's.
+    // An annotation's comments are on its comments and code, filed as the review's.
     const annotate = useSelector((view) => view.kind === 'annotate');
-    const pushback = (scope: ThreadScope) => annotate && scope === 'review';
-    const titleOf = (scope: ThreadScope) => (pushback(scope) ? 'Pushback' : SCOPE_TITLES[scope]);
-    const dialogTitleOf = (scope: ThreadScope) => (pushback(scope) ? 'Pushback' : DIALOG_TITLES[scope]);
+    const onCode = (scope: ThreadScope) => annotate && scope === 'review';
+    const titleOf = (scope: ThreadScope) => (onCode(scope) ? 'On the code' : SCOPE_TITLES[scope]);
+    const dialogTitleOf = (scope: ThreadScope) => (onCode(scope) ? 'Comment on the code' : DIALOG_TITLES[scope]);
     if (groups.length === 0) {
         return (
             <p className="empty">No comments yet. Select any text on the page to comment on it, or press C with text selected.</p>

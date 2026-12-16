@@ -12,6 +12,16 @@ export interface Composition {
     label?: string;
 }
 
+/**
+ * What each comment type is called, the same on the selection toolbar, in the comment box, on a thread and on every
+ * button that opens a comment of that type, such as an annotation's Change this.
+ */
+export const INTENT_TITLES: Record<CommentIntent, string> = {
+    question: 'Question',
+    change: 'Change this',
+    wrong: "It's wrong"
+};
+
 let current: Composition | undefined;
 /** Where focus was when the composer opened, to give it back when the composer closes. */
 let returnTo: HTMLElement | undefined;

@@ -281,7 +281,7 @@ describe('opinions, suggestions and pushback', () => {
     it('pushes back on a whole file with no comment', async () => {
         renderAnnotate({ annotations: [annotation('a1', 'why', 2)] });
         const files = screen.getByRole('region', { name: 'Files with no comment' });
-        await userEvent.click(within(files).getAllByRole('button', { name: 'Push back' })[0]!);
+        await userEvent.click(within(files).getAllByRole('button', { name: 'Change this' })[0]!);
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         act(() => editorOf(within(composer).getByRole('textbox')).dispatch({ changes: { from: 0, insert: 'Undo this file' } }));
         await userEvent.click(within(composer).getByRole('button', { name: 'Send' }));
@@ -290,12 +290,12 @@ describe('opinions, suggestions and pushback', () => {
         ]);
     });
 
-    it('files pushback under Pushback in the side panel, and titles its thread so', async () => {
+    it('files pushback under On the code in the side panel, and titles its thread so', async () => {
         renderAnnotate({ annotations: [annotation('a1', 'why', 2)], threads: [commentThread('C-1', 'annotation:a1')] });
         await userEvent.click(screen.getByRole('tab', { name: /Comments/ }));
-        const pushback = screen.getByRole('region', { name: 'Pushback' });
+        const pushback = screen.getByRole('region', { name: 'On the code' });
         await userEvent.click(within(pushback).getByRole('button', { name: /Please change/ }));
-        expect(screen.getByRole('dialog', { name: 'Pushback' })).toBeInTheDocument();
+        expect(screen.getByRole('dialog', { name: 'Comment on the code' })).toBeInTheDocument();
     });
 
     it('offers no pushback or rework while rework is off, and says why', () => {
@@ -304,7 +304,7 @@ describe('opinions, suggestions and pushback', () => {
             annotations: [annotation('a1', 'why', 2, { opinion: 'This log could go.' })]
         });
         expect(screen.getByText('Rework is off')).toBeInTheDocument();
-        expect(screen.queryByRole('button', { name: 'Push back' })).not.toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Change this' })).not.toBeInTheDocument();
         expect(screen.queryByRole('button', { name: 'Commit and push' })).not.toBeInTheDocument();
     });
 });
