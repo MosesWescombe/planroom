@@ -1,5 +1,6 @@
 import { memo, useRef } from 'react';
 import { orderedSections } from '../../shared/derive';
+import { undoAction } from '../../shared/revisions';
 import { BlockView } from '../blocks/Block';
 import { relativeTime } from '../format';
 import { useNow } from '../hooks';
@@ -53,32 +54,49 @@ function ReviewTick({ sectionId, number }: { sectionId: string; number: number }
 }
 
 /**
- * "Undo edit" beside the "changed by agent" marker, for the agent's latest change to
- * this section, disabled with the reason when it cannot be undone. Every edit, the
- * first draft included, can also be undone from the history.
+ * "Undo edit" beside the "changed by agent" marker, for the agent's latest change to this section, disabled with the
+ * reason when it cannot be undone. Once undone the section says so and offers Redo, which undoes the undo; undoing
+ * that redo is "Undo edit" again. Every edit, the first draft included, can also be undone from the history.
  */
 function UndoEdit({ sectionId }: { sectionId: string }) {
     const info = useSelector((view) => {
         const section = view.sections[sectionId];
-        if (!section || section.reviewed || section.unreviewedBy !== 'agent') return undefined;
+        if (!section || section.reviewed) return undefined;
         const latest = latestTouching(view.revisions, section);
-        if (!latest || latest.undone || latest.undoOf !== undefined) return undefined;
-        return { n: latest.n, summary: latest.summary, reason: undoReason(view.revisions, latest.n, view.sections) };
+        if (!latest || latest.undone) return undefined;
+        const { action, original } = undoAction(view.revisions, latest.n);
+        // The agent's own edit offers undo only while it is what unticked the section.
+        if (latest.undoOf === undefined && section.unreviewedBy !== 'agent') return undefined;
+        return {
+            n: latest.n,
+            action,
+            original,
+            summary: view.revisions.find((meta) => meta.n === original)?.summary ?? latest.summary,
+            reason: undoReason(view.revisions, latest.n, view.sections)
+        };
     }, deepEqual);
     const { send } = useActions();
     const readOnly = useReadOnly();
     const [busy, track] = useBusy();
     if (!info || readOnly) return null;
-    return (
+    const redo = info.action === 'redo';
+    const button = (
         <button
             type="button"
             className="button-link small"
             disabled={busy || info.reason !== undefined}
-            title={info.reason ?? `Undo v${info.n}: ${info.summary}`}
+            title={info.reason ?? `${redo ? 'Redo' : 'Undo'} v${info.original}: ${info.summary}`}
             onClick={() => quietly(track(send({ type: 'edit.undo', revision: info.n })))}
         >
-            Undo edit{info.reason ? ` (${info.reason})` : ''}
+            {redo ? 'Redo' : 'Undo edit'}
+            {info.reason ? ` (${info.reason})` : ''}
         </button>
+    );
+    if (!redo) return button;
+    return (
+        <span className="undone-note small">
+            <span className="muted">Undone ·</span> {button}
+        </span>
     );
 }
 

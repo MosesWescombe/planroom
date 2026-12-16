@@ -1,6 +1,6 @@
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { Revision } from '../../shared/revisions';
 import { revisionMeta } from '../../shared/revisions';
 import { blockRecord, commentThread, NOW, questionRecord, sectionRecord } from '../../test/fixtures';
@@ -126,6 +126,40 @@ describe('the write-up', () => {
         expect(within(strip).getByRole('link', { name: '§1 Limits by plan, reviewed' })).toBeInTheDocument();
     });
 
+    it('contents: the entry for the section being read is marked current as the page scrolls', () => {
+        const observers: FakeObserver[] = [];
+        /** Records what it observes and lets the test say which elements cross the top band. */
+        class FakeObserver {
+            readonly targets: Element[] = [];
+            constructor(readonly callback: (entries: { target: Element; isIntersecting: boolean }[]) => void) {
+                observers.push(this);
+            }
+            observe(target: Element) {
+                this.targets.push(target);
+            }
+            disconnect() {}
+        }
+        vi.stubGlobal('IntersectionObserver', FakeObserver);
+        const view = writeupView();
+        view.sections.s5 = sectionRecord('s5', 2, [], { title: 'Rollout' });
+        renderWith(storeWith(view), <Writeup />, 'writeup');
+        const contents = screen.getByRole('navigation', { name: 'Contents' });
+        const entry = (name: RegExp) => within(contents).getByRole('link', { name });
+        expect(entry(/Limits by plan/)).not.toHaveAttribute('aria-current');
+        const spy = defined(observers.find((observer) => observer.targets.some((target) => target.id === 'section-s5')));
+        const cross = (id: string, isIntersecting: boolean) =>
+            act(() => spy.callback([{ target: instance(document.getElementById(id), HTMLElement), isIntersecting }]));
+        cross('section-s4', true);
+        expect(entry(/Limits by plan/)).toHaveAttribute('aria-current', 'true');
+        cross('section-s5', true);
+        expect(entry(/Limits by plan/)).toHaveAttribute('aria-current', 'true');
+        cross('section-s4', false);
+        expect(entry(/Rollout/)).toHaveAttribute('aria-current', 'true');
+        expect(entry(/Limits by plan/)).not.toHaveAttribute('aria-current');
+        cross('section-s5', false);
+        expect(entry(/Rollout/)).toHaveAttribute('aria-current', 'true');
+    });
+
     it('ticking the review box tells the agent', async () => {
         renderWith(storeWith(writeupView()), <Writeup />, 'writeup');
         await userEvent.setup().click(screen.getByRole('checkbox', { name: '§1 reviewed' }));
@@ -136,6 +170,47 @@ describe('the write-up', () => {
         renderWith(storeWith(writeupView({ unreviewedBy: 'agent', revisionCount: 2 })), <Writeup />, 'writeup');
         await userEvent.setup().click(screen.getByRole('button', { name: /Undo edit/ }));
         await waitFor(() => expect(posted).toEqual([{ type: 'edit.undo', revision: 2 }]));
+    });
+
+    it('undone edit: the section offers Redo, which undoes the undo, and the history names it a redo', async () => {
+        const undone: Revision[] = [
+            ...revisions.slice(0, 2),
+            {
+                n: 3,
+                at: NOW,
+                summary: 'Undid revision 2: Raised Enterprise',
+                undoOf: 2,
+                changes: [
+                    {
+                        kind: 'block',
+                        id: 's4-bar',
+                        before: blockContent('s4-bar', bar(9000)),
+                        after: blockContent('s4-bar', bar(6000))
+                    }
+                ]
+            }
+        ];
+        const view = writeupView({ unreviewedBy: 'agent' });
+        view.revisions = revisionMeta(undone);
+        renderWith(storeWith(view), <Writeup />, 'writeup');
+        const section = instance(document.getElementById('section-s4'), HTMLElement);
+        expect(section).toHaveTextContent('Undone · Redo');
+        expect(within(section).queryByRole('button', { name: /Undo edit/ })).toBeNull();
+        const user = userEvent.setup();
+        await user.click(within(section).getByRole('button', { name: 'Redo' }));
+        await waitFor(() => expect(posted).toEqual([{ type: 'edit.undo', revision: 3 }]));
+        await user.click(screen.getByRole('button', { name: /History/ }));
+        const dialog = screen.getByRole('dialog', { name: 'Write-up history' });
+        const undo = instance(
+            within(dialog)
+                .getByText(/^v3 · /)
+                .closest('li'),
+            HTMLLIElement
+        );
+        expect(undo).toHaveTextContent('undoes v2');
+        expect(within(undo).getByRole('button', { name: 'Redo' })).toBeEnabled();
+        const edit = instance(within(dialog).getByText('v2 · Raised Enterprise').closest('li'), HTMLLIElement);
+        expect(within(edit).getByRole('button', { name: 'Undo edit' })).toBeDisabled();
     });
 
     it('superseded edit: in the history, undo of the first of two edits to §1 is disabled with the reason', async () => {

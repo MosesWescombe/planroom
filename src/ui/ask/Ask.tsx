@@ -1,44 +1,57 @@
 import { useState } from 'react';
-import { phase1Gate } from '../../shared/derive';
 import { isInfo } from '../../shared/questions';
+import { plural } from '../format';
+import { DisabledReason, UnsavableDrafts, useGateDrafts, withDrafts } from '../interrogate/Gate';
 import { QuestionGroups, QuestionsPage } from '../interrogate/Interrogate';
 import { useReadOnly } from '../readOnly';
-import { deepEqual, useSelector } from '../store';
+import { useSelector } from '../store';
 import { quietly, useActions, useBusy } from '../ui';
 
 /**
- * An ask's one control, floating at the bottom right: send the answers to the agent, which ends the ask. With questions
- * still unanswered it asks first. Hidden once the answers are sent.
+ * An ask's one control, docked at the foot of the question column: send the answers to the agent, which ends the ask.
+ * It saves the drafts typed into open questions first, as each card's "Save answer" would, so a picked but unsaved
+ * answer is sent too. With questions still unanswered after that it asks first. Hidden once the answers are sent.
  */
 function SendAnswers() {
-    const gate = useSelector(
-        (view) => ({
-            asked: Object.values(view.questions).some((question) => !isInfo(question)),
-            open: phase1Gate(view).unresolved.length
-        }),
-        deepEqual
-    );
+    const asked = useSelector((view) => Object.values(view.questions).some((question) => !isInfo(question)));
+    const drafts = useGateDrafts();
     const readOnly = useReadOnly();
     const { send } = useActions();
     const [confirming, setConfirming] = useState(false);
     const [pitchCard, setPitchCard] = useState(false);
     const [busy, track] = useBusy();
     if (readOnly) return null;
-    const sendAnswers = () => quietly(track(send({ type: 'ask.done', pitchCard })).then(() => setConfirming(false)));
+    const saving = drafts.savable.length;
+    const open = drafts.unresolved - saving;
+    const reason = asked ? undefined : 'The agent has not asked anything yet';
+    const sendAnswers = () =>
+        quietly(
+            track(
+                (async () => {
+                    await drafts.saveAll();
+                    await send({ type: 'ask.done', pitchCard });
+                })()
+            ).then(() => setConfirming(false))
+        );
     const tick = (
         <label className="check-row small">
             <input type="checkbox" checked={pitchCard} onChange={(event) => setPitchCard(event.target.checked)} />
             Also make a pitch card
         </label>
     );
+    const note = <UnsavableDrafts drafts={drafts.unsavable} />;
     if (confirming) {
         return (
             <div className="phase-gate is-confirming">
-                <span className="small">
-                    Send your answers with {gate.open} question{gate.open === 1 ? '' : 's'} unanswered?
-                </span>
-                {tick}
-                <div className="row">
+                <div className="phase-gate-text">
+                    <span className="small">
+                        {saving ? `Save ${plural(saving, 'draft')} and send` : 'Send'} your answers with{' '}
+                        {plural(open, 'question')} unanswered?
+                    </span>
+                    {note}
+                </div>
+                <div className="phase-gate-actions">
+                    {tick}
                     <button type="button" className="button-text" onClick={() => setConfirming(false)}>
                         Cancel
                     </button>
@@ -51,16 +64,20 @@ function SendAnswers() {
     }
     return (
         <div className="phase-gate">
-            {tick}
-            <button
-                type="button"
-                className="button-primary"
-                disabled={!gate.asked || busy}
-                title={gate.asked ? undefined : 'The agent has not asked anything yet'}
-                onClick={() => (gate.open ? setConfirming(true) : sendAnswers())}
-            >
-                Send answers to the agent
-            </button>
+            <div className="phase-gate-text">{note}</div>
+            <div className="phase-gate-actions">
+                {tick}
+                <DisabledReason id="send-answers-reason" reason={reason} />
+                <button
+                    type="button"
+                    className="button-primary"
+                    disabled={reason !== undefined || busy}
+                    aria-describedby={reason ? 'send-answers-reason' : undefined}
+                    onClick={() => (open > 0 ? setConfirming(true) : sendAnswers())}
+                >
+                    {withDrafts(saving, 'send answers')}
+                </button>
+            </div>
         </div>
     );
 }

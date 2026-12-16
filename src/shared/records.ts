@@ -207,6 +207,8 @@ export const phaseState = z.object({
     proposalReadyAt: z.string().nullable(),
     proposalUnlocked: z.boolean(),
     acceptedAt: z.string().nullable(),
+    /** When the user requested changes to the proposal; cleared by the next validation, which accepting waits for. */
+    changesRequestedAt: z.string().optional(),
     /** Set when the user ended the agent session: `cancelled` before the proposal validated, `finished` after. */
     ended: z.object({ how: z.enum(['cancelled', 'finished']), at: z.string() }).optional()
 });

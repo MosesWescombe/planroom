@@ -25,6 +25,29 @@ export const RESOLVED: ReadonlySet<QuestionStatus> = new Set(['answered', 'close
 const BLOCKING: ReadonlySet<QuestionStatus> = new Set(['needs-review', 'conflict', 'streaming']);
 
 /**
+ * A question's status in the words its card's badge uses: "Needs review", not `needs-review`. An open assumption reads
+ * as unconfirmed.
+ */
+export function statusLabel(question: Pick<QuestionRecord, 'status' | 'input'>): string {
+    switch (question.status) {
+        case 'answered':
+            return 'Answered';
+        case 'needs-review':
+            return 'Needs review';
+        case 'conflict':
+            return 'Needs a look';
+        case 'closed':
+            return 'Closed';
+        case 'merged':
+            return 'Merged';
+        case 'streaming':
+            return 'Being written';
+        default:
+            return question.input === 'assumption' ? 'Unconfirmed' : 'Open';
+    }
+}
+
+/**
  * The agent-owned fields compared to decide whether an upsert changed what the user answered. `topic` only labels the
  * decision, so it is compared on its own.
  */
@@ -505,7 +528,11 @@ export function outstandingItems(state: PlanState): Outstanding[] {
         });
     }
     for (const question of phase1Gate(state, state.phases.phase1.direction).unresolved) {
-        items.push({ kind: 'question', ref: question.id, label: `${question.id} ${question.status}: ${question.title}` });
+        items.push({
+            kind: 'question',
+            ref: question.id,
+            label: `${question.id} ${statusLabel(question).toLowerCase()}: ${question.title}`
+        });
     }
     return items;
 }
@@ -551,11 +578,23 @@ export interface AcceptGate {
 }
 
 /**
+ * Whether the user requested changes that no validation has followed yet: the agent is revising the proposal, so what
+ * is on screen may not be what would be accepted.
+ */
+export function isRevising(state: Pick<SessionState, 'phases'>): boolean {
+    return state.phases.changesRequestedAt !== undefined && !state.phases.acceptedAt;
+}
+
+/**
  * "Accept proposal" needs the submitted change to have passed validation, a passing latest validation and no open
- * comment on the proposal. A new submission relocks it: the last validation was of the previous change.
+ * comment on the proposal. A new submission relocks it: the last validation was of the previous change. Requesting
+ * changes holds it until the next validation, of the revised change.
  */
 export function acceptGate(state: PlanState): AcceptGate {
     if (state.phases.acceptedAt) return { canAccept: false, reason: 'Already accepted' };
+    if (isRevising(state)) {
+        return { canAccept: false, reason: 'The agent is revising the proposal. You can accept once it validates again.' };
+    }
     if (!state.validation?.passed) return { canAccept: false, reason: 'The latest validation did not pass' };
     if (!state.phases.proposalUnlocked) return { canAccept: false, reason: 'The agent is still writing the proposal' };
     const open = openComments(state, ['proposal']).length;

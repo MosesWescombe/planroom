@@ -1,6 +1,6 @@
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { z } from 'zod';
-import { type Answer, answer, type QuestionRecord } from '../../shared/questions';
+import { type Answer, answer, answerProblem, type QuestionRecord } from '../../shared/questions';
 import { readJson, writeJson } from '../local';
 
 /**
@@ -58,16 +58,99 @@ export function lengthProblem(draft: AnswerDraft): string | null {
     return `the ${issue.path[0] === 'note' ? 'note' : 'answer'} is over the ${issue.maximum}-character limit`;
 }
 
+/**
+ * Who hears that a draft changed (the observer pattern): a gate that counts the drafts it would save, and a card whose
+ * draft was saved for it by a gate. `external` is true when the change did not come from the card's own input.
+ */
+type DraftListener = (key: string, external: boolean) => void;
+const listeners = new Set<DraftListener>();
+let version = 0;
+
+/** Hear every draft change, until the returned function is called. */
+export function subscribeDrafts(listener: DraftListener): () => void {
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+}
+
+/** A number that changes whenever any draft does, for `useSyncExternalStore`. */
+export function draftsVersion(): number {
+    return version;
+}
+
+/** Tell every listener that the draft under `key` changed. */
+function notify(key: string, external: boolean): void {
+    version += 1;
+    for (const listener of listeners) listener(key, external);
+}
+
+/** Forget a question's draft from outside its card, once a gate saved it; the card, if shown, empties its own copy. */
+export function forgetDraft(scope: string, questionId: string): void {
+    const key = draftKey(scope, questionId);
+    writeJson(key, undefined);
+    notify(key, true);
+}
+
 /** A question's local draft, written through to localStorage so it survives a reload. */
 export function useDraft(scope: string, questionId: string): [AnswerDraft, (next: AnswerDraft) => void, () => void] {
     const [draft, setDraftState] = useState<AnswerDraft>(() => loadDraft(scope, questionId));
     const setDraft = useCallback(
         (next: AnswerDraft) => {
             setDraftState(next);
-            writeJson(draftKey(scope, questionId), hasContent(next) || next.editing ? next : undefined);
+            const key = draftKey(scope, questionId);
+            writeJson(key, hasContent(next) || next.editing ? next : undefined);
+            notify(key, false);
         },
+        [scope, questionId]
+    );
+    // A gate that saved this draft forgets it in storage; the card follows.
+    useEffect(
+        () =>
+            subscribeDrafts((key, external) => {
+                if (external && key === draftKey(scope, questionId)) setDraftState(loadDraft(scope, questionId));
+            }),
         [scope, questionId]
     );
     const clear = useCallback(() => setDraft({}), [setDraft]);
     return [draft, setDraft, clear];
+}
+
+/** Statuses whose card shows its inputs, so a draft typed there can be saved. */
+const ANSWERABLE: ReadonlySet<QuestionRecord['status']> = new Set(['open', 'needs-review']);
+
+/** A draft a gate can save for the user: the question and the answer its card's "Save answer" would send. */
+export interface SavableDraft {
+    question: QuestionRecord;
+    answer: Answer;
+}
+
+/** A draft a gate cannot save, and why in words, so it is reported rather than dropped. */
+export interface UnsavableDraft {
+    question: QuestionRecord;
+    problem: string;
+}
+
+/**
+ * The drafts typed into `questions` but not saved, split into those a gate can save as the card would and those it
+ * cannot: too long, not yet a whole answer, or the directions pick, which changes the stage and so is saved only from
+ * its own card. Questions whose card shows no inputs (being written, in conflict, resolved) are skipped.
+ */
+export function pendingDrafts(
+    scope: string,
+    questions: readonly QuestionRecord[]
+): { savable: SavableDraft[]; unsavable: UnsavableDraft[] } {
+    const savable: SavableDraft[] = [];
+    const unsavable: UnsavableDraft[] = [];
+    for (const question of questions) {
+        if (!ANSWERABLE.has(question.status)) continue;
+        const draft = withoutRemovedPicks(question, loadDraft(scope, question.id));
+        if (!hasContent(draft)) continue;
+        const value = toAnswer(draft);
+        const problem =
+            question.input === 'directions'
+                ? 'save it on its card to investigate those directions'
+                : (lengthProblem(draft) ?? answerProblem(question, value));
+        if (problem === null) savable.push({ question, answer: value });
+        else unsavable.push({ question, problem });
+    }
+    return { savable, unsavable };
 }

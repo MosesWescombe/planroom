@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AGREED, NOW, phasesWith, questionRecord } from '../../test/fixtures';
 import { editorText, instance, makeView, posted, renderWith, storeWith, typeInto } from '../../test/harness';
 import { App } from '../App';
@@ -89,6 +89,46 @@ describe('question cards', () => {
         fireEvent.click(within(card('Q-2')).getByRole('button', { name: /Option B/ }));
         expect(within(card('Q-2')).getAllByRole('button', { pressed: true })).toHaveLength(2);
         expect(within(card('Q-3')).getByLabelText('Your answer')).toHaveAttribute('role', 'textbox');
+    });
+
+    it('chips: "Pick one" or "Pick any" shows, and the recommended chip says so even when pressed', () => {
+        const questions = [questionRecord('Q-1', 'open', { input: 'chips' }), questionRecord('Q-2', 'open', { input: 'multi' })];
+        renderWith(
+            storeWith(makeView({ questions })),
+            <>
+                <QuestionCard id="Q-1" />
+                <QuestionCard id="Q-2" />
+            </>
+        );
+        expect(within(card('Q-1')).getByRole('group', { name: 'Pick one' })).toBeInTheDocument();
+        expect(within(card('Q-2')).getByRole('group', { name: 'Pick any' })).toBeInTheDocument();
+        const recommended = within(card('Q-2')).getByRole('button', { name: /Option A/ });
+        expect(within(recommended).getByText('Recommended')).toBeVisible();
+        fireEvent.click(recommended);
+        expect(recommended).toHaveAttribute('aria-pressed', 'true');
+        expect(within(recommended).getByText('Recommended')).toBeVisible();
+    });
+
+    it('multi options with a description or trade-off become option cards with checkboxes that show both', async () => {
+        const question = questionRecord('Q-2', 'open', {
+            input: 'multi',
+            options: [
+                { id: 'a', label: 'Per key', detail: 'Each API key has its own bucket.', recommended: true },
+                { id: 'b', label: 'Per org', tradeoff: 'One noisy key starves the rest.' }
+            ]
+        });
+        renderWith(storeWith(makeView({ questions: [question] })), <QuestionCard id="Q-2" />);
+        const group = within(card('Q-2')).getByRole('group', { name: 'Pick any' });
+        expect(group).toHaveTextContent('Each API key has its own bucket.');
+        expect(group).toHaveTextContent('Trade-off: One noisy key starves the rest.');
+        expect(within(group).getByRole('checkbox', { name: /Per key/ })).toHaveAccessibleName(/Agent recommends/);
+        const user = userEvent.setup();
+        await user.click(within(group).getByRole('checkbox', { name: /Per key/ }));
+        await user.click(within(group).getByRole('checkbox', { name: /Per org/ }));
+        await user.click(screen.getByRole('button', { name: 'Save answer' }));
+        await waitFor(() =>
+            expect(posted).toEqual([{ type: 'answer.submit', questionId: 'Q-2', version: 1, answer: { choices: ['a', 'b'] } }])
+        );
     });
 
     it('save: posts the answer with its note, and the card shows as answered', async () => {
@@ -340,6 +380,25 @@ describe('question cards', () => {
         await waitFor(() => expect(posted).toEqual([{ type: 'conflict.resolve', questionId: 'Q-12', choice: 'change-other' }]));
     });
 
+    it('conflict box: an answer that ends its own sentence gets no second full stop', () => {
+        const questions = [
+            questionRecord('Q-3', 'answered', {
+                options: undefined,
+                input: 'freeform',
+                answer: { text: 'The gateway ignores it.', version: 1, at: NOW }
+            }),
+            questionRecord('Q-12', 'conflict', {
+                answer: { choice: 'b', version: 1, at: NOW },
+                conflict: { with: 'Q-3', reason: 'Both cannot hold' }
+            })
+        ];
+        renderWith(storeWith(makeView({ questions })), <QuestionCard id="Q-12" />);
+        const box = instance(card('Q-12').querySelector('.conflict-box'), HTMLElement);
+        expect(box.textContent).toBe(
+            'This contradicts Q-3, where you answered The gateway ignores it. Both cannot hold. Which should win?'
+        );
+    });
+
     it('closed by agent: collapses to the reason with a Reopen action', async () => {
         renderWith(
             storeWith(
@@ -412,6 +471,26 @@ describe('the Interrogate phase', () => {
         expect(within(strip).getAllByRole('link')).toHaveLength(2);
     });
 
+    it('a suggested question is kept through a reload until sent, and Escape asks before discarding it', async () => {
+        const first = renderWith(storeWith(makeView({ questions: [questionRecord('Q-1')] })), <Interrogate />);
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'Add a question' }));
+        typeInto(screen.getByLabelText('Suggest a question for the agent'), 'Do internal keys count?');
+        first.unmount();
+        renderWith(storeWith(makeView({ questions: [questionRecord('Q-1')] })), <Interrogate />);
+        const box = screen.getByLabelText('Suggest a question for the agent');
+        expect(editorText(box)).toBe('Do internal keys count?');
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(screen.getByLabelText('Suggest a question for the agent')).toBeInTheDocument();
+        confirm.mockReturnValue(true);
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(screen.queryByLabelText('Suggest a question for the agent')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Add a question' })).toBeInTheDocument();
+        confirm.mockRestore();
+    });
+
     it('user suggests a question: sent to the agent and shown as pending', async () => {
         const store = storeWith(makeView({ questions: [questionRecord('Q-1')] }));
         renderWith(store, <Interrogate />);
@@ -463,9 +542,49 @@ describe('the Interrogate phase', () => {
         await waitFor(() => expect(posted).toEqual([{ type: 'phase.complete', path: 'assumptions' }]));
     });
 
-    it('nothing asked yet: Finish is disabled', () => {
+    it('nothing asked yet: Finish is disabled, saying why beside it', () => {
         renderWith(storeWith(makeView({ patch: AGREED })), <Interrogate />);
-        expect(screen.getByRole('button', { name: 'Finish phase 1' })).toBeDisabled();
+        const finish = screen.getByRole('button', { name: 'Finish phase 1' });
+        expect(finish).toBeDisabled();
+        expect(finish).toHaveAccessibleDescription('The agent has not asked anything yet');
+        expect(screen.getByText('The agent has not asked anything yet')).toBeVisible();
+    });
+
+    it('a picked but unsaved answer is saved on Finish, and no longer counts as unresolved', async () => {
+        const questions = [questionRecord('Q-1', 'answered'), questionRecord('Q-2')];
+        renderWith(storeWith(makeView({ questions, patch: AGREED })), <Interrogate />);
+        const user = userEvent.setup();
+        await user.click(within(card('Q-2')).getByRole('radio', { name: /Option A/ }));
+        await user.click(screen.getByRole('button', { name: 'Save 1 draft and finish' }));
+        await waitFor(() =>
+            expect(posted).toEqual([
+                { type: 'answer.submit', questionId: 'Q-2', version: 1, answer: { choice: 'a' } },
+                { type: 'phase.complete', path: 'finished' }
+            ])
+        );
+        expect(within(card('Q-2')).getByRole('radio', { name: /Option A/ })).not.toBeChecked();
+    });
+
+    it('a draft too long to save is reported by the gate and carried as unresolved, not dropped', async () => {
+        const questions = [questionRecord('Q-2'), questionRecord('Q-3', 'open', { input: 'freeform', options: undefined })];
+        renderWith(storeWith(makeView({ questions, patch: AGREED })), <Interrogate />);
+        const user = userEvent.setup();
+        await user.click(within(card('Q-2')).getByRole('radio', { name: /Option A/ }));
+        typeInto(within(card('Q-3')).getByLabelText('Your answer'), 'x'.repeat(5000));
+        const gate = instance(document.querySelector('.phase-gate'), HTMLElement);
+        expect(gate).toHaveTextContent('A draft is not saved, so it stays open: Q-3 (the answer is over the');
+        await user.click(screen.getByRole('button', { name: 'Save 1 draft and finish' }));
+        expect(
+            screen.getByText('Save 1 draft and carry 1 unresolved question into the write-up as assumptions?')
+        ).toBeInTheDocument();
+        await user.click(screen.getByRole('button', { name: 'Finish with assumptions' }));
+        await waitFor(() =>
+            expect(posted).toEqual([
+                { type: 'answer.submit', questionId: 'Q-2', version: 1, answer: { choice: 'a' } },
+                { type: 'phase.complete', path: 'assumptions' }
+            ])
+        );
+        expect(editorText(within(card('Q-3')).getByLabelText('Your answer'))).toHaveLength(5000);
     });
 
     it('agent working with 3 open questions: Finish shows it and interrupts through the assumptions confirm', async () => {
@@ -639,7 +758,7 @@ describe('phase 1 stages, assumptions and directions', () => {
         await user.click(screen.getByRole('checkbox', { name: 'Investigate this direction' }));
         const redis = within(card('Q-3')).getByRole('tab', { name: /Redis token bucket/ });
         expect(within(redis).getByText('(investigating)')).toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'Save answer' }));
+        await user.click(screen.getByRole('button', { name: 'Investigate 2 directions' }));
         await waitFor(() =>
             expect(posted).toEqual([
                 { type: 'answer.submit', questionId: 'Q-3', version: 1, answer: { choices: ['redis', 'gateway'] } }
@@ -647,10 +766,24 @@ describe('phase 1 stages, assumptions and directions', () => {
         );
     });
 
-    it('while aligning, the gate agrees the goals', async () => {
-        renderWith(storeWith(makeView({ questions: [questionRecord('Q-1')] })), <Interrogate />);
+    it('while aligning, the gate agrees the goals at once when nothing is open', async () => {
+        renderWith(storeWith(makeView({ questions: [questionRecord('Q-1', 'answered')] })), <Interrogate />);
         expect(screen.queryByRole('button', { name: 'Finish phase 1' })).toBeNull();
         await userEvent.setup().click(screen.getByRole('button', { name: 'Goals agreed - explore approaches' }));
+        await waitFor(() => expect(posted).toEqual([{ type: 'stage.advance', to: 'explore' }]));
+    });
+
+    it('while aligning with a question open, the gate asks before agreeing the goals', async () => {
+        renderWith(storeWith(makeView({ questions: [questionRecord('Q-1')] })), <Interrogate />);
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'Goals agreed - explore approaches' }));
+        expect(
+            screen.getByText('Agree the goals with 1 question still open? They stay open while the agent explores approaches.')
+        ).toBeInTheDocument();
+        expect(posted).toEqual([]);
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        await user.click(screen.getByRole('button', { name: 'Goals agreed - explore approaches' }));
+        await user.click(screen.getByRole('button', { name: 'Agree the goals' }));
         await waitFor(() => expect(posted).toEqual([{ type: 'stage.advance', to: 'explore' }]));
     });
 
@@ -699,13 +832,41 @@ describe('phase 1 stages, assumptions and directions', () => {
         expect(document.getElementById('q-Q-6')).toBeNull();
     });
 
+    it("a direction's tab and its overview card show its trade-off; the tab folds its supporting blocks away", async () => {
+        const blocks = [{ type: 'callout', config: { tone: 'note', title: 'Edge config', body: 'One plugin per route.' } }];
+        const view = makeView({
+            questions: [
+                questionRecord('Q-3', 'answered', {
+                    group: 'explore/approach',
+                    input: 'directions',
+                    options: [options[0]!, { ...options[1]!, blocks }],
+                    answer: { choices: ['gateway'], version: 1, at: NOW }
+                })
+            ],
+            patch: AGREED
+        });
+        renderWith(storeWith(view), <DirectionsTab />, 'directions');
+        expect(screen.getByRole('region', { name: 'Gateway plugin' })).toHaveTextContent('Trade-off: Ties us to the gateway');
+        const user = userEvent.setup();
+        await user.click(within(screen.getByRole('navigation', { name: 'Directions' })).getByRole('button', { name: /Gateway/ }));
+        const head = instance(document.querySelector('.page-head'), HTMLElement);
+        expect(head).toHaveTextContent('Trade-off: Ties us to the gateway');
+        const folded = instance(head.querySelector('details.direction-blocks'), HTMLDetailsElement);
+        expect(folded).not.toHaveAttribute('open');
+        expect(within(folded).getByText('Supporting detail (1)').tagName).toBe('SUMMARY');
+        expect(folded).toHaveTextContent('One plugin per route.');
+    });
+
     it('go ahead with a direction from its tab, carrying its unresolved questions after a confirm', async () => {
         const view = investigating(['redis', 'gateway'], [questionRecord('Q-5', 'open', { direction: 'redis' })]);
         renderWith(storeWith(view), <DirectionsTab />, 'directions');
         const user = userEvent.setup();
         const switcher = screen.getByRole('navigation', { name: 'Directions' });
         await user.click(within(switcher).getByRole('button', { name: /Redis token bucket/ }));
-        await user.click(screen.getByRole('button', { name: 'Go ahead with Redis token bucket' }));
+        const goAhead = screen.getByRole('button', { name: 'Go ahead with Redis token bucket' });
+        expect(goAhead).toHaveTextContent('Go ahead with this direction');
+        expect(goAhead).toHaveAttribute('title', 'Go ahead with Redis token bucket');
+        await user.click(goAhead);
         expect(
             screen.getByText('Go ahead with Redis token bucket and carry 1 unresolved question into the write-up as assumptions?')
         ).toBeInTheDocument();

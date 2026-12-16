@@ -468,12 +468,21 @@ input[type="checkbox"] {
     flex-shrink: 0;
 }
 
+/* The review's actions at the foot of the proposal: Accept and Request changes first, Finish after them. */
 .proposal-foot {
     display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
     justify-content: flex-end;
+    gap: 12px 16px;
     margin-top: 32px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
+}
+
+.proposal-foot > .review-actions {
+    flex: 1 1 360px;
+    align-items: flex-end;
 }
 
 .banner {
@@ -2587,6 +2596,58 @@ button.rail-strip-item {
     border-color: var(--accent);
 }
 
+/* "Recommended" inside the chip, so it reads without colour and stays once the chip is pressed. */
+.chip-recommended {
+    padding: 1px 6px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: 11px;
+    font-weight: 600;
+}
+
+.choice-chip.is-pressed .chip-recommended {
+    background: color-mix(in srgb, var(--paper) 20%, transparent);
+    color: var(--paper);
+}
+
+/* "Pick any" or "Pick one" above the choices, so multi and pick-one questions read differently. */
+.choice-hint {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--muted);
+}
+
+.q-choice-cards {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+}
+
+.option-card.is-own {
+    border-style: dashed;
+}
+
+/* "Undone · Redo" beside a section's review tick, once the agent's edit to it was undone. */
+.undone-note {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+/* A direction tab's supporting blocks, folded under its heading until asked for. */
+.direction-blocks > summary {
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--ink-2);
+}
+
+.direction-blocks[open] > summary {
+    margin-bottom: 12px;
+}
+
 .choice-chip.is-own {
     border-style: dashed;
     color: var(--ink-2);
@@ -2779,39 +2840,54 @@ button.rail-strip-item {
     background: var(--accent-wash);
 }
 
-/* Floats at the bottom right of the main column, beside the side panel, until the end of the page is reached. */
+/*
+ * Docked as a full-width bar at the foot of the main column. It sits in the flow after the page, so the page ends above
+ * it rather than under it, and stays on screen while the page scrolls.
+ */
 .phase-gate {
     position: sticky;
-    bottom: 20px;
+    bottom: 0;
     z-index: var(--z-sticky);
     display: flex;
-    flex-direction: column;
-    gap: 8px;
-    width: fit-content;
-    max-width: min(560px, calc(100% - 48px));
-    margin: -32px 24px 20px auto;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding: 12px 48px;
+    border-top: 1px solid var(--line);
+    background: var(--surface);
+    box-shadow: 0 -8px 24px var(--shadow);
     font-size: 14px;
     color: var(--ink-2);
 }
 
-.phase-gate > button {
-    min-height: 44px;
-    max-width: min(100%, 360px);
-    box-shadow: 0 8px 32px var(--shadow);
+/* What the gate says: the confirm question and any drafts it cannot save. Empty, it still pushes the actions right. */
+.phase-gate-text {
+    display: flex;
+    flex: 1 1 280px;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
 }
 
-/* The early-finish question needs a card behind it to stay readable over the page. */
-.phase-gate.is-confirming {
-    padding: 12px 12px 12px 18px;
-    border: 1px solid var(--line);
-    border-radius: 14px;
-    background: var(--surface);
-    box-shadow: 0 8px 32px var(--shadow);
+.phase-gate-note {
+    margin: 0;
+    color: var(--ink-2);
 }
 
-.phase-gate > .row {
-    justify-content: flex-end;
+.phase-gate-actions {
+    display: flex;
     flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+    min-width: 0;
+    margin-left: auto;
+}
+
+.phase-gate-actions > button {
+    min-height: 40px;
+    max-width: 100%;
 }
 
 /* Finish while the agent is working: what it is doing, then the interrupt. */
@@ -5910,6 +5986,25 @@ button.rail-strip-item {
     gap: 8px;
 }
 
+.review-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+}
+
+/* Why Accept waits; while the agent revises after a change request, a live line with a dot. */
+.accept-reason {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.accept-reason.is-revising {
+    color: var(--ink-2);
+}
+
 .rename {
     font-size: 14px;
 }
@@ -6072,8 +6167,7 @@ button.rail-strip-item {
     }
 
     .phase-gate {
-        max-width: calc(100% - 32px);
-        margin: -24px 16px 16px auto;
+        padding: 10px 16px;
     }
 
     .page-head h1 {

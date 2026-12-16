@@ -19,6 +19,7 @@ import { DECISIONS_ID, Decisions } from './Decisions';
 import { History } from './History';
 import { Section } from './Section';
 import { SubmitDialog } from './SubmitDialog';
+import { useScrollSpy } from './scrollSpy';
 
 /**
  * Every section in order, with what the contents rail and its collapsed strip mark it by, then the Decisions section
@@ -57,6 +58,7 @@ const Contents = memo(function Contents({ onHistory }: { onHistory: () => void }
     const entries = useContentsEntries();
     const revisions = useSelector((view) => view.revisions.length);
     const { goTo } = useActions();
+    const reading = useScrollSpy(entries.map((entry) => `section-${entry.id}`));
     return (
         <nav className="rail" aria-label="Contents">
             <div className="nav-heading">CONTENTS</div>
@@ -66,6 +68,7 @@ const Contents = memo(function Contents({ onHistory }: { onHistory: () => void }
                         <a
                             href={`#section-${entry.id}`}
                             className="nav-item"
+                            aria-current={reading === `section-${entry.id}` ? 'true' : undefined}
                             onClick={(event) => {
                                 event.preventDefault();
                                 goTo(`section:${entry.id}`);
@@ -205,7 +208,7 @@ const SubmitBar = memo(function SubmitBar({ onOpen }: { onOpen: () => void }) {
     );
 });
 
-/** Phase 2: the write-up document built from the agent's sections and blocks. */
+/** Phase 3: the write-up document built from the agent's sections and blocks. */
 export function Writeup() {
     const head = useSelector(
         (view) => ({
@@ -229,7 +232,7 @@ export function Writeup() {
                     <article className="doc">
                         <header className="doc-head">
                             <div className="eyebrow">
-                                PHASE 2 · WRITE-UP
+                                PHASE 3 · WRITE-UP
                                 {head.revision > 0 && (
                                     <span className="mono">
                                         {' '}

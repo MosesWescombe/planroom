@@ -220,12 +220,19 @@ assumption SHALL keep "Correct it" and offer "Undo", which leaves it unconfirmed
 
 Each agent edit to the write-up SHALL offer "Undo edit". Undo SHALL restore the affected blocks to their previous
 content as a new revision and notify the agent of what was reverted. Undo SHALL be disabled, with the reason, when any
-of those blocks has changed again since.
+of those blocks has changed again since. An undo SHALL itself be undoable: the section SHALL show "Undone" with
+"Redo", which puts the agent's edit back as a new revision named a redo of that edit, and undoing the redo undoes the
+edit again.
 
 #### Scenario: Undo
 
 - **WHEN** the user undoes the agent's edit to §4
 - **THEN** §4 returns to its prior content and the agent receives which revision and blocks were reverted
+
+#### Scenario: Redo an undone edit
+
+- **WHEN** the user undid the agent's edit to §4 and presses "Redo"
+- **THEN** §4 shows the agent's edit again, the history lists "Redid revision 2", and the agent is notified
 
 #### Scenario: Superseded edit
 
@@ -242,6 +249,16 @@ changes within each changed block.
 
 - **WHEN** the user diffs revision 3 against revision 4
 - **THEN** the page lists §4's bar chart as changed, with the Enterprise row's old and new values marked
+
+### Requirement: The contents follow the reading
+
+The write-up's contents rail SHALL mark the section being read as current, following the page as it scrolls, and keep
+the last one marked while no section heads the screen.
+
+#### Scenario: Scrolling into the next section
+
+- **WHEN** the user scrolls from §1 until §2 reaches the top of the screen
+- **THEN** the contents mark §2 as current instead of §1
 
 ### Requirement: The submit gate lists what still needs the user
 

@@ -10,6 +10,7 @@ import {
     useState
 } from 'react';
 import { createPortal } from 'react-dom';
+import { statusLabel } from '../../shared/derive';
 import {
     type Answer,
     ASSUMPTION_HOLDS,
@@ -25,7 +26,7 @@ import { LinkedText, QuestionLink } from '../components/LinkedText';
 import { InlineMarkdown, Markdown } from '../components/Markdown';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { ThreadDialog, ThreadRow } from '../components/Thread';
-import { relativeTime } from '../format';
+import { plural, relativeTime } from '../format';
 import { useNow } from '../hooks';
 import { storageScope } from '../local';
 import { useReadOnly } from '../readOnly';
@@ -43,26 +44,26 @@ function optionLabel(question: QuestionRecord, index: number): string {
     return option ? (question.input === 'single' ? `${LETTERS[index]} · ${option.label}` : option.label) : '';
 }
 
-/** A question's status as a badge. An open assumption reads as unconfirmed. */
+/** A question's status as a badge, in the words `statusLabel` gives it. */
 function StatusBadge({ question }: { question: QuestionRecord }) {
+    const label = statusLabel(question);
     switch (question.status) {
         case 'answered':
-            return <span className="badge badge-answered">Answered</span>;
+            return <span className="badge badge-answered">{label}</span>;
         case 'needs-review':
-            return <span className="badge badge-attention">Needs review</span>;
+            return <span className="badge badge-attention">{label}</span>;
         case 'conflict':
             return (
                 <span className="badge badge-attention">
                     <WarningIcon size={11} />
-                    Needs a look
+                    {label}
                 </span>
             );
         case 'closed':
-            return <span className="badge badge-closed">Closed</span>;
         case 'merged':
-            return <span className="badge badge-closed">Merged</span>;
+            return <span className="badge badge-closed">{label}</span>;
         default:
-            return <span className="badge badge-open">{question.input === 'assumption' ? 'Unconfirmed' : 'Open'}</span>;
+            return <span className="badge badge-open">{label}</span>;
     }
 }
 
@@ -88,6 +89,13 @@ function KindBadge({ question }: { question: QuestionRecord }) {
 function kindClass(question: QuestionRecord): string {
     if (question.input === 'assumption') return ' is-assumption';
     return question.input === 'directions' ? ' is-directions' : '';
+}
+
+/** The save button's label: what saving does, which for the directions question is starting to investigate them. */
+function saveLabel(question: QuestionRecord, draft: AnswerDraft): string {
+    if (question.input !== 'directions') return 'Save answer';
+    const picked = draft.choices?.length ?? 0;
+    return picked ? `Investigate ${plural(picked, 'direction')}` : 'Investigate directions';
 }
 
 /** How the one-line answered card introduces the answer. */
@@ -367,11 +375,66 @@ function Inputs({
 
     const multi = question.input === 'multi';
     const writing = !multi && draft.text !== undefined;
-    return (
-        <div className="q-inputs">
-            <div className="chip-row" role="group" aria-label={multi ? 'Pick any that apply' : 'Pick one'}>
+    const hint = multi ? 'Pick any' : 'Pick one';
+    const isPicked = (id: string) => (multi ? Boolean(draft.choices?.includes(id)) : draft.choice === id);
+    const pick = (id: string) => {
+        const picked = isPicked(id);
+        if (multi) {
+            setDraft({
+                ...draft,
+                choices: picked ? (draft.choices ?? []).filter((choice) => choice !== id) : [...(draft.choices ?? []), id]
+            });
+        } else setDraft({ ...draft, choice: picked ? undefined : id, text: undefined });
+    };
+    const writeOwn = () => setDraft({ ...draft, choice: undefined, text: writing ? undefined : '' });
+    // Options with a description or a trade-off need room to show them, so they become option cards, not chips.
+    const described = options.some((option) => option.detail || option.tradeoff);
+    const hintLine = (
+        <span className="choice-hint" id={`${name}-hint`}>
+            {hint}
+        </span>
+    );
+    const choices = described ? (
+        <div className="q-choice-cards" role="group" aria-labelledby={`${name}-hint`}>
+            {hintLine}
+            {options.map((option) => {
+                const picked = isPicked(option.id);
+                return (
+                    <label key={option.id} className={`option-card${picked ? ' is-selected' : ''}`}>
+                        <input
+                            type={multi ? 'checkbox' : 'radio'}
+                            name={name}
+                            checked={picked}
+                            disabled={disabled}
+                            onChange={() => pick(option.id)}
+                        />
+                        <span className="option-body">
+                            <span className="option-label">
+                                <span>{option.label}</span>
+                                {option.recommended && <span className="recommends">Agent recommends</span>}
+                                {lastAnswer(option.id)}
+                            </span>
+                            {option.detail && <span className="option-detail">{option.detail}</span>}
+                            {option.tradeoff && <span className="option-tradeoff">Trade-off: {option.tradeoff}</span>}
+                        </span>
+                    </label>
+                );
+            })}
+            {!multi && (
+                <label className={`option-card is-own${writing ? ' is-selected' : ''}`}>
+                    <input type="radio" name={name} checked={writing} disabled={disabled} onChange={writeOwn} />
+                    <span className="option-body">
+                        <span className="option-label">Write my own…</span>
+                    </span>
+                </label>
+            )}
+        </div>
+    ) : (
+        <>
+            {hintLine}
+            <div className="chip-row" role="group" aria-labelledby={`${name}-hint`}>
                 {options.map((option) => {
-                    const pressed = multi ? Boolean(draft.choices?.includes(option.id)) : draft.choice === option.id;
+                    const pressed = isPicked(option.id);
                     return (
                         <button
                             key={option.id}
@@ -379,20 +442,10 @@ function Inputs({
                             className={`choice-chip${pressed ? ' is-pressed' : ''}${option.recommended ? ' is-recommended' : ''}`}
                             aria-pressed={pressed}
                             disabled={disabled}
-                            title={option.detail}
-                            onClick={() =>
-                                multi
-                                    ? setDraft({
-                                          ...draft,
-                                          choices: pressed
-                                              ? (draft.choices ?? []).filter((id) => id !== option.id)
-                                              : [...(draft.choices ?? []), option.id]
-                                      })
-                                    : setDraft({ ...draft, choice: pressed ? undefined : option.id, text: undefined })
-                            }
+                            onClick={() => pick(option.id)}
                         >
                             {option.label}
-                            {option.recommended && <span className="visually-hidden"> (agent recommends)</span>}
+                            {option.recommended && <span className="chip-recommended">Recommended</span>}
                             {lastAnswer(option.id)}
                         </button>
                     );
@@ -403,12 +456,17 @@ function Inputs({
                         className={`choice-chip is-own${writing ? ' is-pressed' : ''}`}
                         aria-pressed={writing}
                         disabled={disabled}
-                        onClick={() => setDraft({ ...draft, choice: undefined, text: writing ? undefined : '' })}
+                        onClick={writeOwn}
                     >
                         Write my own…
                     </button>
                 )}
             </div>
+        </>
+    );
+    return (
+        <div className="q-inputs">
+            {choices}
             {(writing || (multi && question.allowOther)) && (!disabled || draft.text) && (
                 <>
                     <label className="visually-hidden" id={`${name}-own-label`} htmlFor={`${name}-own`}>
@@ -609,6 +667,11 @@ function Collapsed({ question, slot }: { question: QuestionRecord; slot: Clarifi
     );
 }
 
+/** Whether text already ends a sentence, so a full stop after it would be a second one. */
+export function endsSentence(text: string): boolean {
+    return /[.!?]["')\]]*$/.test(text.trim());
+}
+
 /** A question whose answer contradicts another: both answers, and which should win. */
 function Conflict({ question, slot }: { question: QuestionRecord; slot: ClarificationsSlot }) {
     const other = useRecord('questions', question.conflict?.with ?? '');
@@ -618,6 +681,8 @@ function Conflict({ question, slot }: { question: QuestionRecord; slot: Clarific
     const resolve = (choice: 'keep' | 'change-other') =>
         quietly(track(send({ type: 'conflict.resolve', questionId: question.id, choice })));
     const otherId = question.conflict?.with ?? '';
+    const otherAnswer = other?.answer ? describeAnswer(other, other.answer) : undefined;
+    const reason = question.conflict?.reason?.trim() ?? '';
     return (
         <article
             id={`q-${question.id}`}
@@ -639,15 +704,23 @@ function Conflict({ question, slot }: { question: QuestionRecord; slot: Clarific
                 {question.answer && <YourAnswer question={question} answer={question.answer} />}
                 <div className="conflict-box">
                     This contradicts <QuestionLink id={otherId} />
-                    {other?.answer ? (
+                    {otherAnswer !== undefined && (
                         <>
                             {', where you answered '}
                             <strong>
-                                <InlineMarkdown source={describeAnswer(other, other.answer)} />
+                                <InlineMarkdown source={otherAnswer} />
                             </strong>
                         </>
-                    ) : null}
-                    . <LinkedText text={question.conflict?.reason ?? ''} /> Which should win?
+                    )}
+                    {/* The answer or the reason may already end its sentence: never add a second full stop. */}
+                    {endsSentence(otherAnswer ?? '') ? ' ' : '. '}
+                    {reason && (
+                        <>
+                            <LinkedText text={reason} />
+                            {endsSentence(reason) ? ' ' : '. '}
+                        </>
+                    )}
+                    Which should win?
                 </div>
             </div>
             <ClarificationsHere slot={slot} />
@@ -903,7 +976,7 @@ export const QuestionCard = memo(function QuestionCard({ id }: { id: string }) {
                                 title={problem ?? undefined}
                                 onClick={saveDraft}
                             >
-                                Save answer
+                                {saveLabel(question, draft)}
                             </button>
                         )}
                     </div>
