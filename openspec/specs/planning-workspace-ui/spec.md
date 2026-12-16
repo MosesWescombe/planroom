@@ -23,29 +23,39 @@ discard unsaved input in any record, or shift the content the user is looking at
 
 ### Requirement: Connection status is always shown
 
-The top bar SHALL show exactly one of: agent connected and live, agent editing a named target, agent working with what
-it is on, reconnecting, or agent offline with the number of events queued. What the agent is on SHALL come from the
-events its last wait returned, from the agent's own words when it says, or else from the phase. While the agent says
-its subagents are running, it SHALL show as working on them, even with a wait parked, and SHALL NOT show as offline
-for up to 30 minutes without a tool call; the side panel SHALL list what each subagent is doing. After a dropped
-stream reconnects, the page SHALL catch up with no missed and no duplicated updates.
+The top bar SHALL show exactly one status, and the side panel's feed SHALL say it in the same words, from one wording:
+waiting for you with the number of open questions ("Waiting for you · 3 open"), editing a named target ("Editing §4"),
+working on what it is on ("Drafting the write-up", "Working · 2 subagents"), agent away with the number of events
+queued ("Agent away · 2 queued"), in its own colour, with a tooltip saying the agent gets them when it next checks in,
+reconnecting, Planroom not answering, read-only, or session ended. What the agent is on SHALL come from the events its
+last wait returned, from the agent's own words when it says, or else from the phase. While the agent says its
+subagents are running, it SHALL show as working on them, even with a wait parked, and SHALL NOT show as away for up to
+30 minutes without a tool call; the side panel SHALL list what each subagent is doing. A thread waiting for the
+agent's reply SHALL animate only while the agent can hear the page. After a dropped stream reconnects, the page SHALL
+catch up with no missed and no duplicated updates.
 
 #### Scenario: Agent replying to a comment
 
 - **WHEN** the agent's wait returns the user's new comment on §4
-- **THEN** the bar shows "Agent replying to your comment on §4", and the comment's row shows it in place of "Waiting
-  for the agent"
+- **THEN** the bar shows "Replying to your comment on §4", and the comment's row shows "Agent replying to your comment
+  on §4" in place of "Waiting for the agent"
 
 #### Scenario: Agent researching
 
 - **WHEN** the agent sends `doing` "researching how alarms are indexed" and then reads the codebase
-- **THEN** the bar shows "Agent researching how alarms are indexed" until the agent waits again
+- **THEN** the bar shows "Researching how alarms are indexed" until the agent waits again
 
-#### Scenario: Agent waiting on its subagents
+#### Scenario: Agent working with its subagents
 
 - **WHEN** the agent says two subagents are running, one reading the billing service and one tracing alarm writes,
   and makes no tool call for ten minutes
-- **THEN** the bar shows "Agent waiting on 2 subagents", not "Agent offline", and the side panel lists both tasks
+- **THEN** the bar and the feed show "Working · 2 subagents", not "Agent away", and the side panel lists both tasks
+
+#### Scenario: Agent away
+
+- **WHEN** the agent has stopped checking the page and the user sends two comments
+- **THEN** the bar and the feed show "Agent away · 2 queued", the threads' waiting dots stop, and the bar's tooltip
+  says the agent gets them when it next checks in
 
 #### Scenario: Stream drops
 

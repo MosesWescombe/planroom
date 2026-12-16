@@ -1,5 +1,6 @@
 import { memo, useEffect, useState } from 'react';
 import type { ThreadRecord } from '../../shared/records';
+import { useAgentReachable } from '../agentStatus';
 import { BlockView } from '../blocks/Block';
 import { useAnchorState } from '../comments/anchorStatus';
 import { useCanSend } from '../connection';
@@ -73,6 +74,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
     const pastes = usePastes();
     const now = useNow();
     const agentOn = useAgentOn(id);
+    const reachable = useAgentReachable();
     if (!thread) return null;
     const resolved = thread.status === 'resolved';
     const awaiting = !resolved && thread.messages.at(-1)?.author === 'user';
@@ -151,7 +153,8 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
             {(agentOn || awaiting) && (
                 <p className="thread-status" role="status">
                     {agentOn ? `Agent ${agentOn}` : 'Waiting for the agent'}
-                    <AgentDots />
+                    {/* The dots say a reply is on its way: only while the agent can hear the page. */}
+                    {(agentOn || reachable) && <AgentDots />}
                 </p>
             )}
             {!readOnly && (
@@ -241,6 +244,7 @@ export const ThreadRow = memo(function ThreadRow({
     const thread = useRecord('threads', id);
     const anchorState = useAnchorState(id);
     const agentOn = useAgentOn(id);
+    const reachable = useAgentReachable();
     const now = useNow();
     const seen = useSeen();
     if (!thread) return null;
@@ -273,7 +277,8 @@ export const ThreadRow = memo(function ThreadRow({
                 ) : (
                     <>
                         Waiting for the agent
-                        {thread.status !== 'resolved' && <AgentDots />}
+                        {/* The dots say a reply is on its way: only while the agent can hear the page. */}
+                        {thread.status !== 'resolved' && reachable && <AgentDots />}
                     </>
                 )}
                 {figures > 0 && ` · ${plural(figures, 'figure')}`}

@@ -759,6 +759,16 @@ input[type="checkbox"] {
     background: var(--closed);
 }
 
+/* The agent is not checking in: what the user sends waits for it. */
+.pill-away {
+    background: var(--sunken);
+    color: var(--ink);
+}
+
+.pill-away .pill-dot {
+    background: var(--warning, #b7791f);
+}
+
 .field-select {
     height: 38px;
     padding: 0 8px;
@@ -1208,18 +1218,11 @@ input[type="checkbox"] {
     color: var(--ink);
 }
 
-.agent-now-state {
-    margin-left: 2px;
-    font-weight: 400;
-    color: var(--ink-2);
-}
-
 .agent-now.is-busy {
     background: var(--agent-wash);
 }
 
-.agent-now.is-busy .agent-now-label,
-.agent-now.is-busy .agent-now-state {
+.agent-now.is-busy .agent-now-label {
     color: var(--agent-text);
 }
 
@@ -1230,6 +1233,15 @@ input[type="checkbox"] {
 
 .agent-now.is-offline .agent-now-dot {
     background: var(--closed);
+}
+
+.agent-now.is-away .agent-now-dot {
+    background: var(--warning, #b7791f);
+}
+
+.agent-now.is-reconnecting .agent-now-dot {
+    border: 1.5px solid var(--ink-2);
+    background: transparent;
 }
 
 .agent-now-dots {

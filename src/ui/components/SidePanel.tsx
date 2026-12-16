@@ -2,14 +2,15 @@ import upperFirst from 'lodash/upperFirst';
 import { memo, useMemo, useRef, useState } from 'react';
 import { describeAnchor } from '../../shared/anchors';
 import { openComments, RESOLVED, type ThreadScope, threadScope } from '../../shared/derive';
-import type { ActivityEntry, AgentStatus } from '../../shared/view';
+import type { ActivityEntry } from '../../shared/view';
+import { useStatus } from '../agentStatus';
 import { useCanSend } from '../connection';
-import { plural, relativeTime } from '../format';
+import { relativeTime } from '../format';
 import { useNarrow, useNow } from '../hooks';
 import { ReviewPanel } from '../proposal/ReviewPanel';
 import { useReadOnly } from '../readOnly';
 import { isSeen, useSeen } from '../seen';
-import { type Connection, deepEqual, useConnection, useSelector } from '../store';
+import { deepEqual, useSelector } from '../store';
 import { useTextDraft } from '../textDraft';
 import { type PanelTab, quietly, useActions, useBusy, useUiState } from '../ui';
 import { Attachments, usePastes } from './Attachments';
@@ -19,32 +20,20 @@ import { MarkdownEditor } from './MarkdownEditor';
 import { type PaneSize, ResizeHandle, useStoredWidth } from './Resizer';
 import { AgentDots, ThreadDialog, ThreadRow } from './Thread';
 
-/** What the agent is doing right now, and whether it is busy enough to animate. */
-export function describeAgentNow(connection: Connection, agent: AgentStatus): { busy: boolean; label: string } {
-    if (connection === 'closed') return { busy: false, label: 'finished' };
-    if (connection !== 'live') return { busy: false, label: 'Unknown until the page reconnects' };
-    if (agent.working)
-        return { busy: true, label: agent.editing ? `Editing ${agent.editing}` : upperFirst(agent.doing ?? 'thinking') };
-    if (agent.mode === 'waiting') return { busy: false, label: 'Waiting for you' };
-    if (agent.mode === 'push') return { busy: false, label: 'Listening for your changes' };
-    return { busy: false, label: agent.queued ? `Offline · ${plural(agent.queued, 'change')} queued` : 'Offline' };
-}
-
-/** The feed's live first row: the agent's current state, animated while it works, and what its subagents are doing. */
+/**
+ * The feed's live first row: where things stand, in the same words as the top bar's pill, animated while the agent
+ * works, and what its subagents are doing.
+ */
 export function AgentNow() {
-    const connection = useConnection();
-    const agent = useSelector((view) => view.agent, deepEqual);
-    const { busy, label } = describeAgentNow(connection, agent);
+    const { state, busy, label, detail, subagents } = useStatus();
     return (
-        <div className={`agent-now${busy ? ' is-busy' : ''}${agent.mode === 'offline' ? ' is-offline' : ''}`}>
+        <div className={`agent-now${busy ? ' is-busy' : ''} is-${state}`} title={detail}>
             <span className="agent-now-dot" aria-hidden="true" />
-            <span className="agent-now-label">
-                Agent <span className="agent-now-state">{label}</span>
-            </span>
+            <span className="agent-now-label">{label}</span>
             {busy && <AgentDots />}
-            {agent.subagents && (
+            {subagents.length > 0 && (
                 <ul className="agent-now-subagents" aria-label="Subagents">
-                    {agent.subagents.map((task, index) => (
+                    {subagents.map((task, index) => (
                         <li key={index}>{upperFirst(task)}</li>
                     ))}
                 </ul>

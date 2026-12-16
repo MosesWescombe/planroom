@@ -42,7 +42,8 @@ describe('when Planroom stops answering', () => {
         act(() => vi.advanceTimersByTime(STALL_MS - 1));
         expect(screen.queryByText(/isn't answering/)).toBeNull();
         act(() => vi.advanceTimersByTime(1));
-        expect(screen.getByText(/Planroom isn't answering/)).toHaveTextContent(
+        expect(screen.getByRole('status', { name: "Planroom isn't answering" })).toBeInTheDocument();
+        expect(screen.getByText(/Your text is kept/)).toHaveTextContent(
             "Planroom isn't answering. Your text is kept. If the Claude session ended, ask Claude to reopen add-x."
         );
         act(() => store.setConnection('live'));
@@ -54,7 +55,7 @@ describe('when Planroom stops answering', () => {
         render(<App store={new ViewStore()} />);
         expect(screen.getByRole('status')).toHaveTextContent('Connecting to Planroom…');
         act(() => vi.advanceTimersByTime(STALL_MS));
-        expect(screen.getByText(/Planroom isn't answering/)).toHaveTextContent('ask Claude to reopen this page.');
+        expect(screen.getByText(/Your text is kept/)).toHaveTextContent('ask Claude to reopen this page.');
     });
 
     it('disables Send while the page is not live, and keeps what was typed', () => {
