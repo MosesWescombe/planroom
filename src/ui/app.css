@@ -6808,6 +6808,28 @@ button.nav-item {
 
 .impact-node:hover {
     border-color: var(--accent);
+    background: var(--raised);
+    box-shadow: 0 2px 6px var(--shadow);
+}
+
+/* A chevron that says the area opens: to the side while closed, down while open. */
+.impact-node-chevron {
+    display: inline-flex;
+    flex-shrink: 0;
+    color: var(--muted);
+}
+
+.impact-node-chevron svg {
+    transform: rotate(-90deg);
+    transition: transform 120ms ease-out;
+}
+
+.impact-node[aria-pressed="true"] .impact-node-chevron svg {
+    transform: none;
+}
+
+.impact-node:hover .impact-node-chevron {
+    color: var(--accent-text);
 }
 
 .impact-node[aria-pressed="true"] {

@@ -3,7 +3,7 @@ import type { ImpactMapConfig } from '../../shared/blocks';
 import { blockIdsOf } from '../../shared/records';
 import type { ImpactConcerns } from '../../shared/review';
 import type { PageInput } from '../api';
-import { CloseIcon } from '../components/icons';
+import { ChevronIcon, CloseIcon } from '../components/icons';
 import { usePrinting } from '../hooks';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useRecord, useSelector } from '../store';
@@ -184,7 +184,8 @@ function nodesOf(areas: ImpactMapConfig['areas'], mine: ImpactConcerns) {
 }
 
 /**
- * `impactMap`: the areas the change might reach, drawn around it. Opening one shows how the change reaches it, the
+ * `impactMap`: the areas the change might reach, drawn around it, each a button with a chevron that says it opens.
+ * Opening one shows how the change reaches it, the
  * blocks that explain it and the reviewer's questions and concerns under it, which they add to, with areas of their
  * own, until they move on from the slide: that sends them all to the agent. Printed, every area shows open.
  */
@@ -285,6 +286,9 @@ export function ImpactMapBlock({ id, config, placement }: BlockProps<'impactMap'
                                     {node.count}
                                 </span>
                             )}
+                            <span className="impact-node-chevron">
+                                <ChevronIcon />
+                            </span>
                         </button>
                     );
                 })}
