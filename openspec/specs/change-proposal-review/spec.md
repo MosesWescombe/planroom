@@ -85,10 +85,13 @@ change.
 
 ### Requirement: The user accepts or requests changes
 
-"Accept proposal" SHALL be enabled only when the latest validation passed and no comment on the proposal is open.
-Accepting SHALL notify the agent and make the session read-only.
-"Request changes" SHALL require at least one open comment or a message and SHALL notify the agent. Accepting MUST NOT
-start implementation.
+"Accept proposal" and "Request changes" SHALL be the main actions at the foot of the proposal, with "Finish" beside
+them as a lesser action. "Accept proposal" SHALL be enabled only when the latest validation passed and no comment on
+the proposal is open. Accepting SHALL notify the agent and make the session read-only.
+"Request changes" SHALL require at least one open comment or a message and SHALL notify the agent; its message SHALL be
+kept in the browser until it is sent, and closing it with text in it SHALL ask first. After a change request,
+"Accept proposal" SHALL stay disabled, saying the agent is revising the proposal, until the next validation finishes.
+Accepting MUST NOT start implementation.
 
 #### Scenario: Accept
 
@@ -99,3 +102,9 @@ start implementation.
 
 - **WHEN** a comment on the proposal is open
 - **THEN** "Accept proposal" is disabled and says the comment needs resolving
+
+#### Scenario: Accept waits for the revision
+
+- **WHEN** the user requests changes to a validated proposal
+- **THEN** "Accept proposal" is disabled and says the agent is revising the proposal, until the next validation
+  finishes

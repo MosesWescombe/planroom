@@ -18,6 +18,7 @@ import {
     directionTabs,
     groupProgress,
     investigatedDirections,
+    isRevising,
     listingProblems,
     outstandingItems,
     pagePhase,
@@ -260,6 +261,15 @@ describe('proposal gates', () => {
         expect(acceptGate(stateWith({ patch: { validation: passed } }))).toEqual({
             canAccept: false,
             reason: 'The agent is still writing the proposal'
+        });
+    });
+
+    it('accept after a change request: held while the agent revises, until the next validation clears it', () => {
+        const revising = stateWith({ patch: { validation: passed, phases: { ...unlocked, changesRequestedAt: NOW } } });
+        expect(isRevising(revising)).toBe(true);
+        expect(acceptGate(revising)).toEqual({
+            canAccept: false,
+            reason: 'The agent is revising the proposal. You can accept once it validates again.'
         });
     });
 

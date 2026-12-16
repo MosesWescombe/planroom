@@ -288,6 +288,17 @@ describe('accepting or requesting changes', () => {
             threadId: 'M-1'
         });
     });
+
+    it('request changes holds accepting until the revised change validates', async () => {
+        const { session } = await validated();
+        await session.handlePage({ type: 'proposal.requestChanges', text: 'Split the spec in two' });
+        await expect(session.handlePage({ type: 'proposal.accept' })).rejects.toThrow('The agent is revising the proposal');
+        await session.handlePage({ type: 'validation.rerun' });
+        await session.settled();
+        expect(session.current.phases.changesRequestedAt).toBeUndefined();
+        await session.handlePage({ type: 'proposal.accept' });
+        expect(session.current.phases.acceptedAt).not.toBeNull();
+    });
 });
 
 describe('traceability', () => {

@@ -448,12 +448,21 @@ input[type="checkbox"] {
     flex-shrink: 0;
 }
 
+/* The review's actions at the foot of the proposal: Accept and Request changes first, Finish after them. */
 .proposal-foot {
     display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
     justify-content: flex-end;
+    gap: 12px 16px;
     margin-top: 32px;
     padding-top: 16px;
     border-top: 1px solid var(--line);
+}
+
+.proposal-foot > .review-actions {
+    flex: 1 1 360px;
+    align-items: flex-end;
 }
 
 .banner {
@@ -5885,6 +5894,25 @@ button.rail-strip-item {
     display: flex;
     flex-direction: column;
     gap: 8px;
+}
+
+.review-actions-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px 12px;
+}
+
+/* Why Accept waits; while the agent revises after a change request, a live line with a dot. */
+.accept-reason {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.accept-reason.is-revising {
+    color: var(--ink-2);
 }
 
 .rename {

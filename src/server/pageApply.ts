@@ -1051,6 +1051,7 @@ export function applyPageRequest(
             if (!state.phases.proposalUnlocked) reject('There is no proposal to review yet');
             if (!canRequestChanges(state, request.text)) reject('Leave a comment on the proposal or write a message first');
             const message = request.text ? newThread(draft, 'message', { text: request.text }, {}) : undefined;
+            draft.setPhases({ ...state.phases, changesRequestedAt: now });
             noteYours(draft, { title: 'You requested changes', ...(request.text ? { detail: request.text.slice(0, 80) } : {}) });
             return {
                 event: {

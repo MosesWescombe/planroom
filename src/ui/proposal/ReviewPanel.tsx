@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { acceptGate, canRequestChanges, tracedAnswers } from '../../shared/derive';
+import { acceptGate, canRequestChanges, isRevising, tracedAnswers } from '../../shared/derive';
 import { countDelta } from '../../shared/specDelta';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { useReadOnly } from '../readOnly';
@@ -8,8 +8,114 @@ import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 
 /**
- * Phase 4's review: the change at a glance, its task groups, and accept or request changes once the submitted change
- * has validated.
+ * Accept the proposal or request changes, the review's main actions, at the foot of the proposal. Accepting needs the
+ * change validated with no open comment on it; after a change request it waits, saying the agent is revising, until
+ * the revised change validates. The request's text is kept in this browser until it is sent. Hidden while read-only.
+ */
+export function ReviewActions() {
+    const review = useSelector(
+        (view) => ({
+            gate: acceptGate(view),
+            revising: isRevising(view),
+            hasProposalComment: canRequestChanges(view, undefined)
+        }),
+        deepEqual
+    );
+    const readOnly = useReadOnly();
+    const { send } = useActions();
+    const [message, setMessage, clearMessage] = useTextDraft('request-changes');
+    const [requesting, setRequesting] = useState(() => Boolean(message.trim()));
+    const [pitchCard, setPitchCard] = useState(false);
+    const [busy, track] = useBusy();
+    if (readOnly) return null;
+    const canRequest = review.hasProposalComment || Boolean(message.trim());
+    const cancelRequest = () => {
+        if (!confirmDiscard(message)) return;
+        clearMessage();
+        setRequesting(false);
+    };
+    return (
+        <div className="review-actions">
+            {requesting && (
+                <form
+                    className="request-form"
+                    onKeyDown={(event) => {
+                        if (event.key !== 'Escape') return;
+                        event.stopPropagation();
+                        cancelRequest();
+                    }}
+                    onSubmit={(event) => {
+                        event.preventDefault();
+                        const text = message.trim();
+                        quietly(
+                            track(send({ type: 'proposal.requestChanges', ...(text ? { text } : {}) })).then(() => {
+                                clearMessage();
+                                setRequesting(false);
+                            })
+                        );
+                    }}
+                >
+                    <label id="request-changes-label" htmlFor="request-changes">
+                        What should change?
+                    </label>
+                    <MarkdownEditor
+                        id="request-changes"
+                        labelId="request-changes-label"
+                        rows={3}
+                        value={message}
+                        onChange={setMessage}
+                        autoFocus
+                    />
+                    {!canRequest && (
+                        <span className="small muted">Leave a comment on the proposal or write what should change.</span>
+                    )}
+                    <div className="row-end">
+                        <button type="button" className="button-text" onClick={cancelRequest}>
+                            Cancel
+                        </button>
+                        <button type="submit" className="button-primary" disabled={!canRequest || busy}>
+                            Send
+                        </button>
+                    </div>
+                </form>
+            )}
+            {review.gate.reason && (
+                <span
+                    id="accept-reason"
+                    className={review.revising ? 'small accept-reason is-revising' : 'small muted accept-reason'}
+                    role={review.revising ? 'status' : undefined}
+                >
+                    {review.revising && <span className="dot dot-accent" aria-hidden="true" />}
+                    {review.gate.reason}
+                </span>
+            )}
+            <div className="review-actions-row">
+                <label className="check-row small">
+                    <input type="checkbox" checked={pitchCard} onChange={(event) => setPitchCard(event.target.checked)} />
+                    Also make a pitch card
+                </label>
+                {!requesting && (
+                    <button type="button" className="button-secondary" onClick={() => setRequesting(true)}>
+                        Request changes
+                    </button>
+                )}
+                <button
+                    type="button"
+                    className="button-primary"
+                    disabled={!review.gate.canAccept || busy}
+                    aria-describedby={review.gate.reason ? 'accept-reason' : undefined}
+                    onClick={() => quietly(track(send({ type: 'proposal.accept', pitchCard })))}
+                >
+                    Accept proposal
+                </button>
+            </div>
+        </div>
+    );
+}
+
+/**
+ * Phase 4's review panel: the change at a glance and its task groups. Accepting and requesting changes sit at the foot
+ * of the proposal, which the panel points to.
  */
 export function ReviewPanel() {
     const review = useSelector((view) => {
@@ -25,30 +131,17 @@ export function ReviewPanel() {
             { added: 0, modified: 0 }
         );
         const tasks = view.proposal.files.find((file) => file.kind === 'tasks')?.tasks ?? [];
-        const gate = acceptGate(view);
         return {
             markdown: view.format === 'markdown',
             counts,
             tasks,
             traced: tracedAnswers(view),
-            gate,
-            unlocked: view.phases.proposalUnlocked,
-            hasProposalComment: canRequestChanges(view, undefined)
+            unlocked: view.phases.proposalUnlocked
         };
     }, deepEqual);
     const readOnly = useReadOnly();
-    const { send, setTab } = useActions();
-    const [message, setMessage, clearMessage] = useTextDraft('request-changes');
-    const [requesting, setRequesting] = useState(() => Boolean(message.trim()));
-    const [pitchCard, setPitchCard] = useState(false);
-    const [busy, track] = useBusy();
+    const { setTab } = useActions();
     const taskTotal = review.tasks.reduce((sum, group) => sum + group.total, 0);
-    const canRequest = review.hasProposalComment || Boolean(message.trim());
-    const cancelRequest = () => {
-        if (!confirmDiscard(message)) return;
-        clearMessage();
-        setRequesting(false);
-    };
 
     return (
         <div className="review">
@@ -95,80 +188,17 @@ export function ReviewPanel() {
                     </ol>
                 </section>
             )}
-            {!readOnly && !review.unlocked && (
-                <p className="small muted">You can accept or request changes once the change validates.</p>
+            {!readOnly && (
+                <p className="small muted">
+                    {review.unlocked
+                        ? 'Accept the proposal or request changes at the foot of the proposal.'
+                        : 'You can accept or request changes once the change validates.'}
+                </p>
             )}
             {!readOnly && review.unlocked && (
-                <div className="review-actions">
-                    <button
-                        type="button"
-                        className="button-primary button-large"
-                        disabled={!review.gate.canAccept || busy}
-                        aria-describedby={review.gate.reason ? 'accept-reason' : undefined}
-                        onClick={() => quietly(track(send({ type: 'proposal.accept', pitchCard })))}
-                    >
-                        Accept proposal
-                    </button>
-                    <label className="check-row small">
-                        <input type="checkbox" checked={pitchCard} onChange={(event) => setPitchCard(event.target.checked)} />
-                        Also make a pitch card
-                    </label>
-                    {review.gate.reason && (
-                        <span id="accept-reason" className="small muted">
-                            {review.gate.reason}
-                        </span>
-                    )}
-                    {requesting ? (
-                        <form
-                            className="request-form"
-                            onKeyDown={(event) => {
-                                if (event.key !== 'Escape') return;
-                                event.stopPropagation();
-                                cancelRequest();
-                            }}
-                            onSubmit={(event) => {
-                                event.preventDefault();
-                                const text = message.trim();
-                                quietly(
-                                    track(send({ type: 'proposal.requestChanges', ...(text ? { text } : {}) })).then(() => {
-                                        clearMessage();
-                                        setRequesting(false);
-                                    })
-                                );
-                            }}
-                        >
-                            <label id="request-changes-label" htmlFor="request-changes">
-                                What should change?
-                            </label>
-                            <MarkdownEditor
-                                id="request-changes"
-                                labelId="request-changes-label"
-                                rows={3}
-                                value={message}
-                                onChange={setMessage}
-                                autoFocus
-                            />
-                            {!canRequest && (
-                                <span className="small muted">Leave a comment on the proposal or write what should change.</span>
-                            )}
-                            <div className="row-end">
-                                <button type="button" className="button-text" onClick={cancelRequest}>
-                                    Cancel
-                                </button>
-                                <button type="submit" className="button-secondary" disabled={!canRequest || busy}>
-                                    Send
-                                </button>
-                            </div>
-                        </form>
-                    ) : (
-                        <button type="button" className="button-secondary button-large" onClick={() => setRequesting(true)}>
-                            Request changes
-                        </button>
-                    )}
-                    <button type="button" className="button-text" onClick={() => setTab('writeup')}>
-                        Back to write-up
-                    </button>
-                </div>
+                <button type="button" className="button-text" onClick={() => setTab('writeup')}>
+                    Back to write-up
+                </button>
             )}
         </div>
     );

@@ -578,11 +578,23 @@ export interface AcceptGate {
 }
 
 /**
+ * Whether the user requested changes that no validation has followed yet: the agent is revising the proposal, so what
+ * is on screen may not be what would be accepted.
+ */
+export function isRevising(state: Pick<SessionState, 'phases'>): boolean {
+    return state.phases.changesRequestedAt !== undefined && !state.phases.acceptedAt;
+}
+
+/**
  * "Accept proposal" needs the submitted change to have passed validation, a passing latest validation and no open
- * comment on the proposal. A new submission relocks it: the last validation was of the previous change.
+ * comment on the proposal. A new submission relocks it: the last validation was of the previous change. Requesting
+ * changes holds it until the next validation, of the revised change.
  */
 export function acceptGate(state: PlanState): AcceptGate {
     if (state.phases.acceptedAt) return { canAccept: false, reason: 'Already accepted' };
+    if (isRevising(state)) {
+        return { canAccept: false, reason: 'The agent is revising the proposal. You can accept once it validates again.' };
+    }
     if (!state.validation?.passed) return { canAccept: false, reason: 'The latest validation did not pass' };
     if (!state.phases.proposalUnlocked) return { canAccept: false, reason: 'The agent is still writing the proposal' };
     const open = openComments(state, ['proposal']).length;

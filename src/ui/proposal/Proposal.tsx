@@ -12,6 +12,7 @@ import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
 import { quietly, useActions, useUiState } from '../ui';
 import { Proposing } from './Proposing';
+import { ReviewActions } from './ReviewPanel';
 import { SpecView, TasksView } from './SpecView';
 
 /** The mark a file shows in the file list: its task count, or its spec operations. */
@@ -201,7 +202,8 @@ function FileViewer({ path }: { path: string }) {
 
 /**
  * Phase 4: the OpenSpec change or Markdown plan the agent wrote, as it is on disk, updated live as the files change. It opens on submit
- * with the agent's progress, which gives way to the review once the change validates.
+ * with the agent's progress, which gives way to the review once the change validates, with Accept and Request changes at
+ * its foot and Finish beside them.
  */
 export function Proposal() {
     const { file } = useUiState();
@@ -231,7 +233,8 @@ export function Proposal() {
                     )}
                     {unlocked && (
                         <footer className="proposal-foot">
-                            <EndSessionButton className="button-primary" />
+                            <ReviewActions />
+                            <EndSessionButton className="button-text" />
                         </footer>
                     )}
                 </div>

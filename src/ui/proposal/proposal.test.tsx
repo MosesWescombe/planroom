@@ -142,10 +142,10 @@ describe('proposing', () => {
         expect(screen.getByRole('heading', { name: 'Review the plan' })).toBeInTheDocument();
         expect(screen.getByRole('heading', { name: 'Add X - plan' })).toBeInTheDocument();
         expect(screen.getByText('check add-x.md')).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Accept proposal' })).toBeEnabled();
         cleanup();
         renderWith(storeWith(view), <ReviewPanel />, 'proposal');
         expect(screen.queryByText('CHANGE AT A GLANCE')).toBeNull();
-        expect(screen.getByRole('button', { name: 'Accept proposal' })).toBeEnabled();
     });
 
     it('before the change validates: the tab shows the progress and the files so far, and no review actions', () => {
@@ -164,8 +164,6 @@ describe('proposing', () => {
         ]);
         expect(screen.getByRole('heading', { name: /Fail open/ })).toBeInTheDocument();
         expect(screen.getByRole('button', { name: 'Re-run' })).toBeDisabled();
-        cleanup();
-        renderWith(storeWith(view), <ReviewPanel />, 'proposal');
         expect(screen.queryByRole('button', { name: 'Accept proposal' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
     });
@@ -174,7 +172,7 @@ describe('proposing', () => {
         const ended = proposalView();
         ended.phases = { ...ended.phases, ended: { how: 'finished', at: NOW } };
         for (const view of [ended, { ...proposalView(), viewOnly: true as const }]) {
-            renderWith(storeWith(view), <ReviewPanel />, 'proposal');
+            renderWith(storeWith(view), <Proposal />, 'proposal');
             expect(screen.queryByRole('button', { name: 'Accept proposal' })).toBeNull();
             expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
             cleanup();
@@ -278,15 +276,23 @@ describe('the review panel', () => {
         expect(tiles).toEqual(['2requirements added', '0requirements modified', '3tasks in 2 groups', '1/2answers traced']);
     });
 
-    it('accept: tells the agent, with no pitch card while the box is clear', async () => {
+    it('points to the foot of the proposal for accepting, with no actions of its own', () => {
         renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
+        expect(screen.getByText('Accept the proposal or request changes at the foot of the proposal.')).toBeInTheDocument();
+        expect(screen.queryByRole('button', { name: 'Accept proposal' })).toBeNull();
+    });
+});
+
+describe('accepting or requesting changes at the foot of the proposal', () => {
+    it('accept: tells the agent, with no pitch card while the box is clear', async () => {
+        renderWith(storeWith(proposalView()), <Proposal />, 'proposal');
         expect(screen.getByRole('checkbox', { name: 'Also make a pitch card' })).not.toBeChecked();
         await userEvent.setup().click(screen.getByRole('button', { name: 'Accept proposal' }));
         await waitFor(() => expect(posted).toEqual([{ type: 'proposal.accept', pitchCard: false }]));
     });
 
     it('accept with "Also make a pitch card" ticked: the flag goes with the accept', async () => {
-        renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
+        renderWith(storeWith(proposalView()), <Proposal />, 'proposal');
         const user = userEvent.setup();
         await user.click(screen.getByRole('checkbox', { name: 'Also make a pitch card' }));
         await user.click(screen.getByRole('button', { name: 'Accept proposal' }));
@@ -296,7 +302,7 @@ describe('the review panel', () => {
     it('accept blocked by a comment: disabled, saying the comment needs resolving', () => {
         renderWith(
             storeWith(proposalView({}, [commentThread('C-1', 'file:specs/rate-limits/spec.md')])),
-            <ReviewPanel />,
+            <Proposal />,
             'proposal'
         );
         const accept = screen.getByRole('button', { name: 'Accept proposal' });
@@ -305,7 +311,7 @@ describe('the review panel', () => {
     });
 
     it('request changes needs a comment or a message', async () => {
-        renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
+        renderWith(storeWith(proposalView()), <Proposal />, 'proposal');
         const user = userEvent.setup();
         await user.click(screen.getByRole('button', { name: 'Request changes' }));
         const send = screen.getByRole('button', { name: 'Send' });
@@ -315,13 +321,23 @@ describe('the review panel', () => {
         await waitFor(() => expect(posted).toEqual([{ type: 'proposal.requestChanges', text: 'Split the spec in two' }]));
     });
 
+    it('after a change request, Accept waits while the agent is revising, until the next validation', () => {
+        const view = proposalView();
+        view.phases = { ...view.phases, changesRequestedAt: NOW };
+        renderWith(storeWith(view), <Proposal />, 'proposal');
+        const accept = screen.getByRole('button', { name: 'Accept proposal' });
+        expect(accept).toBeDisabled();
+        expect(accept).toHaveAccessibleDescription('The agent is revising the proposal. You can accept once it validates again.');
+        expect(instance(document.getElementById('accept-reason'), HTMLElement)).toHaveAttribute('role', 'status');
+    });
+
     it('request changes keeps its text through a reload, and Cancel asks before discarding it', async () => {
-        const first = renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
+        const first = renderWith(storeWith(proposalView()), <Proposal />, 'proposal');
         const user = userEvent.setup();
         await user.click(screen.getByRole('button', { name: 'Request changes' }));
         typeInto(screen.getByLabelText('What should change?'), 'Split the spec in two');
         first.unmount();
-        renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
+        renderWith(storeWith(proposalView()), <Proposal />, 'proposal');
         expect(editorText(screen.getByLabelText('What should change?'))).toBe('Split the spec in two');
         const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
         await user.click(screen.getByRole('button', { name: 'Cancel' }));
@@ -337,7 +353,7 @@ describe('the review panel', () => {
     it('once accepted, shows no actions', () => {
         const view = proposalView();
         view.phases = { ...view.phases, acceptedAt: NOW };
-        renderWith(storeWith(view), <ReviewPanel />, 'proposal');
+        renderWith(storeWith(view), <Proposal />, 'proposal');
         expect(screen.queryByRole('button', { name: 'Accept proposal' })).toBeNull();
         expect(screen.queryByRole('button', { name: 'Request changes' })).toBeNull();
     });
@@ -354,9 +370,13 @@ describe('ending the session', () => {
         await waitFor(() => expect(posted).toEqual([{ type: 'session.end' }]));
     });
 
-    it('reads Finish once the proposal validates, also at the foot of the proposal', () => {
+    it('reads Finish once the proposal validates, also at the foot of the proposal, after Accept and not primary', () => {
         renderWith(storeWith(proposalView()), <Proposal />, 'proposal');
-        expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+        const finish = screen.getByRole('button', { name: 'Finish' });
+        expect(finish).not.toHaveClass('button-primary');
+        const accept = screen.getByRole('button', { name: 'Accept proposal' });
+        expect(accept).toHaveClass('button-primary');
+        expect(accept.compareDocumentPosition(finish) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     });
 
     it('is hidden once the session is read-only', () => {
