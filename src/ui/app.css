@@ -12,6 +12,20 @@
     --panel: 380px;
     --target: 36px;
     --page-width: 920px;
+    /* The stacking scale, lowest first. The first five lift a part above its neighbours inside one block or pane. */
+    --z-raised: 1;
+    --z-handle: 2;
+    --z-sticky-head: 3;
+    --z-sticky-file: 4;
+    --z-sticky: 5;
+    --z-tooltip: 5;
+    --z-popover: 10;
+    --z-scrim: 25;
+    --z-drawer: 30;
+    --z-floating: 45;
+    --z-modal: 50;
+    --z-composer: 55;
+    --z-toast: 60;
 }
 
 /* The top bar's page width choice, set on the root by pageWidth.ts. */
@@ -970,7 +984,7 @@ input[type="checkbox"] {
     position: fixed;
     left: 16px;
     bottom: 16px;
-    z-index: 60;
+    z-index: var(--z-toast);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -1020,7 +1034,7 @@ input[type="checkbox"] {
     top: 0;
     bottom: 0;
     width: 8px;
-    z-index: 2;
+    z-index: var(--z-handle);
     cursor: col-resize;
     touch-action: none;
 }
@@ -1130,7 +1144,7 @@ input[type="checkbox"] {
 .agent-now {
     position: sticky;
     top: 0;
-    z-index: 1;
+    z-index: var(--z-raised);
     display: flex;
     flex-wrap: wrap;
     align-items: center;
@@ -2752,7 +2766,7 @@ button.rail-strip-item {
 .phase-gate {
     position: sticky;
     bottom: 20px;
-    z-index: 5;
+    z-index: var(--z-sticky);
     display: flex;
     flex-direction: column;
     gap: 8px;
@@ -2826,7 +2840,7 @@ button.rail-strip-item {
     gap: 2px;
     opacity: 0;
     transition: opacity 120ms;
-    z-index: 1;
+    z-index: var(--z-raised);
     background: var(--surface);
     border-radius: 8px;
 }
@@ -3571,7 +3585,7 @@ button.rail-strip-item {
 /* Stays put on horizontal scroll. */
 .code-gutter {
     position: sticky;
-    z-index: 2;
+    z-index: var(--z-handle);
     left: 0;
     display: flex;
     align-items: center;
@@ -4321,7 +4335,7 @@ button.rail-strip-item {
 
 .tooltip {
     position: absolute;
-    z-index: 5;
+    z-index: var(--z-tooltip);
     pointer-events: none;
     padding: 6px 10px;
     border-radius: 6px;
@@ -4774,7 +4788,7 @@ button.rail-strip-item {
 .modal-backdrop {
     position: fixed;
     inset: 0;
-    z-index: 50;
+    z-index: var(--z-modal);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -5115,7 +5129,7 @@ button.rail-strip-item {
 
 .step-mark {
     position: relative;
-    z-index: 1;
+    z-index: var(--z-raised);
     width: 18px;
     height: 18px;
     border-radius: 50%;
@@ -5888,7 +5902,7 @@ button.rail-strip-item {
 .selection-toolbar {
     position: fixed;
     /* Over an open dialog, so text in one can be commented on too. */
-    z-index: 55;
+    z-index: var(--z-composer);
     display: flex;
     gap: 2px;
     padding: 4px;
@@ -5918,7 +5932,7 @@ button.rail-strip-item {
 .composer {
     position: fixed;
     /* Over an open dialog, whose buttons open it too ("Ask the agent" on a finding). */
-    z-index: 55;
+    z-index: var(--z-composer);
     display: flex;
     flex-direction: column;
     gap: 12px;
@@ -6099,7 +6113,7 @@ button.rail-strip-item {
         position: fixed;
         top: 0;
         bottom: 0;
-        z-index: 30;
+        z-index: var(--z-drawer);
         width: min(340px, 88vw);
         max-width: none;
         visibility: hidden;
@@ -6132,7 +6146,7 @@ button.rail-strip-item {
         display: block;
         position: fixed;
         inset: 0;
-        z-index: 25;
+        z-index: var(--z-scrim);
         border: none;
         background: var(--scrim);
     }
@@ -7978,7 +7992,7 @@ button.nav-item {
 /* Fixed to the window, placed by placePopup, so the scrolling dialog it opens in cannot cut it off. */
 .file-tree-popup {
     position: fixed;
-    z-index: 10;
+    z-index: var(--z-popover);
     min-width: 260px;
     overflow: auto;
     padding: 8px;
@@ -8073,7 +8087,7 @@ button.nav-item {
 /* The drawn caret, since read-only text shows none; it passes under the gutter when the code scrolls sideways. */
 .code-caret {
     position: absolute;
-    z-index: 1;
+    z-index: var(--z-raised);
     width: 2px;
     margin-left: -1px;
     background: var(--ink);
@@ -8107,7 +8121,7 @@ button.nav-item {
    marker, placed and kept inside the window by the script; it scrolls for long code. */
 .was-popover {
     position: fixed;
-    z-index: 45;
+    z-index: var(--z-floating);
     inset: auto;
     width: 560px;
     max-width: calc(100vw - 24px);
@@ -8228,7 +8242,7 @@ button.nav-item {
 .piece-head {
     position: sticky;
     top: 0;
-    z-index: 3;
+    z-index: var(--z-sticky-head);
     display: flex;
     align-items: center;
     gap: 8px;
@@ -8289,7 +8303,7 @@ button.nav-item {
 .piece-file-head {
     position: sticky;
     top: 0;
-    z-index: 4;
+    z-index: var(--z-sticky-file);
     display: flex;
     align-items: center;
     gap: 6px;
