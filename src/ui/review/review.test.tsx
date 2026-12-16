@@ -778,6 +778,76 @@ describe('the findings', () => {
         );
     });
 
+    it('triages with the keys: J and K move, A agrees, R rejects, W rewords, and focus moves to the next with no reaction', async () => {
+        const items = [item('I-1'), item('I-2'), item('I-3')];
+        render(<App store={storeWith(reviewView({ round: DONE, items, reactions: { 'I-2': { verdict: 'agree' } } }))} />);
+        expect(screen.getByText(/finding to finding/)).toHaveTextContent(
+            'J K finding to finding · A agree · W reword · R reject'
+        );
+        const card = (id: string) => instance(document.getElementById(`item-${id}`), HTMLElement);
+        fireEvent.keyDown(window, { key: 'j' });
+        expect(card('I-1')).toHaveFocus();
+        fireEvent.keyDown(window, { key: 'j' });
+        expect(card('I-2')).toHaveFocus();
+        fireEvent.keyDown(window, { key: 'k' });
+        expect(card('I-1')).toHaveFocus();
+        fireEvent.keyDown(window, { key: 'a' });
+        await waitFor(() => expect(card('I-3')).toHaveFocus());
+        fireEvent.keyDown(window, { key: 'r' });
+        await waitFor(() => expect(posted).toHaveLength(2));
+        fireEvent.keyDown(window, { key: 'w' });
+        const box = await screen.findByRole('textbox', { name: 'The comment in your words' });
+        // Typing in the box is not a key for the triage.
+        fireEvent.keyDown(box, { key: 'a' });
+        expect(posted).toEqual([
+            { type: 'item.react', itemId: 'I-1', verdict: 'agree' },
+            { type: 'item.react', itemId: 'I-3', verdict: 'reject' }
+        ]);
+    });
+
+    it('filters the findings by reaction, severity and kind', async () => {
+        const items = [
+            item('I-1'),
+            item('I-2', { severity: 'minor' }),
+            item('I-3', { kind: 'question', severity: undefined, likelihood: undefined, impact: undefined })
+        ];
+        render(<App store={storeWith(reviewView({ round: DONE, items, reactions: { 'I-1': { verdict: 'agree' } } }))} />);
+        const chips = within(screen.getByRole('group', { name: 'Show only' }));
+        const shown = () => [...document.querySelectorAll('.finding')].map((card) => card.id);
+        expect(shown()).toEqual(['item-I-1', 'item-I-2', 'item-I-3']);
+        await userEvent.click(chips.getByRole('button', { name: /No reaction yet/ }));
+        expect(shown()).toEqual(['item-I-2', 'item-I-3']);
+        await userEvent.click(chips.getByRole('button', { name: /Minor/ }));
+        expect(shown()).toEqual(['item-I-2']);
+        await userEvent.click(chips.getByRole('button', { name: /Question for the author/ }));
+        expect(shown()).toEqual([]);
+        await userEvent.click(screen.getByRole('button', { name: 'Show them all' }));
+        expect(shown()).toEqual(['item-I-1', 'item-I-2', 'item-I-3']);
+        expect(chips.getByRole('button', { name: /No reaction yet/ })).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('offers On to comments once every finding has a reaction, and adds a reason from a folded rejection', async () => {
+        const store = storeWith(
+            reviewView({ round: DONE, items: [item('I-1'), item('I-2')], reactions: { 'I-1': { verdict: 'agree' } } })
+        );
+        render(<App store={store} />);
+        expect(screen.queryByRole('button', { name: 'On to comments' })).toBeNull();
+        act(() =>
+            store.snapshot(
+                reviewView({
+                    round: DONE,
+                    items: [item('I-1'), item('I-2')],
+                    reactions: { 'I-1': { verdict: 'agree' }, 'I-2': { verdict: 'reject' } }
+                })
+            )
+        );
+        const card = within(instance(document.getElementById('item-I-2'), HTMLElement));
+        await userEvent.click(card.getByRole('button', { name: 'Add a reason (optional)' }));
+        expect(card.getByRole('textbox')).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'On to comments' }));
+        expect(await screen.findByRole('heading', { name: 'What you will post' })).toBeInTheDocument();
+    });
+
     it('says the review found nothing once the agent reports it done, and groups the diff into folders', async () => {
         const store = storeWith(reviewView({ round: DONE }));
         render(<App store={store} />);

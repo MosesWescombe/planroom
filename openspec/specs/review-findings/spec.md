@@ -126,6 +126,30 @@ Every finding SHALL take Agree, Reword or Reject, and the reviewer SHALL be able
 - **WHEN** one finding has no reaction and the reviewer opens Comments
 - **THEN** the page lists that finding as still needing a reaction
 
+### Requirement: Findings are triaged with keys and filters
+
+On the Review tab, J and K SHALL move focus between the findings shown, and A, W and R SHALL agree with, reword or reject the focused finding, except while the reviewer types or a dialog is open. A hint line on the tab SHALL show these keys. After a reaction, focus SHALL move to the next shown finding with no reaction. Filter chips SHALL show only the findings with no reaction yet, of one severity or of one kind, and combine. Once every finding has a reaction, the tab SHALL offer an "On to comments" button that opens the Comments tab.
+
+#### Scenario: Agree by key
+
+- **WHEN** the reviewer presses J to focus the first finding, then A
+- **THEN** the finding is agreed with and focus moves to the next finding with no reaction
+
+#### Scenario: Keys left alone while typing
+
+- **WHEN** the reviewer types the letter a in a rewording
+- **THEN** no reaction is sent
+
+#### Scenario: Filter
+
+- **WHEN** the reviewer turns on "No reaction yet" and the minor severity chip
+- **THEN** only the minor findings with no reaction show
+
+#### Scenario: On to comments
+
+- **WHEN** the last finding gets a reaction
+- **THEN** an "On to comments" button shows under the findings and opens the Comments tab
+
 ### Requirement: Findings show in five views, each can be turned off
 
 The page SHALL show findings as badge pins on the deck's flow, sequence and architecture diagrams at each finding's linked node, as cards beside their lines in the code viewer's diff mode for each changed file, as severity and kind charts, as a file heat map with a finding count on each changed file's row, and as a risk matrix from each issue's likelihood and impact. Each view SHALL be turned off by its preference.

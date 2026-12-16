@@ -7084,6 +7084,50 @@ button.nav-item {
     margin-left: auto;
 }
 
+/* The finding the triage keys act on: J and K move it, and focus follows it. */
+.finding.is-focused {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 1px var(--accent);
+}
+
+.finding:focus {
+    outline: none;
+}
+
+/* The chips that filter the findings, each on while pressed. */
+.finding-filters {
+    margin-bottom: 4px;
+}
+
+.filter-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 30px;
+    padding: 2px 12px;
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    background: var(--surface);
+    color: var(--ink-2);
+    font-size: 13px;
+    cursor: pointer;
+}
+
+.filter-chip[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+
+/* Under the findings once every one has a reaction: the way on to the comments. */
+.findings-foot {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 12px;
+}
+
 /* Context on a finding or a comment, behind a toggle. */
 .context-fold > summary {
     cursor: pointer;
