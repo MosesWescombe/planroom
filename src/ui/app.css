@@ -11,6 +11,9 @@
     --rail: 272px;
     --panel: 380px;
     --target: 36px;
+    /* Two button heights. The default follows --target, so it grows to the 44px touch target below 960px. */
+    --button-height: var(--target);
+    --button-height-sm: 32px;
     --page-width: 920px;
     /* The type scale, in rem so the browser's font size setting applies. Body copy is --text-body; nothing is smaller than --text-xs. */
     --text-xs: 0.6875rem;
@@ -348,7 +351,7 @@ kbd {
     align-items: center;
     justify-content: center;
     gap: var(--space-1_5);
-    min-height: 38px;
+    min-height: var(--button-height);
     padding: 0 var(--space-4);
     border-radius: var(--radius-md);
     font-size: var(--text-md);
@@ -395,18 +398,16 @@ kbd {
     border: none;
     background: var(--paper);
     color: var(--ink);
-    min-height: 44px;
     font-size: var(--text-body);
 }
 
 .button-small {
-    min-height: 32px;
+    min-height: var(--button-height-sm);
     padding: 0 var(--space-3);
     font-size: var(--text-base);
 }
 
 .button-large {
-    min-height: 44px;
     font-size: var(--text-body);
     width: 100%;
 }
@@ -416,7 +417,7 @@ kbd {
     display: inline-flex;
     align-items: center;
     gap: var(--space-1_5);
-    min-height: var(--target);
+    min-height: var(--button-height);
     padding: 0 var(--space-2_5);
     border: none;
     background: transparent;
@@ -2266,7 +2267,7 @@ button.rail-strip-item {
     flex-wrap: wrap;
     padding: var(--space-3) 0 var(--space-2_5);
     border-bottom: 1px solid var(--line);
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--space-4);
 }
 
 .group-title {
@@ -2289,7 +2290,7 @@ button.rail-strip-item {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--space-4);
 }
 
 .q-card.is-open:focus-within,
@@ -5663,7 +5664,7 @@ button.rail-strip-item {
     display: flex;
     flex-direction: column;
     gap: var(--space-4);
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--space-4);
 }
 
 .section-head {
@@ -5742,7 +5743,7 @@ button.rail-strip-item {
 }
 
 .section-block {
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--space-4);
 }
 
 .section-block + .section-block,
@@ -6046,7 +6047,7 @@ button.rail-strip-item {
 }
 
 .segmented button {
-    min-height: 32px;
+    min-height: var(--button-height-sm);
     padding: 0 var(--space-3_5);
     border: none;
     border-radius: var(--radius);
@@ -6064,7 +6065,7 @@ button.rail-strip-item {
 }
 
 .file-body {
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--space-4);
 }
 
 .spec-view,
@@ -6347,6 +6348,7 @@ button.rail-strip-item {
 @media (max-width: 959.98px) {
     :root {
         --target: 44px;
+        --button-height-sm: var(--target);
     }
 
     .narrow-only {
@@ -6417,15 +6419,10 @@ button.rail-strip-item {
         height: 44px;
     }
 
-    .button-primary,
-    .button-secondary,
-    .button-inverse,
-    .button-small,
     .choice-chip,
     .choice-chip.small,
-    .segmented button,
     .selection-toolbar button {
-        min-height: 44px;
+        min-height: var(--target);
     }
 
     .main-inner {
@@ -6757,7 +6754,7 @@ button.rail-strip-item {
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     background: var(--surface);
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--space-4);
 }
 
 .slide-title {
@@ -7523,7 +7520,7 @@ button.nav-item {
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     background: var(--surface);
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--space-4);
 }
 
 .finding.is-blocker {
@@ -7967,7 +7964,7 @@ button.nav-item {
     overflow: hidden;
     background: var(--surface);
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--space-4);
 }
 
 .bb-card.is-summary {
@@ -9528,7 +9525,7 @@ button.nav-item {
 
 .annotation-card {
     border-radius: var(--radius);
-    scroll-margin-top: 16px;
+    scroll-margin-top: var(--space-4);
 }
 
 .annotation-card:focus-visible {
