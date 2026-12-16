@@ -604,6 +604,14 @@ export function SwitchToPullRequest({ branch }: { branch: string }) {
 }
 
 /**
+ * What Post asks before it publishes `count` comments on a host with no drafts, `host` by name, where each one notifies
+ * the author at once and cannot be taken back from here.
+ */
+export function publishQuestion(count: number, host: string): string {
+    return `Publish ${plural(count, 'comment')} on ${host} now? ${count === 1 ? 'It goes' : 'They go'} live at once and the author is notified. This cannot be undone from here.`;
+}
+
+/**
  * Post, and how it went: the head check's choices, "posted 6 of 7" with the failures to retry, or the link to the PR,
  * where the reviewer finishes a review posted as drafts. Off while credentials are missing, with what to set. A local
  * branch copies the comments as Markdown instead, which sends nothing anywhere.
@@ -644,8 +652,15 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
         );
     }
     const posted = comments.filter((comment) => round.posts[comment.key]?.id !== undefined).length;
-    const post = (picked?: Record<string, Choice>) =>
+    // A host with no drafts publishes each comment, and notifies the author, the moment it lands: ask first.
+    const unsent = comments.filter((comment) => {
+        const sent = round.posts[comment.key];
+        return sent?.id === undefined && !sent?.dropped;
+    }).length;
+    const post = (picked?: Record<string, Choice>) => {
+        if (!drafts && !window.confirm(publishQuestion(unsent, hostName))) return;
         quietly(track(send({ type: 'comments.post', ...(picked ? { choices: picked } : {}) })));
+    };
     const { posting } = round;
     if (round.postedAt)
         return (
@@ -742,8 +757,8 @@ function railTitle(comment: DerivedComment): string {
     return comment.title ?? comment.text.trim().split('\n')[0]!;
 }
 
-/** The rail: the comments by title, oldest first, the summary last. */
-function CommentList({ comments }: { comments: DerivedComment[] }) {
+/** The rail: the comments by title, oldest first, the summary last, each that failed to post marked. */
+function CommentList({ comments, round }: { comments: DerivedComment[]; round: RoundRecord }) {
     const ordered = useMemo(() => [...comments].sort(byCreation), [comments]);
     return (
         <nav className="rail" aria-label="Comments">
@@ -762,6 +777,11 @@ function CommentList({ comments }: { comments: DerivedComment[] }) {
                             }}
                         >
                             <RailEntryText anchor={comment.anchor} title={railTitle(comment)} />
+                            {round.posts[comment.key]?.error && (
+                                <span className="state-mark state-failed" role="img" aria-label="failed to post">
+                                    <WarningIcon size={11} />
+                                </span>
+                            )}
                         </a>
                     </li>
                 ))}
@@ -799,7 +819,7 @@ export function CommentsTab() {
     return (
         <>
             <Rail>
-                <CommentList comments={parts.comments} />
+                <CommentList comments={parts.comments} round={round} />
             </Rail>
             <main className="main" id="main">
                 <div className="main-inner">

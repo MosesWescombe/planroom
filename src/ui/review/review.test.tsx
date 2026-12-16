@@ -1005,6 +1005,45 @@ describe('the comments', () => {
         expect(screen.queryByRole('checkbox', { name: 'Make it a task' })).toBeNull();
     });
 
+    it('asks before publishing on Azure DevOps, naming how many comments go live', async () => {
+        const confirm = vi.fn(() => false);
+        vi.stubGlobal('confirm', confirm);
+        await comments({
+            pr: 'azure',
+            items: [item('I-1'), item('I-2')],
+            reactions: { 'I-1': { verdict: 'agree' }, 'I-2': { verdict: 'agree' } }
+        });
+        await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+        expect(confirm).toHaveBeenCalledWith(
+            'Publish 2 comments on Azure DevOps now? They go live at once and the author is notified. This cannot be undone from here.'
+        );
+        expect(posted).toEqual([]);
+        confirm.mockReturnValue(true);
+        await userEvent.click(screen.getByRole('button', { name: 'Post' }));
+        expect(posted).toEqual([{ type: 'comments.post' }]);
+    });
+
+    it('posts drafts on Bitbucket without asking, and marks a comment that failed in the rail', async () => {
+        const confirm = vi.fn(() => false);
+        vi.stubGlobal('confirm', confirm);
+        await comments({
+            pr: true,
+            items: [item('I-1'), item('I-2')],
+            reactions: { 'I-1': { verdict: 'agree' }, 'I-2': { verdict: 'agree' } },
+            round: {
+                ...DONE,
+                previewing: true,
+                posting: { state: 'partial', at: NOW },
+                posts: { 'item:I-1': { id: 7, body: 'x' }, 'item:I-2': { body: 'x', error: 'Rate limited' } }
+            }
+        });
+        const rail = within(screen.getByRole('navigation', { name: 'Comments' }));
+        expect(rail.getAllByRole('img', { name: 'failed to post' })).toHaveLength(1);
+        await userEvent.click(screen.getByRole('button', { name: 'Retry' }));
+        expect(confirm).not.toHaveBeenCalled();
+        expect(posted).toEqual([{ type: 'comments.post' }]);
+    });
+
     it('keeps Post off with what to set while the credentials are missing', async () => {
         await comments({
             pr: true,

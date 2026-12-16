@@ -417,6 +417,11 @@ p {
     color: var(--surface);
 }
 
+.state-failed {
+    background: var(--agent-soft);
+    color: var(--agent-text);
+}
+
 .merge-mark {
     color: var(--muted);
     display: inline-flex;
