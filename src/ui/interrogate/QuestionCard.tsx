@@ -375,11 +375,66 @@ function Inputs({
 
     const multi = question.input === 'multi';
     const writing = !multi && draft.text !== undefined;
-    return (
-        <div className="q-inputs">
-            <div className="chip-row" role="group" aria-label={multi ? 'Pick any that apply' : 'Pick one'}>
+    const hint = multi ? 'Pick any' : 'Pick one';
+    const isPicked = (id: string) => (multi ? Boolean(draft.choices?.includes(id)) : draft.choice === id);
+    const pick = (id: string) => {
+        const picked = isPicked(id);
+        if (multi) {
+            setDraft({
+                ...draft,
+                choices: picked ? (draft.choices ?? []).filter((choice) => choice !== id) : [...(draft.choices ?? []), id]
+            });
+        } else setDraft({ ...draft, choice: picked ? undefined : id, text: undefined });
+    };
+    const writeOwn = () => setDraft({ ...draft, choice: undefined, text: writing ? undefined : '' });
+    // Options with a description or a trade-off need room to show them, so they become option cards, not chips.
+    const described = options.some((option) => option.detail || option.tradeoff);
+    const hintLine = (
+        <span className="choice-hint" id={`${name}-hint`}>
+            {hint}
+        </span>
+    );
+    const choices = described ? (
+        <div className="q-choice-cards" role="group" aria-labelledby={`${name}-hint`}>
+            {hintLine}
+            {options.map((option) => {
+                const picked = isPicked(option.id);
+                return (
+                    <label key={option.id} className={`option-card${picked ? ' is-selected' : ''}`}>
+                        <input
+                            type={multi ? 'checkbox' : 'radio'}
+                            name={name}
+                            checked={picked}
+                            disabled={disabled}
+                            onChange={() => pick(option.id)}
+                        />
+                        <span className="option-body">
+                            <span className="option-label">
+                                <span>{option.label}</span>
+                                {option.recommended && <span className="recommends">Agent recommends</span>}
+                                {lastAnswer(option.id)}
+                            </span>
+                            {option.detail && <span className="option-detail">{option.detail}</span>}
+                            {option.tradeoff && <span className="option-tradeoff">Trade-off: {option.tradeoff}</span>}
+                        </span>
+                    </label>
+                );
+            })}
+            {!multi && (
+                <label className={`option-card is-own${writing ? ' is-selected' : ''}`}>
+                    <input type="radio" name={name} checked={writing} disabled={disabled} onChange={writeOwn} />
+                    <span className="option-body">
+                        <span className="option-label">Write my own…</span>
+                    </span>
+                </label>
+            )}
+        </div>
+    ) : (
+        <>
+            {hintLine}
+            <div className="chip-row" role="group" aria-labelledby={`${name}-hint`}>
                 {options.map((option) => {
-                    const pressed = multi ? Boolean(draft.choices?.includes(option.id)) : draft.choice === option.id;
+                    const pressed = isPicked(option.id);
                     return (
                         <button
                             key={option.id}
@@ -387,20 +442,10 @@ function Inputs({
                             className={`choice-chip${pressed ? ' is-pressed' : ''}${option.recommended ? ' is-recommended' : ''}`}
                             aria-pressed={pressed}
                             disabled={disabled}
-                            title={option.detail}
-                            onClick={() =>
-                                multi
-                                    ? setDraft({
-                                          ...draft,
-                                          choices: pressed
-                                              ? (draft.choices ?? []).filter((id) => id !== option.id)
-                                              : [...(draft.choices ?? []), option.id]
-                                      })
-                                    : setDraft({ ...draft, choice: pressed ? undefined : option.id, text: undefined })
-                            }
+                            onClick={() => pick(option.id)}
                         >
                             {option.label}
-                            {option.recommended && <span className="visually-hidden"> (agent recommends)</span>}
+                            {option.recommended && <span className="chip-recommended">Recommended</span>}
                             {lastAnswer(option.id)}
                         </button>
                     );
@@ -411,12 +456,17 @@ function Inputs({
                         className={`choice-chip is-own${writing ? ' is-pressed' : ''}`}
                         aria-pressed={writing}
                         disabled={disabled}
-                        onClick={() => setDraft({ ...draft, choice: undefined, text: writing ? undefined : '' })}
+                        onClick={writeOwn}
                     >
                         Write my own…
                     </button>
                 )}
             </div>
+        </>
+    );
+    return (
+        <div className="q-inputs">
+            {choices}
             {(writing || (multi && question.allowOther)) && (!disabled || draft.text) && (
                 <>
                     <label className="visually-hidden" id={`${name}-own-label`} htmlFor={`${name}-own`}>

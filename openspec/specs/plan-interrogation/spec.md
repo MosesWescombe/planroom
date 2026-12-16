@@ -13,13 +13,20 @@ goes ahead with one.
 Each question SHALL render as a card with its title, impact, context (why, findings, source references and any
 catalog blocks) and one input type: `single` as option cards with detail and trade-off, `multi` as checkbox chips,
 `chips` as one row of short answers that always ends with "Write my own", `freeform` as a growing text box,
-`assumption` or `directions`. A question that allows other answers SHALL also offer "Your own answer". At most one
-option SHALL be marked recommended.
+`assumption` or `directions`. `multi` and `chips` SHALL say "Pick any" or "Pick one" above their choices, and when any
+of their options has a detail or a trade-off they SHALL render as option cards, with checkboxes for `multi`, that show
+both. A question that allows other answers SHALL also offer "Your own answer". At most one option SHALL be marked
+recommended, with a visible mark that stays while it is picked.
 
 #### Scenario: Recommended option
 
 - **WHEN** Q-12 is a `single` question whose option A is recommended
 - **THEN** option A shows "Agent recommends" and the others do not
+
+#### Scenario: Multi options with trade-offs
+
+- **WHEN** Q-2 is a `multi` question whose "Per org" option has a trade-off
+- **THEN** Q-2 reads "Pick any" and shows each option as a card with a checkbox, its detail and its trade-off
 
 #### Scenario: Diagram in context
 

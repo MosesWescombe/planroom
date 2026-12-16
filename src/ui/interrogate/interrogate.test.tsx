@@ -91,6 +91,46 @@ describe('question cards', () => {
         expect(within(card('Q-3')).getByLabelText('Your answer')).toHaveAttribute('role', 'textbox');
     });
 
+    it('chips: "Pick one" or "Pick any" shows, and the recommended chip says so even when pressed', () => {
+        const questions = [questionRecord('Q-1', 'open', { input: 'chips' }), questionRecord('Q-2', 'open', { input: 'multi' })];
+        renderWith(
+            storeWith(makeView({ questions })),
+            <>
+                <QuestionCard id="Q-1" />
+                <QuestionCard id="Q-2" />
+            </>
+        );
+        expect(within(card('Q-1')).getByRole('group', { name: 'Pick one' })).toBeInTheDocument();
+        expect(within(card('Q-2')).getByRole('group', { name: 'Pick any' })).toBeInTheDocument();
+        const recommended = within(card('Q-2')).getByRole('button', { name: /Option A/ });
+        expect(within(recommended).getByText('Recommended')).toBeVisible();
+        fireEvent.click(recommended);
+        expect(recommended).toHaveAttribute('aria-pressed', 'true');
+        expect(within(recommended).getByText('Recommended')).toBeVisible();
+    });
+
+    it('multi options with a description or trade-off become option cards with checkboxes that show both', async () => {
+        const question = questionRecord('Q-2', 'open', {
+            input: 'multi',
+            options: [
+                { id: 'a', label: 'Per key', detail: 'Each API key has its own bucket.', recommended: true },
+                { id: 'b', label: 'Per org', tradeoff: 'One noisy key starves the rest.' }
+            ]
+        });
+        renderWith(storeWith(makeView({ questions: [question] })), <QuestionCard id="Q-2" />);
+        const group = within(card('Q-2')).getByRole('group', { name: 'Pick any' });
+        expect(group).toHaveTextContent('Each API key has its own bucket.');
+        expect(group).toHaveTextContent('Trade-off: One noisy key starves the rest.');
+        expect(within(group).getByRole('checkbox', { name: /Per key/ })).toHaveAccessibleName(/Agent recommends/);
+        const user = userEvent.setup();
+        await user.click(within(group).getByRole('checkbox', { name: /Per key/ }));
+        await user.click(within(group).getByRole('checkbox', { name: /Per org/ }));
+        await user.click(screen.getByRole('button', { name: 'Save answer' }));
+        await waitFor(() =>
+            expect(posted).toEqual([{ type: 'answer.submit', questionId: 'Q-2', version: 1, answer: { choices: ['a', 'b'] } }])
+        );
+    });
+
     it('save: posts the answer with its note, and the card shows as answered', async () => {
         const store = storeWith(makeView({ questions: [questionRecord('Q-14')] }));
         renderWith(store, <QuestionCard id="Q-14" />);
