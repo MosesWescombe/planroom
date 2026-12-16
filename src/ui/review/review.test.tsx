@@ -17,7 +17,18 @@ import {
 } from '../../shared/review';
 import type { ActivityEntry } from '../../shared/view';
 import { blockRecord, NOW } from '../../test/fixtures';
-import { defined, editorOf, instance, makeView, OnScreen, posted, renderWith, storeWith, typeInto } from '../../test/harness';
+import {
+    defined,
+    editorOf,
+    editorText,
+    instance,
+    makeView,
+    OnScreen,
+    posted,
+    renderWith,
+    storeWith,
+    typeInto
+} from '../../test/harness';
 import { App } from '../App';
 import { BlockView } from '../blocks/Block';
 import { type BlobLoader, buildHtml } from '../exportHtml';
@@ -705,7 +716,7 @@ describe('the findings', () => {
         expect(screen.getByText('- Claude')).toBeInTheDocument();
     });
 
-    it('agree, reword and reject each send their reaction, a rejection with its reason', async () => {
+    it('agree, reword and reject each send their reaction, a rejection at once with no reason', async () => {
         render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1'), item('I-2'), item('I-3')] }))} />);
         const card = (id: string) => within(instance(document.getElementById(`item-${id}`), HTMLElement));
         await userEvent.click(card('I-1').getByRole('button', { name: 'Agree' }));
@@ -713,13 +724,58 @@ describe('the findings', () => {
         typeInto(card('I-2').getByRole('textbox'), 'Cap it at one?');
         await userEvent.click(card('I-2').getByRole('button', { name: 'Use my wording' }));
         await userEvent.click(card('I-3').getByRole('button', { name: 'Reject' }));
-        typeInto(card('I-3').getByRole('textbox'), 'handled in the caller');
-        await userEvent.click(card('I-3').getByRole('button', { name: 'Reject it' }));
         expect(posted).toEqual([
             { type: 'item.react', itemId: 'I-1', verdict: 'agree' },
             { type: 'item.react', itemId: 'I-2', verdict: 'reword', text: 'Cap it at one?' },
-            { type: 'item.react', itemId: 'I-3', verdict: 'reject', reason: 'handled in the caller' }
+            { type: 'item.react', itemId: 'I-3', verdict: 'reject' }
         ]);
+    });
+
+    it('rejects with an optional reason, typed before or after rejecting', async () => {
+        const store = storeWith(reviewView({ round: DONE, items: [item('I-1'), item('I-2')] }));
+        render(<App store={store} />);
+        const card = (id: string) => within(instance(document.getElementById(`item-${id}`), HTMLElement));
+        await userEvent.click(card('I-1').getByRole('button', { name: 'Add a reason (optional)' }));
+        expect(card('I-1').getByText(/The agent reads it and may soften related findings/)).toBeInTheDocument();
+        typeInto(card('I-1').getByRole('textbox'), 'handled in the caller');
+        await userEvent.click(card('I-1').getByRole('button', { name: 'Reject with this reason' }));
+        act(() =>
+            store.snapshot(
+                reviewView({ round: DONE, items: [item('I-1'), item('I-2')], reactions: { 'I-2': { verdict: 'reject' } } })
+            )
+        );
+        await userEvent.click(card('I-2').getByRole('button', { name: 'Show' }));
+        expect(card('I-2').getByRole('status')).toHaveTextContent('You rejected it.');
+        await userEvent.click(card('I-2').getByRole('button', { name: 'Add a reason (optional)' }));
+        typeInto(card('I-2').getByRole('textbox'), 'not worth it');
+        await userEvent.click(card('I-2').getByRole('button', { name: 'Save the reason' }));
+        expect(posted).toEqual([
+            { type: 'item.react', itemId: 'I-1', verdict: 'reject', reason: 'handled in the caller' },
+            { type: 'item.react', itemId: 'I-2', verdict: 'reject', reason: 'not worth it' }
+        ]);
+    });
+
+    it('keeps a half-typed rewording across a tab switch, and asks before Cancel throws it away', async () => {
+        const confirm = vi.fn(() => false);
+        vi.stubGlobal('confirm', confirm);
+        render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1')] }))} />);
+        await userEvent.click(screen.getByRole('button', { name: /Review/ }));
+        await userEvent.click(screen.getByRole('button', { name: 'Reword' }));
+        typeInto(screen.getByRole('textbox', { name: 'The comment in your words' }), 'Cap it at one?');
+        await userEvent.click(screen.getByRole('button', { name: /Comments/ }));
+        await userEvent.click(screen.getByRole('button', { name: /Review/ }));
+        const box = screen.getByRole('textbox', { name: 'The comment in your words' });
+        expect(editorText(box)).toBe('Cap it at one?');
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(confirm).toHaveBeenCalledWith('Discard what you typed? It has not been sent.');
+        expect(screen.getByRole('textbox', { name: 'The comment in your words' })).toBeInTheDocument();
+        confirm.mockReturnValue(true);
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(screen.queryByRole('textbox', { name: 'The comment in your words' })).toBeNull();
+        await userEvent.click(screen.getByRole('button', { name: 'Reword' }));
+        expect(editorText(screen.getByRole('textbox', { name: 'The comment in your words' }))).toBe(
+            'Can two retries outlast the caller?'
+        );
     });
 
     it('says the review found nothing once the agent reports it done, and groups the diff into folders', async () => {

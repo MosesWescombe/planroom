@@ -63,18 +63,23 @@ function DiffContext({ round, anchor }: { round: number; anchor: CodeAnchor }) {
     );
 }
 
-/** A comment's Markdown in one editor that renders as it is typed, with the sign-off Bitbucket will add under it. */
+/**
+ * A comment's Markdown in one editor that renders as it is typed, with the sign-off Bitbucket will add under it.
+ * `autoFocus` puts the caret in it once it opens.
+ */
 export function CommentEditor({
     id,
     label,
     value,
     signed,
+    autoFocus = false,
     onChange
 }: {
     id: string;
     label: string;
     value: string;
     signed: boolean;
+    autoFocus?: boolean;
     onChange: (value: string) => void;
 }) {
     return (
@@ -82,7 +87,7 @@ export function CommentEditor({
             <span className="field-label" id={`${id}-label`}>
                 {label}
             </span>
-            <MarkdownEditor id={id} labelId={`${id}-label`} value={value} onChange={onChange} />
+            <MarkdownEditor id={id} labelId={`${id}-label`} value={value} autoFocus={autoFocus} onChange={onChange} />
             {signed && (
                 <div className="bb-body comment-signoff" aria-label="Sign-off added when posted">
                     <BitbucketMarkdown source={SIGN_OFF_MARKDOWN} />

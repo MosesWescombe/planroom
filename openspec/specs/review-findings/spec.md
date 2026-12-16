@@ -94,17 +94,27 @@ The Review tab SHALL stay locked until the reviewer finishes the walkthrough or 
 
 ### Requirement: Each finding is agreed, reworded or rejected
 
-Every finding SHALL take Agree, Reword or Reject, and the reviewer SHALL be able to open a thread to argue with the agent first. Agree SHALL queue the agent's drafted comment. Reword SHALL queue the reviewer's text. Reject SHALL queue nothing, keep the reviewer's reason on the page and send it to the agent, which MAY withdraw or soften related findings before the reviewer reaches them. Every finding SHALL need an explicit reaction before comments are previewed.
+Every finding SHALL take Agree, Reword or Reject, and the reviewer SHALL be able to open a thread to argue with the agent first. Agree SHALL queue the agent's drafted comment. Reword SHALL queue the reviewer's text. Reject SHALL take effect at once, as Agree does, and SHALL queue nothing. A reason for a rejection SHALL be optional: an "Add a reason" link beside Reject SHALL open a box, labelled as optional, before or after the rejection. A reason SHALL show on the card and go to the agent, which MAY withdraw or soften related findings before the reviewer reaches them. With no reason, the agent SHALL leave the other findings as they are. Text typed into a rewording or a reason SHALL be kept in the browser until it is sent, so a tab switch or a reload does not lose it, and Cancel or Escape SHALL ask before throwing typed text away. Every finding SHALL need an explicit reaction before comments are previewed.
 
 #### Scenario: Agree
 
 - **WHEN** the reviewer agrees with a finding
 - **THEN** the agent's draft is queued as a comment
 
+#### Scenario: Reject with no reason
+
+- **WHEN** the reviewer presses Reject on a finding
+- **THEN** the rejection is sent at once with no reason, no comment is queued, the card reads "You rejected it." and the agent leaves the other findings as they are
+
 #### Scenario: Reject with a reason
 
-- **WHEN** the reviewer rejects a finding with the reason "handled in the caller"
+- **WHEN** the reviewer rejects a finding with the reason "handled in the caller", typed before or after pressing Reject
 - **THEN** no comment is queued, the reason shows on the card and the agent receives it
+
+#### Scenario: Typed text survives a tab switch
+
+- **WHEN** the reviewer types half a rewording, switches to the Comments tab and back
+- **THEN** the rewording box is open again with the half-typed text in it
 
 #### Scenario: Agent softens related findings
 

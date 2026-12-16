@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, useState } from 'react';
+import { createContext, type KeyboardEvent, memo, useContext, useEffect, useRef, useState } from 'react';
 import { barConfig, fileTreeConfig, riskMatrixConfig } from '../../shared/blocks';
 import {
     byCreation,
@@ -30,8 +30,10 @@ import { Rail } from '../components/Rail';
 import { RailEntryText } from '../components/RailEntry';
 import { buildTree, commonRoot, type Folder } from '../fileTree';
 import { plural } from '../format';
+import { storageScope } from '../local';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useRecord, useSelector } from '../store';
+import { confirmDiscard, loadTextDraft, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { useViewed } from '../viewed';
 import { BitbucketComment, CommentEditor, ContextFold } from './BitbucketComment';
@@ -48,22 +50,87 @@ export const KIND_NAMES: Record<ItemKind, string> = {
 /** The verb a reaction reads as. */
 const DONE: Record<string, string> = { agree: 'You agreed', reword: 'You reworded it', reject: 'You rejected it' };
 
+/** What the Review tab's triage hears from each finding, and asks of it: open its rewording. */
+interface Triage {
+    /** A finding was reacted to from its card, so focus can move on to the next without one. */
+    reacted: (id: string) => void;
+    /** The finding whose rewording the W key opened, once per press. */
+    rewording?: { id: string; press: number };
+}
+
+const TriageContext = createContext<Triage>({ reacted: () => undefined });
+
+/** The box a reaction has open: the rewording, or the optional reason for a rejection. */
+type ReactionBox = 'reword' | 'reason';
+
 /**
  * Agree, Reword or Reject a finding, or ask the agent about it first in a thread. Agree queues its draft, Reword the
- * reviewer's text, and Reject nothing, with the reason going to the agent.
+ * reviewer's text, and Reject nothing, at once, with an optional reason for the agent added before or after. The text
+ * typed in either box is kept in this browser until it is sent, so switching tab loses nothing, and a box left with
+ * text in it opens again.
  */
 function Reaction({ item }: { item: ItemRecord }) {
     const reaction = useSelector((view) => view.reactions[item.id], deepEqual);
     const posted = useSelector((view) => view.review?.rounds.at(-1)?.posts[`item:${item.id}`]?.id !== undefined);
     const current = useSelector((view) => view.review?.rounds.at(-1)?.n === item.round);
+    const scope = useSelector(storageScope);
     const readOnly = useReadOnly();
     const { send } = useActions();
+    const triage = useContext(TriageContext);
     const [busy, track] = useBusy();
-    const [mode, setMode] = useState<'reword' | 'reject'>();
-    const [text, setText] = useState(reaction?.text ?? item.draft);
-    const [reason, setReason] = useState(reaction?.reason ?? '');
+    const keys = { reword: `reword:${item.id}`, reason: `reject:${item.id}` };
+    const starts = { reword: reaction?.text ?? item.draft, reason: reaction?.reason ?? '' };
+    const [text, setText, clearText] = useTextDraft(keys.reword, starts.reword);
+    const [reason, setReason, clearReason] = useTextDraft(keys.reason, starts.reason);
+    const [box, setBox] = useState<ReactionBox | undefined>(() =>
+        loadTextDraft(scope, keys.reword) !== undefined
+            ? 'reword'
+            : loadTextDraft(scope, keys.reason) !== undefined
+              ? 'reason'
+              : undefined
+    );
+    const [focus, setFocus] = useState(false);
+    /** What the open box holds that is not sent yet: nothing while it still shows what it opened with. */
+    const unsent =
+        box === 'reword'
+            ? text === starts.reword
+                ? ''
+                : text
+            : box === 'reason'
+              ? reason === starts.reason
+                  ? ''
+                  : reason
+              : '';
+    /** Close the open box, after asking when it holds unsent text; false when the reviewer keeps it. */
+    const close = (): boolean => {
+        if (!confirmDiscard(unsent)) return false;
+        if (box === 'reword') clearText();
+        if (box === 'reason') clearReason();
+        setBox(undefined);
+        return true;
+    };
+    /** Open `next`, starting from the latest reaction unless a draft of it is kept. */
+    const open = (next: ReactionBox) => {
+        if (box && box !== next && !close()) return;
+        if (next === 'reword' && loadTextDraft(scope, keys.reword) === undefined) setText(starts.reword);
+        if (next === 'reason' && loadTextDraft(scope, keys.reason) === undefined) setReason(starts.reason);
+        setFocus(true);
+        setBox(next);
+    };
+    // The W key on the Review tab opens this finding's rewording.
+    // biome-ignore lint/correctness/useExhaustiveDependencies: only a new press opens it
+    useEffect(() => {
+        if (triage.rewording?.id === item.id) open('reword');
+    }, [triage.rewording]);
     const react = (request: { verdict: 'agree' | 'reword' | 'reject'; text?: string; reason?: string }) =>
-        quietly(track(send({ type: 'item.react', itemId: item.id, ...request })).then(() => setMode(undefined)));
+        quietly(
+            track(send({ type: 'item.react', itemId: item.id, ...request })).then(() => {
+                if (request.verdict === 'reword') clearText();
+                if (request.reason !== undefined) clearReason();
+                setBox(undefined);
+                triage.reacted(item.id);
+            })
+        );
     /** The chosen reaction's button stands out. */
     const look = (verdict: string) =>
         reaction?.verdict === verdict ? 'button-primary button-small' : 'button-secondary button-small';
@@ -85,6 +152,14 @@ function Reaction({ item }: { item: ItemRecord }) {
         </div>
     );
     if (readOnly || !current || posted) return status ?? null;
+    const rejected = reaction?.verdict === 'reject';
+    /** Escape closes the open box, after asking when it holds unsent text. */
+    const onKeyDown = (event: KeyboardEvent<HTMLFormElement>) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        close();
+    };
     return (
         <div className="reaction">
             {status}
@@ -102,20 +177,25 @@ function Reaction({ item }: { item: ItemRecord }) {
                     type="button"
                     className={look('reword')}
                     aria-pressed={reaction?.verdict === 'reword'}
-                    aria-expanded={mode === 'reword'}
-                    onClick={() => setMode(mode === 'reword' ? undefined : 'reword')}
+                    aria-expanded={box === 'reword'}
+                    onClick={() => (box === 'reword' ? close() : open('reword'))}
                 >
                     Reword
                 </button>
                 <button
                     type="button"
                     className={look('reject')}
-                    aria-pressed={reaction?.verdict === 'reject'}
-                    aria-expanded={mode === 'reject'}
-                    onClick={() => setMode(mode === 'reject' ? undefined : 'reject')}
+                    aria-pressed={rejected}
+                    disabled={busy}
+                    onClick={() => react({ verdict: 'reject', ...(reaction?.reason ? { reason: reaction.reason } : {}) })}
                 >
                     Reject
                 </button>
+                {box !== 'reason' && (
+                    <button type="button" className="button-link small" aria-expanded={false} onClick={() => open('reason')}>
+                        {rejected && reaction.reason ? 'Change the reason' : 'Add a reason (optional)'}
+                    </button>
+                )}
                 <button
                     type="button"
                     className="button-link"
@@ -124,9 +204,10 @@ function Reaction({ item }: { item: ItemRecord }) {
                     Ask the agent
                 </button>
             </div>
-            {mode === 'reword' && (
+            {box === 'reword' && (
                 <form
                     className="reaction-form"
+                    onKeyDown={onKeyDown}
                     onSubmit={(event) => {
                         event.preventDefault();
                         if (text.trim()) react({ verdict: 'reword', text });
@@ -137,34 +218,47 @@ function Reaction({ item }: { item: ItemRecord }) {
                         label="The comment in your words"
                         value={text}
                         signed
+                        autoFocus={focus}
                         onChange={setText}
                     />
-                    <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>
-                        Use my wording
-                    </button>
+                    <div className="row">
+                        <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>
+                            Use my wording
+                        </button>
+                        <button type="button" className="button-text" onClick={close}>
+                            Cancel
+                        </button>
+                    </div>
                 </form>
             )}
-            {mode === 'reject' && (
+            {box === 'reason' && (
                 <form
                     className="reaction-form"
+                    onKeyDown={onKeyDown}
                     onSubmit={(event) => {
                         event.preventDefault();
                         if (reason.trim()) react({ verdict: 'reject', reason });
                     }}
                 >
                     <label className="field-label" id={`reject-${item.id}-label`} htmlFor={`reject-${item.id}`}>
-                        Why? The agent reads this and may soften related findings.
+                        Why you reject it, if you want to say. The agent reads it and may soften related findings.
                     </label>
                     <MarkdownEditor
                         id={`reject-${item.id}`}
                         labelId={`reject-${item.id}-label`}
                         rows={2}
                         value={reason}
+                        autoFocus={focus}
                         onChange={setReason}
                     />
-                    <button type="submit" className="button-primary button-small" disabled={busy || !reason.trim()}>
-                        Reject it
-                    </button>
+                    <div className="row">
+                        <button type="submit" className="button-primary button-small" disabled={busy || !reason.trim()}>
+                            {rejected ? 'Save the reason' : 'Reject with this reason'}
+                        </button>
+                        <button type="button" className="button-text" onClick={close}>
+                            Cancel
+                        </button>
+                    </div>
                 </form>
             )}
         </div>
