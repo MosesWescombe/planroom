@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useMemo, useState } from 'react';
+import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react';
 import {
     byCreation,
     commentsMarkdown,
@@ -8,13 +8,14 @@ import {
     findingsUnlocked,
     type HostTraits,
     hostOf,
+    type NoteRecord,
     type RoundRecord,
     SIGN_OFF,
     SIGN_OFF_LOCK,
     unreacted
 } from '../../shared/review';
 import { CodeViewer } from '../code/CodeViewer';
-import { CheckIcon, WarningIcon } from '../components/icons';
+import { CheckIcon, CloseIcon, WarningIcon } from '../components/icons';
 import { BitbucketMarkdown, TitleMarkdown } from '../components/Markdown';
 import { Modal } from '../components/Modal';
 import { Rail } from '../components/Rail';
@@ -45,9 +46,20 @@ const SOURCES: Record<DerivedComment['source'], string> = {
 
 /**
  * One comment as its host will show it, anchored to its diff lines, with how much of it is the reviewer's own, its
- * sign-off and its task where the host has tasks, and what happened when it was posted.
+ * sign-off and its task where the host has tasks, and what happened when it was posted. `onDeleted` hears of a comment
+ * of the reviewer's own once it is deleted, so it can be brought back.
  */
-function CommentCard({ comment, round, editable }: { comment: DerivedComment; round: RoundRecord; editable: boolean }) {
+function CommentCard({
+    comment,
+    round,
+    editable,
+    onDeleted
+}: {
+    comment: DerivedComment;
+    round: RoundRecord;
+    editable: boolean;
+    onDeleted?: (note: NoteRecord) => void;
+}) {
     const host = useHost();
     const { send } = useActions();
     const [busy, track] = useBusy();
@@ -179,7 +191,7 @@ function CommentCard({ comment, round, editable }: { comment: DerivedComment; ro
                         type="button"
                         className="button-link small"
                         disabled={busy}
-                        onClick={() => quietly(track(send({ type: 'note.delete', id: note.id })))}
+                        onClick={() => quietly(track(send({ type: 'note.delete', id: note.id })).then(() => onDeleted?.(note)))}
                     >
                         Delete
                     </button>
@@ -746,6 +758,48 @@ function PostBar({ round, comments, ready }: { round: RoundRecord; comments: Der
     );
 }
 
+/** How long the undo for a deleted comment stays on screen. */
+const UNDO_MS = 8000;
+
+/**
+ * The comment of the reviewer's own just deleted, for a few seconds, with Undo, which saves it again: its text, where
+ * it sits and its task come back, though as a new comment, last in the list.
+ */
+function UndoDelete({ note, onDone }: { note: NoteRecord; onDone: () => void }) {
+    const { send } = useActions();
+    const [busy, track] = useBusy();
+    useEffect(() => {
+        const timer = window.setTimeout(onDone, UNDO_MS);
+        return () => window.clearTimeout(timer);
+    }, [onDone]);
+    const undo = () =>
+        quietly(
+            track(
+                send({
+                    type: 'note.save',
+                    ...(note.anchor ? { anchor: note.anchor } : {}),
+                    text: note.text,
+                    ...(note.task !== undefined ? { task: note.task } : {}),
+                    ...(note.page !== undefined ? { page: note.page } : {}),
+                    ...(note.repeat ? { repeat: note.repeat } : {})
+                })
+            ).then(onDone)
+        );
+    return (
+        <div className="notices undo-notices">
+            <div className="notice" role="status">
+                <span className="grow">Comment deleted.</span>
+                <button type="button" className="button-link undo-button" disabled={busy} onClick={undo}>
+                    Undo
+                </button>
+                <button type="button" className="icon-button" aria-label="Dismiss" onClick={onDone}>
+                    <CloseIcon size={14} />
+                </button>
+            </div>
+        </div>
+    );
+}
+
 /** What a comment is called in the rail: its finding's title, the first line of the reviewer's own, or Summary. */
 function railTitle(comment: DerivedComment): string {
     if (comment.key === 'summary') return 'Summary';
@@ -811,6 +865,8 @@ export function CommentsTab() {
     const inline = useMemo(() => parts.comments.filter((comment) => comment.key !== 'summary'), [parts.comments]);
     const summary = parts.comments.find((comment) => comment.key === 'summary');
     const hostName = useHost()?.name ?? 'Bitbucket';
+    const [deleted, setDeleted] = useState<NoteRecord>();
+    const forget = useCallback(() => setDeleted(undefined), []);
     return (
         <>
             <Rail>
@@ -848,7 +904,13 @@ export function CommentsTab() {
                     )}
                     <Earlier round={round} editable={editable} />
                     {inline.map((comment) => (
-                        <CommentCard key={comment.key} comment={comment} round={round} editable={editable} />
+                        <CommentCard
+                            key={comment.key}
+                            comment={comment}
+                            round={round}
+                            editable={editable}
+                            onDeleted={setDeleted}
+                        />
                     ))}
                     {unlocked && editable && <NoteForm round={round} />}
                     {summary && <CommentCard comment={summary} round={round} editable={editable} />}
@@ -862,6 +924,7 @@ export function CommentsTab() {
                     {unlocked && current && !readOnly && (
                         <PostBar round={round} comments={parts.comments} ready={waiting === 0 && Boolean(round.previewing)} />
                     )}
+                    {deleted && editable && <UndoDelete key={deleted.id} note={deleted} onDone={forget} />}
                 </div>
             </main>
         </>

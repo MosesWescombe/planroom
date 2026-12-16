@@ -999,6 +999,18 @@ input[type="checkbox"] {
     height: 32px;
 }
 
+/* The undo for a deleted comment: a notice of its own, beside the server's, with its button in the notice's colours. */
+.undo-notices {
+    left: auto;
+    right: 16px;
+}
+
+.notice .undo-button {
+    color: var(--paper);
+    font-weight: 600;
+    text-decoration: underline;
+}
+
 .scrim {
     display: none;
 }
