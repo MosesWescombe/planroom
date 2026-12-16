@@ -279,6 +279,14 @@ kbd {
     text-underline-offset: 3px;
 }
 
+/* The passage of the thread whose dialog is open, marked apart from the other comments. */
+::highlight(planroom-comment-focus) {
+    background-color: var(--comment-focus);
+    color: var(--ink);
+    text-decoration: underline 2px var(--comment-focus-line);
+    text-underline-offset: 3px;
+}
+
 ::highlight(planroom-pending) {
     background-color: var(--selection);
     color: var(--ink);

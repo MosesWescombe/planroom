@@ -14,6 +14,7 @@ import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { type AnchorState, setAnchorStates } from './anchorStatus';
 import { closeComposer, composerDraftKey, INTENT_TITLES, openComposer, useComposition } from './composer';
+import { openThreadId, subscribeOpenThread } from './openThread';
 import { captureSelection, locateAnchor, place, rangeFromOffsets, type SelectionAnchor } from './selection';
 
 /** The comment types in the order the toolbar and the comment box offer them. */
@@ -32,11 +33,15 @@ function removedTarget(view: View, target: string): boolean {
     return false;
 }
 
+/** The highlight that marks the passage of the thread whose dialog is open, painted over the other comments. */
+const FOCUS_HIGHLIGHT = 'planroom-comment-focus';
+
 /**
  * Paint every open comment's anchor with the CSS Custom Highlight API, so React's DOM
  * is never touched, and record which anchors are attached, detached or not on screen.
- * One on a slide or page the agent removed is detached. Re-resolves whenever the
- * threads or the rendered text change.
+ * One on a slide or page the agent removed is detached. The thread whose dialog is open
+ * gets a stronger mark of its own, open or resolved. Re-resolves whenever the threads,
+ * the open thread or the rendered text change.
  */
 function useHighlights(): void {
     const store = useStore();
@@ -48,6 +53,8 @@ function useHighlights(): void {
             if (!view) return;
             const states = new Map<string, AnchorState>();
             const ranges: Range[] = [];
+            const focusRanges: Range[] = [];
+            const focusId = openThreadId();
             const open = Object.values(view.threads).filter(
                 (thread): thread is ThreadRecord & { anchor: NonNullable<ThreadRecord['anchor']> } =>
                     Boolean(thread.kind === 'comment' && thread.anchor)
@@ -65,26 +72,36 @@ function useHighlights(): void {
                 const { element, found } = located;
                 states.set(thread.id, found ? 'attached' : 'detached');
                 // A comment on a whole question has no quote: painting all of its text would bury the card.
-                if (found && found.method !== 'target' && thread.status === 'open') {
-                    const range = rangeFromOffsets(element, found.start, found.end);
-                    if (range) ranges.push(range);
-                }
+                if (!found || found.method === 'target') continue;
+                const focused = thread.id === focusId;
+                if (thread.status !== 'open' && !focused) continue;
+                const range = rangeFromOffsets(element, found.start, found.end);
+                if (range) (focused ? focusRanges : ranges).push(range);
             }
             setAnchorStates(states);
-            if (supportsHighlights()) CSS.highlights.set('planroom-comment', new Highlight(...ranges));
+            if (!supportsHighlights()) return;
+            CSS.highlights.set('planroom-comment', new Highlight(...ranges));
+            const focus = new Highlight(...focusRanges);
+            // Above the comment and selection highlights wherever they overlap.
+            focus.priority = 1;
+            CSS.highlights.set(FOCUS_HIGHLIGHT, focus);
         };
         const schedule = () => {
             if (!frame) frame = window.requestAnimationFrame(paint);
         };
         const unsubscribe = store.subscribe(schedule);
+        const unsubscribeOpen = subscribeOpenThread(schedule);
         const observer = new MutationObserver(schedule);
         observer.observe(document.body, { subtree: true, childList: true, characterData: true });
         schedule();
         return () => {
             unsubscribe();
+            unsubscribeOpen();
             observer.disconnect();
             if (frame) window.cancelAnimationFrame(frame);
-            if (supportsHighlights()) CSS.highlights.delete('planroom-comment');
+            if (!supportsHighlights()) return;
+            CSS.highlights.delete('planroom-comment');
+            CSS.highlights.delete(FOCUS_HIGHLIGHT);
         };
     }, [store]);
 }

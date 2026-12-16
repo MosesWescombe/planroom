@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { QuestionRecord, QuestionStatus } from '../../shared/questions';
 import type { Attachment, ThreadMessage } from '../../shared/records';
@@ -8,7 +9,7 @@ import { commentThread, NOW, questionRecord } from '../../test/fixtures';
 import { defined, editorText, instance, makeView, posted, renderWith, storeWith, typeInto } from '../../test/harness';
 import { App } from '../App';
 import { SidePanel } from '../components/SidePanel';
-import { Thread } from '../components/Thread';
+import { Thread, ThreadDialog } from '../components/Thread';
 import { QuestionCard } from '../interrogate/QuestionCard';
 import { readSetting } from '../local';
 import { setAnchorStates } from './anchorStatus';
@@ -395,6 +396,59 @@ describe('threads', () => {
         );
         await waitFor(() => expect(screen.getAllByText('Detached · the quoted text is gone')).toHaveLength(2));
         act(() => setAnchorStates(new Map()));
+    });
+
+    it('marks the passage of the thread whose dialog is open apart from the other comments, and unmarks it on close', async () => {
+        /** A stand-in for the CSS Custom Highlight API, which jsdom lacks: it keeps the ranges it was given. */
+        class FakeHighlight {
+            readonly ranges: Range[];
+            priority = 0;
+            constructor(...ranges: Range[]) {
+                this.ranges = ranges;
+            }
+        }
+        const highlights = new Map<string, FakeHighlight>();
+        vi.stubGlobal('Highlight', FakeHighlight);
+        vi.stubGlobal('CSS', { highlights });
+        const painted = (name: string) => highlights.get(name)?.ranges.map((range) => range.toString());
+        const anchor = (start: number, end: number, exact: string) => ({
+            target: 'block:b1',
+            position: { start, end },
+            quote: { exact, prefix: '', suffix: '' }
+        });
+        const threads = [
+            commentThread('C-1', 'block:b1', { anchor: anchor(0, 11, 'raise a key') }),
+            commentThread('C-2', 'block:b1', { anchor: anchor(21, 30, 'fail open') })
+        ];
+        function Page() {
+            const [open, setOpen] = useState(false);
+            return (
+                <>
+                    <p data-anchor-target="block:b1">raise a key here and fail open there</p>
+                    <button type="button" onClick={() => setOpen(true)}>
+                        Open C-1
+                    </button>
+                    {open && <ThreadDialog id="C-1" title="C-1" onClose={() => setOpen(false)} />}
+                    <CommentLayer />
+                </>
+            );
+        }
+        try {
+            renderWith(storeWith(makeView({ threads })), <Page />);
+            await waitFor(() => expect(painted('planroom-comment')).toEqual(['raise a key', 'fail open']));
+            expect(painted('planroom-comment-focus')).toEqual([]);
+            const user = userEvent.setup();
+            await user.click(screen.getByRole('button', { name: 'Open C-1' }));
+            await waitFor(() => expect(painted('planroom-comment-focus')).toEqual(['raise a key']));
+            expect(painted('planroom-comment')).toEqual(['fail open']);
+            expect(highlights.get('planroom-comment-focus')?.priority).toBe(1);
+            await user.keyboard('{Escape}');
+            await waitFor(() => expect(painted('planroom-comment-focus')).toEqual([]));
+            expect(painted('planroom-comment')).toEqual(['raise a key', 'fail open']);
+        } finally {
+            cleanup();
+            vi.unstubAllGlobals();
+        }
     });
 
     it('the conversation ends on the agent status: waiting, then what it is doing, gone once it replies or the thread resolves', () => {

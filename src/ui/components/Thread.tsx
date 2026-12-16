@@ -4,6 +4,7 @@ import { useAgentReachable } from '../agentStatus';
 import { BlockView } from '../blocks/Block';
 import { useAnchorState } from '../comments/anchorStatus';
 import { INTENT_TITLES } from '../comments/composer';
+import { showOpenThread } from '../comments/openThread';
 import { useCanSend } from '../connection';
 import { plural, relativeTime } from '../format';
 import { useNow } from '../hooks';
@@ -373,8 +374,8 @@ export const ThreadRow = memo(function ThreadRow({
 });
 
 /**
- * A thread open over the page, its latest message marked seen while it shows. `onShow` adds a way out to what
- * the thread is on.
+ * A thread open over the page, its latest message marked seen and its passage marked on the page while it shows.
+ * `onShow` adds a way out to what the thread is on.
  */
 export function ThreadDialog({
     id,
@@ -402,6 +403,8 @@ export function ThreadDialog({
     useEffect(() => {
         if (lastAt) markSeen(scope, `thread:${id}`, lastAt);
     }, [scope, id, lastAt]);
+    // The highlighter marks this thread's passage on the page while the dialog shows.
+    useEffect(() => showOpenThread(id), [id]);
     // Escape, the backdrop and the close button ask before an unsent reply is thrown away.
     const confirmClose = () => {
         if (!confirmDiscard(loadTextDraft(scope, replyDraftKey(id)))) return false;
