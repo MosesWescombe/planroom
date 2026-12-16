@@ -7,8 +7,9 @@ import { useReducedMotion } from '../hooks';
 import { typing } from './hooks';
 
 /**
- * The read-through's keys. Page Down and Page Up go piece to piece, on past the last or the first to the next or previous
- * file or page. The arrow keys scroll a step at a time, stop at the end or the start of the current piece and, pressed on, pull
+ * The read-through's keys. The left and right arrows go to the previous or next page, as they go slide to slide in the
+ * deck. Page Down and Page Up go piece to piece, on past the last or the first to the next or previous
+ * file or page. The up and down arrows scroll a step at a time, stop at the end or the start of the current piece and, pressed on, pull
  * the page a little way before they go on to the next piece. Space ticks the piece nearest the middle of the view read and
  * folds or opens it.
  */
@@ -41,8 +42,11 @@ export interface Scroll {
     max: number;
 }
 
-/** What a key does: scroll to `to` with `piece` the current one, pull on past the current piece, or turn the page. */
-export type KeyMove = { to: number; piece?: number } | { pull: 1 | -1 } | { page: 1 | -1 };
+/**
+ * What a key does: scroll to `to` with `piece` the current one, pull on past the current piece, go on past the pieces
+ * on show to the next file or page, or turn to the next or previous page whatever file is on show.
+ */
+export type KeyMove = { to: number; piece?: number } | { pull: 1 | -1 } | { page: 1 | -1 } | { turn: 1 | -1 };
 
 /** The scroll that brings `piece` to the top of the view. */
 const startOf = (piece: Extent, scroll: Scroll) => clamp(piece.top - EDGE, 0, scroll.max);
@@ -86,6 +90,10 @@ export function keyMove(key: string, pieces: readonly Extent[], current: number,
     const [here, before, after] = [pieces[current], pieces[current - 1], pieces[current + 1]];
     const piece = here ? { piece: current } : {};
     switch (key) {
+        case 'ArrowRight':
+            return { turn: 1 };
+        case 'ArrowLeft':
+            return { turn: -1 };
         case 'PageDown':
             if (here && startOf(here, scroll) > at + 1) return { to: startOf(here, scroll), piece: current };
             return pastPiece(1, pieces, current, scroll);
@@ -124,7 +132,8 @@ function topIn(main: HTMLElement, element: HTMLElement): number {
  */
 function pieceTop(main: HTMLElement, piece: HTMLElement): number {
     const head = piece.closest('.piece-file')?.querySelector<HTMLElement>('.piece-file-head');
-    return topIn(main, piece) - (head?.offsetHeight ?? 0);
+    const bar = main.querySelector<HTMLElement>('.read-bar');
+    return topIn(main, piece) - (head?.offsetHeight ?? 0) - (bar?.offsetHeight ?? 0);
 }
 
 /** What Space does to each piece of the page on show, by its element. */
@@ -146,21 +155,26 @@ export function useSpaceKey(ref: RefObject<HTMLElement | null>, action: () => vo
 
 /**
  * The read-through's keys on `page`, the page on show, while no field or dialog takes them; `previous` and `next` go on
- * to the file or page before or after the pieces on show, and are undefined where there is none. The current piece is the one with focus, which the keys move to the piece they go to, while it is
+ * to the file or page before or after the pieces on show, and `previousPage` and `nextPage` to the page before or
+ * after, each undefined where there is none. The current piece is the one with focus, which the keys move to the piece they go to, while it is
  * in view and the reader has not scrolled away by hand; else the one being read where the page is scrolled.
  */
 export function useReadKeys({
     page,
     previous,
-    next
+    next,
+    previousPage,
+    nextPage
 }: {
     page: string | undefined;
     previous: (() => void) | undefined;
     next: (() => void) | undefined;
+    previousPage: (() => void) | undefined;
+    nextPage: (() => void) | undefined;
 }): void {
     const reduced = useReducedMotion();
-    const latest = useRef({ previous, next, reduced });
-    latest.current = { previous, next, reduced };
+    const latest = useRef({ previous, next, previousPage, nextPage, reduced });
+    latest.current = { previous, next, previousPage, nextPage, reduced };
     useEffect(() => {
         const main = document.getElementById('main');
         if (!page || !main) return undefined;
@@ -195,6 +209,10 @@ export function useReadKeys({
         };
         const act = (move: KeyMove, elements: HTMLElement[]) => {
             if ('pull' in move) return;
+            if ('turn' in move) {
+                (move.turn === 1 ? latest.current.nextPage : latest.current.previousPage)?.();
+                return;
+            }
             if ('page' in move) {
                 (move.page === 1 ? latest.current.next : latest.current.previous)?.();
                 return;

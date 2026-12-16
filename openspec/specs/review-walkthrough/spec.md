@@ -83,7 +83,7 @@ A deck SHALL be organised into the chapters Why, How it works, What it might imp
 
 ### Requirement: What it might impact maps the change's spread and takes the reviewer's concerns
 
-What it might impact SHALL be one slide holding one impact map: 2 to 8 areas the change might reach beyond its diff, drawn around it, each with a line on how the change reaches it and up to four blocks that explain it, such as diagrams, step-throughs and interactive visuals. Opening an area SHALL show its explanation and a box for the reviewer's questions and concerns under it. The reviewer SHALL be able to add areas of their own. Their concerns SHALL be saved as they write them, and moving on from the slide, or skipping the walkthrough, SHALL send them all to the agent once, after which they are read-only until the agent changes the map. The first part MUST NOT publish without a valid impact map whose blocks were all sent.
+What it might impact SHALL be one slide holding one impact map: 2 to 8 areas the change might reach beyond its diff, drawn around it as buttons with a chevron that says they open, each with a line on how the change reaches it and up to four blocks that explain it, such as diagrams, step-throughs and interactive visuals. Opening an area SHALL show its explanation and a box for the reviewer's questions and concerns under it. The reviewer SHALL be able to add areas of their own. Their concerns SHALL be saved as they write them, and moving on from the slide, or skipping the walkthrough, SHALL send them all to the agent once, after which they are read-only until the agent changes the map. The first part MUST NOT publish without a valid impact map whose blocks were all sent.
 
 #### Scenario: Opening an area
 
@@ -145,12 +145,17 @@ A slide SHALL be a title, rendered as inline Markdown (bold, italic and code, a 
 
 ### Requirement: One slide at a time with an overview
 
-The page SHALL show one slide at a time at full width. The arrow keys and a chapter progress bar SHALL move between slides, and an overview grid SHALL show every slide for jumping to one. When a slide has a step-through, the arrow keys SHALL advance its steps before they move to the next slide, and so SHALL they with the step-through full screen, whose step buttons SHALL sit under the zoomed diagram.
+The page SHALL show one slide at a time at full width. The arrow keys and a chapter progress bar SHALL move between slides, and an overview grid SHALL show every slide for jumping to one. The keys SHALL be listed under Previous and Next, as the read-through lists its own. The chapter bar SHALL show a slide not seen yet as an outline and a seen one filled, so it does not rest on colour alone. When a slide has a step-through, the arrow keys SHALL advance its steps before they move to the next slide, and so SHALL they with the step-through full screen, whose step buttons SHALL sit under the zoomed diagram.
 
 #### Scenario: Keys
 
 - **WHEN** the reviewer presses the right arrow on a slide with no step-through
 - **THEN** the next slide shows
+
+#### Scenario: Keys listed
+
+- **WHEN** the deck is on show
+- **THEN** the left and right arrows, Page Up and Page Down, and Escape for the overview are listed under Previous and Next
 
 #### Scenario: Step-through takes keys first
 

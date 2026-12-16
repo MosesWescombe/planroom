@@ -45,4 +45,9 @@ describe('the read-through keys', () => {
         expect(keyMove('PageUp', [], -1, at(0))).toEqual({ page: -1 });
         expect(keyMove('Enter', PIECES, 0, at(0))).toBeUndefined();
     });
+
+    it('turns the page with the left and right arrows, wherever the view is', () => {
+        expect(keyMove('ArrowRight', PIECES, 0, at(900))).toEqual({ turn: 1 });
+        expect(keyMove('ArrowLeft', [], -1, at(0))).toEqual({ turn: -1 });
+    });
 });

@@ -11,6 +11,7 @@ import { CodeViewer, type LineSelection } from '../code/CodeViewer';
 import { rangeFromOffsets } from '../comments/selection';
 import { writeSetting } from '../local';
 import { editorLink } from './Readthrough';
+import { forgetPlaces } from './readScroll';
 
 const SEND_PATCH = `diff --git a/src/send.ts b/src/send.ts
 --- a/src/send.ts
@@ -351,6 +352,7 @@ class FakeObserver {
 
 beforeEach(() => {
     window.localStorage.clear();
+    forgetPlaces();
     stubServer();
     FakeObserver.all = [];
     vi.stubGlobal('IntersectionObserver', FakeObserver);
@@ -620,6 +622,37 @@ describe('the read-through tab', () => {
         ).toEqual([['1', '2'], ['3'], ['4']]);
         await userEvent.click(strip.getByRole('button', { name: /^Page 3: Tests of the send loop/ }));
         expect(screen.getByRole('heading', { level: 1, name: 'Tests of the send loop' })).toBeInTheDocument();
+    });
+
+    it('keeps the page, its title and the lines read in a bar pinned to the top of the view', async () => {
+        const { container } = render(<App store={storeWith(readView())} />);
+        const bar = defined(container.querySelector<HTMLElement>('.read-bar'));
+        expect(bar).toHaveTextContent('Page 1/4·The retry limit is a setting·0/27 lines');
+        const scrolled: Element[] = [];
+        Element.prototype.scrollIntoView = function (this: Element) {
+            scrolled.push(this);
+        };
+        try {
+            await userEvent.click(screen.getByRole('button', { name: 'Next page' }));
+            expect(bar).toHaveTextContent('Page 2/4·The helper moved·0/27 lines');
+            // The side list scrolls the page on show into view.
+            expect(scrolled.at(-1)).toHaveTextContent('2The helper moved');
+        } finally {
+            Reflect.deleteProperty(Element.prototype, 'scrollIntoView');
+        }
+    });
+
+    it('puts the view back where it was on a page after a switch to another tab and back', async () => {
+        render(<App store={storeWith(readView())} />);
+        await screen.findByText('The send loop reads the limit.');
+        const main = defined(document.getElementById('main'));
+        main.scrollTop = 640;
+        fireEvent.scroll(main);
+        await act(() => new Promise((resolve) => requestAnimationFrame(resolve)));
+        const tabs = within(screen.getByRole('navigation', { name: 'Review' }));
+        await userEvent.click(tabs.getByRole('button', { name: /Comments/ }));
+        await userEvent.click(tabs.getByRole('button', { name: /Read-through/ }));
+        expect(defined(document.getElementById('main')).scrollTop).toBe(640);
     });
 
     it('goes to the page whose number is typed at the foot, held within the first and the last', async () => {
@@ -1450,6 +1483,18 @@ describe('findings under their lines', () => {
         expect(card.closest('.code-note')?.previousElementSibling?.textContent).toContain('policy.maxAttempts');
     });
 
+    it('offers the way on to the review on the last page, in place of a Next page that goes nowhere', async () => {
+        render(<App store={storeWith(readView({ items: [finding], round: { reviewers: standard } }))} />);
+        await userEvent.click(
+            within(screen.getByRole('navigation', { name: 'Read-through' })).getByRole('button', { name: /Housekeeping/ })
+        );
+        expect(screen.queryByRole('button', { name: 'Next page' })).not.toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: 'On to the review' }));
+        expect(
+            within(screen.getByRole('navigation', { name: 'Review' })).getByRole('button', { name: /Review/ })
+        ).toHaveAttribute('aria-current', 'page');
+    });
+
     it("shows a finding on a whole file under its file's header", async () => {
         const whole = { ...finding, id: 'I-2', title: 'Split the sender', anchor: { file: 'src/send.ts', side: 'new' as const } };
         render(<App store={storeWith(readView({ items: [finding, whole], round: { reviewers: standard } }))} />);
@@ -1778,6 +1823,17 @@ describe('the keys', () => {
     }
     const press = (key: string) => fireEvent.keyDown(document.body, { key });
     const fold = (where: string) => within(piece(where)).getByRole('button', { name: `Collapse ${where}` });
+
+    it('turns to the next and previous page with the right and left arrows, as the deck does', () => {
+        render(<App store={storeWith(readView())} />);
+        press('ArrowRight');
+        expect(screen.getByRole('heading', { level: 1, name: 'The helper moved' })).toBeInTheDocument();
+        press('ArrowLeft');
+        expect(screen.getByRole('heading', { level: 1, name: 'The retry limit is a setting' })).toBeInTheDocument();
+        press('ArrowLeft');
+        expect(screen.getByRole('heading', { level: 1, name: 'The retry limit is a setting' })).toBeInTheDocument();
+        expect(screen.getByText(/page to page/)).toBeInTheDocument();
+    });
 
     it('ticks the piece being read with Space and folds it', () => {
         render(<App store={storeWith(readView())} />);

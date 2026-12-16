@@ -67,6 +67,7 @@ import { FindingCards, findingsOnRow, onWholeFile, underRow } from './Findings';
 import { FilePath, FolderColumns } from './FolderColumns';
 import { readSet, roundProgress, useIsCurrentRound, useShownRound } from './hooks';
 import { useReadKeys, useSpaceKey } from './readKeys';
+import { useKeptScroll } from './readScroll';
 
 /**
  * The read-through: the change line by line, one concept to a page in the agent's reading order, then the test pages,
@@ -1890,8 +1891,13 @@ function ReadContents({
     const numbered = pages.map((page, at) => ({ ...page, number: at + 1 }));
     const paths = files.map((file) => file.path);
     const root = commonRoot(paths);
+    const nav = useRef<HTMLElement>(null);
+    // The page on show stays in view in the list as the reader turns pages, however long the list.
+    useEffect(() => {
+        nav.current?.querySelector('[aria-current="step"]')?.scrollIntoView?.({ block: 'nearest' });
+    }, [current, byFile]);
     return (
-        <nav className="rail" aria-label="Read-through">
+        <nav ref={nav} className="rail" aria-label="Read-through">
             <div className="row rail-switch" role="group" aria-label="List by">
                 <button type="button" className="button-text" aria-pressed={!byFile} onClick={() => setByFile(false)}>
                     Pages
@@ -2127,13 +2133,55 @@ function NameSearch({ onSearch }: { onSearch: (name: string) => void }) {
 }
 
 /**
+ * A slim bar pinned to the top of the view as the page scrolls: which page of how many, its title, and how many of the
+ * changed lines are read.
+ */
+function ReadBar({
+    number,
+    total,
+    title,
+    read,
+    lines
+}: {
+    number: number;
+    total: number;
+    title: string;
+    read: number;
+    lines: number;
+}) {
+    return (
+        <div className="read-bar small">
+            <span className="mono">
+                Page {number}/{total}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="read-bar-title truncate" title={title}>
+                {title}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="mono read-bar-lines">
+                {read}/{lines} lines
+            </span>
+            <progress className="read-bar-progress" max={Math.max(1, lines)} value={read} aria-hidden="true" />
+        </div>
+    );
+}
+
+/** Whether the round has findings to react to on the Review tab, once they may show. */
+function useHasFindings(round: RoundRecord): boolean {
+    return useSelector((view) => findingsUnlocked(round) && roundItems(view, round.n).length > 0);
+}
+
+/**
  * The Read-through tab: the page list down the side, how much of the change is read at the top, then the page on
- * show and the way to the next.
+ * show and the way to the next, and on the last page the way on to the review when it has findings. A slim bar keeps
+ * the page and the lines read in view, and the place on each page is kept across a switch to another tab.
  */
 export function Readthrough() {
     const round = useShownRound();
     const { page: picked } = useUiState();
-    const { setPage } = useActions();
+    const { setPage, setTab } = useActions();
+    const hasFindings = useHasFindings(round);
     const [search, setSearch] = useState<{ name: string; uses: boolean }>();
     const reading = useReading(round, (name, uses) => setSearch({ name, uses }));
     const ids = useSelector((view) => roundPages(view, round.n).map((page) => page.id), deepEqual);
@@ -2186,8 +2234,12 @@ export function Readthrough() {
             : order[at - 1]
               ? () => go(order[at - 1], { last: true })
               : undefined,
-        next: nextFile ? () => stepFile(nextFile) : order[at + 1] ? () => go(order[at + 1]) : undefined
+        next: nextFile ? () => stepFile(nextFile) : order[at + 1] ? () => go(order[at + 1]) : undefined,
+        previousPage: order[at - 1] ? () => go(order[at - 1]) : undefined,
+        nextPage: order[at + 1] ? () => go(order[at + 1]) : undefined
     });
+    useKeptScroll(current && `${round.n}:${current}`);
+    const atLast = at >= order.length - 1;
     let body: ReactNode;
     if (!hasReadthrough(round.technique))
         body = (
@@ -2201,6 +2253,13 @@ export function Readthrough() {
     else
         body = (
             <>
+                <ReadBar
+                    number={at + 1}
+                    total={order.length}
+                    title={current === HOUSEKEEPING_PAGE ? 'Housekeeping' : page ? plainTitle(page.title) : ''}
+                    read={progress.read}
+                    lines={progress.total}
+                />
                 <div className="read-head">
                     <div className="read-progress">
                         <span className="small strong">
@@ -2212,8 +2271,8 @@ export function Readthrough() {
                             aria-label="How much of the change is read"
                         />
                         <p className="small muted read-keys">
-                            <kbd>PgDn</kbd> <kbd>PgUp</kbd> piece to piece · <kbd>↓</kbd> <kbd>↑</kbd> scroll, press on past the
-                            end · <kbd>Space</kbd> read and fold
+                            <kbd>←</kbd> <kbd>→</kbd> page to page · <kbd>PgDn</kbd> <kbd>PgUp</kbd> piece to piece · <kbd>↓</kbd>{' '}
+                            <kbd>↑</kbd> scroll, press on past the end · <kbd>Space</kbd> read and fold
                         </p>
                     </div>
                     <NameSearch onSearch={(name) => setSearch({ name, uses: false })} />
@@ -2237,14 +2296,15 @@ export function Readthrough() {
                         Previous page
                     </button>
                     <PageJump at={at} total={order.length} onGo={(index) => go(order[index])} />
-                    <button
-                        type="button"
-                        className="button-secondary"
-                        disabled={at >= order.length - 1}
-                        onClick={() => go(order[at + 1])}
-                    >
-                        Next page
-                    </button>
+                    {atLast && hasFindings ? (
+                        <button type="button" className="button-primary" onClick={() => setTab('findings')}>
+                            On to the review
+                        </button>
+                    ) : (
+                        <button type="button" className="button-secondary" disabled={atLast} onClick={() => go(order[at + 1])}>
+                            Next page
+                        </button>
+                    )}
                 </nav>
             </>
         );
@@ -2274,7 +2334,7 @@ export function Readthrough() {
                 )}
             </Rail>
             <main className="main" id="main">
-                <div className="main-inner">{body}</div>
+                <div className="main-inner read-inner">{body}</div>
             </main>
             {search && <SearchDialog round={round.n} {...search} onClose={() => setSearch(undefined)} />}
         </>

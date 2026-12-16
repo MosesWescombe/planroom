@@ -275,12 +275,27 @@ The reviewer SHALL be able to tick a piece, or a whole page, as read. With auto-
 
 ### Requirement: Every page and file can be found from the side
 
-A list down the side SHALL show every page in order, code pages under their group's heading then test pages under a Tests heading, with how much of each has been read. A concept page SHALL name its group above its title. A By file view SHALL list each changed file and the pages its lines are on.
+A list down the side SHALL show every page in order, code pages under their group's heading then test pages under a Tests heading, with how much of each has been read. A concept page SHALL name its group above its title. A By file view SHALL list each changed file and the pages its lines are on. The list SHALL scroll to keep the page on show in view, and a read page SHALL show a tick as well as its colour. A slim bar SHALL stay pinned to the top of the page as it scrolls, naming the page by number, of how many, and its title, with how many of the changed lines are read. Switching to another tab and back SHALL put the reviewer back where they were on the page. The last page SHALL offer the way on to the review, in place of Next page, when the round has findings to react to.
 
 #### Scenario: Page list
 
 - **WHEN** the read-through is open
 - **THEN** the side list shows each page in order under its group's heading, with its read progress
+
+#### Scenario: Pinned bar
+
+- **WHEN** the reviewer scrolls down page 7 of 23
+- **THEN** a bar at the top of the view still reads "Page 7/23", the page's title and the lines read of the change
+
+#### Scenario: Place kept across tabs
+
+- **WHEN** the reviewer, halfway down a page, opens the Comments tab and comes back
+- **THEN** the page shows where they left it
+
+#### Scenario: On to the review
+
+- **WHEN** the reviewer reaches the last page and the round has findings
+- **THEN** "On to the review" takes them to the Review tab
 
 #### Scenario: By file
 
@@ -289,12 +304,17 @@ A list down the side SHALL show every page in order, code pages under their grou
 
 ### Requirement: The keyboard reads the change piece by piece
 
-While no field or dialog has the keys, Page Down and Page Up SHALL bring the next or previous piece to the top of the page, and past the last or the first piece SHALL go on to the next or previous page. The arrow keys SHALL scroll a step at a time and SHALL stop at the end of the current piece, or its start going up; pressed on, they SHALL pull the page a little way, then go on to the next piece, or the previous one, and a pull let go short SHALL spring back. With reduced motion the press after the stop SHALL go on at once. Space SHALL tick the piece nearest the middle of the view read, when it is not, and fold it to its header and what it is for, or open it again. The current piece SHALL be the one the keys last went to, or the one clicked in, while it is in view, else the one at the top of the view. The keys SHALL be listed under the read progress.
+While no field or dialog has the keys, the left and right arrows SHALL turn to the previous or next page, as they move slide to slide in the deck, whichever file of a page is on show. Page Down and Page Up SHALL bring the next or previous piece to the top of the page, and past the last or the first piece SHALL go on to the next or previous page. The arrow keys SHALL scroll a step at a time and SHALL stop at the end of the current piece, or its start going up; pressed on, they SHALL pull the page a little way, then go on to the next piece, or the previous one, and a pull let go short SHALL spring back. With reduced motion the press after the stop SHALL go on at once. Space SHALL tick the piece nearest the middle of the view read, when it is not, and fold it to its header and what it is for, or open it again. The current piece SHALL be the one the keys last went to, or the one clicked in, while it is in view, else the one at the top of the view. The keys SHALL be listed under the read progress.
 
 #### Scenario: Page Down
 
 - **WHEN** the reviewer presses Page Down on the last piece of a page
 - **THEN** the next page opens
+
+#### Scenario: Arrows turn the page
+
+- **WHEN** the reviewer presses the right arrow on page 3
+- **THEN** page 4 opens, and the left arrow goes back to page 3
 
 #### Scenario: Pulling past a piece
 

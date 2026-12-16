@@ -8215,6 +8215,45 @@ button.nav-item {
     text-decoration: underline;
 }
 
+/* The read-through's slim bar, pinned to the top of the view: the page, its title and the lines read. The file and
+   piece headers pin under it. */
+.read-inner:has(> .read-bar) {
+    --read-bar: 36px;
+}
+
+.read-bar {
+    position: sticky;
+    top: 0;
+    z-index: 6;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--read-bar);
+    margin: -28px 0 -12px;
+    padding: 0 2px;
+    border-bottom: 1px solid var(--line);
+    background: var(--paper);
+    color: var(--ink-2);
+}
+
+.read-bar-title {
+    min-width: 0;
+    color: var(--ink);
+    font-weight: 600;
+}
+
+.read-bar-lines {
+    flex-shrink: 0;
+}
+
+.read-bar-progress {
+    flex-shrink: 0;
+    width: 96px;
+    height: 4px;
+    margin-left: auto;
+    accent-color: var(--accent);
+}
+
 .read-head {
     display: flex;
     flex-wrap: wrap;
@@ -8235,6 +8274,12 @@ button.nav-item {
     width: 100%;
     height: 6px;
     accent-color: var(--accent);
+}
+
+/* The deck's keys under its Previous and Next. */
+.deck-keys {
+    margin: 0;
+    text-align: center;
 }
 
 /* The read-through's keys under its progress, each key a small raised cap. */
@@ -8305,7 +8350,7 @@ button.nav-item {
    padding, so the code passes under a bar that spans the piece. Above the code gutter and caret, below popovers. */
 .piece-head {
     position: sticky;
-    top: 0;
+    top: var(--read-bar, 0px);
     z-index: 3;
     display: flex;
     align-items: center;
@@ -8366,7 +8411,7 @@ button.nav-item {
 
 .piece-file-head {
     position: sticky;
-    top: 0;
+    top: var(--read-bar, 0px);
     z-index: 4;
     display: flex;
     align-items: center;
@@ -8568,7 +8613,7 @@ button.nav-item {
 }
 
 .piece-file .piece-head {
-    top: var(--file-head);
+    top: calc(var(--read-bar, 0px) + var(--file-head));
     border-radius: 0;
 }
 

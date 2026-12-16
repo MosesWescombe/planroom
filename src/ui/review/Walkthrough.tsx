@@ -409,6 +409,10 @@ function Deck({ round }: { round: RoundRecord }) {
                         </button>
                     )}
                 </nav>
+                <p className="small muted read-keys deck-keys">
+                    <kbd>←</kbd> <kbd>→</kbd> or <kbd>PgUp</kbd> <kbd>PgDn</kbd> slide to slide, a step-through's steps first ·{' '}
+                    <kbd>Esc</kbd> closes the overview
+                </p>
                 {current && !readOnly && (
                     <div className="deck-foot">
                         {done ? (
