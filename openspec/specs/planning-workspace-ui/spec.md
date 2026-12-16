@@ -79,7 +79,9 @@ On a wide screen the navigator rail SHALL run the full height of the page with t
 under it at its top, and one row beside it SHALL hold the four phase tabs, then the connection status, settings and End
 session. The Directions tabs SHALL sit in a row under it while Directions is open. When the row is tight, the status
 SHALL shorten before the phase tabs do. Below 960 pixels the phase tabs SHALL take a row of their own under the menu,
-status and settings, and the change id SHALL show in the navigator drawer.
+status and settings, and the change id SHALL show in the navigator drawer. The top row's button SHALL read "End
+session…" in every phase, since it ends the whole session, and SHALL ask first, saying what ends, with its confirm
+button styled as a danger action; only the foot of a validated proposal SHALL read Finish.
 
 #### Scenario: Laptop width
 

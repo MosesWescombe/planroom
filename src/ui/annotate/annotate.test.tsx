@@ -136,7 +136,7 @@ describe('the scope and the density', () => {
         );
         expect(within(scope).getByText('Cap the retry policy')).toBeInTheDocument();
         expect(screen.queryByRole('navigation', { name: 'Planning phases' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'End session…' })).toBeInTheDocument();
     });
 
     it('asks for the scope when no ticket was found, and sends what the author writes', async () => {

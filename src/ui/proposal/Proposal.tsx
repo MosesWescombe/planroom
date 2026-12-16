@@ -231,7 +231,7 @@ export function Proposal() {
                     )}
                     {unlocked && (
                         <footer className="proposal-foot">
-                            <EndSessionButton className="button-primary" />
+                            <EndSessionButton className="button-primary" finish />
                         </footer>
                     )}
                 </div>

@@ -325,13 +325,16 @@ describe('the review panel', () => {
 });
 
 describe('ending the session', () => {
-    it('reads Cancel until the proposal validates, and asks before ending', async () => {
+    it('reads End session… in the top bar, and asks first with the end button focused and marked as danger', async () => {
         const phases = { ...proposalView().phases, proposalUnlocked: false };
         renderWith(storeWith(proposalView({ phases })), <EndSessionButton />, 'proposal');
         const user = userEvent.setup();
-        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        await user.click(screen.getByRole('button', { name: 'End session…' }));
         expect(posted).toEqual([]);
-        await user.click(screen.getByRole('button', { name: 'Cancel session' }));
+        const end = screen.getByRole('button', { name: 'End session' });
+        expect(document.activeElement).toBe(end);
+        expect(end).toHaveClass('button-danger');
+        await user.click(end);
         await waitFor(() => expect(posted).toEqual([{ type: 'session.end' }]));
     });
 

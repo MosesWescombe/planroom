@@ -67,7 +67,7 @@ describe('a pitch page', () => {
         expect(screen.getByRole('heading', { name: card.title })).toBeInTheDocument();
         expect(cardImage().getAttribute('src')).toBe('api/card.png?v=1');
         expect(screen.queryByRole('navigation', { name: 'Planning phases' })).not.toBeInTheDocument();
-        expect(screen.getByRole('button', { name: 'Finish' })).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'End session…' })).toBeInTheDocument();
     });
 
     it('keeps the card a light picture in dark mode', () => {
