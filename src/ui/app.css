@@ -7512,6 +7512,17 @@ button.nav-item {
     font-weight: 500;
 }
 
+/* A comment from an earlier round under its line in the read-through: a finding's card, laid out as a column. */
+.earlier-card {
+    flex-direction: column;
+    align-items: stretch;
+    border-color: var(--line-strong);
+}
+
+.earlier-card .bb-body {
+    font-size: 14px;
+}
+
 /* Comments drawn as Bitbucket shows them: the file and its lines, then the comment, in Bitbucket's system font. */
 .bb-card {
     display: flex;

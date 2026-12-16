@@ -1062,6 +1062,33 @@ describe('reading and commenting', () => {
         );
     });
 
+    it("shows the reviewer's earlier-round comments under their lines, with how each stands and the replies", async () => {
+        const earlier = {
+            '1/note:N-1': {
+                round: 1,
+                key: 'note:N-1',
+                post: { body: 'Clamp the attempts', anchor: { file: 'src/send.ts', side: 'new' as const, start: 8 }, at: NOW },
+                label: 'partly' as const,
+                replies: [{ author: 'Sam', text: 'Clamped at the policy', at: NOW }]
+            },
+            '1/note:N-2': {
+                round: 1,
+                key: 'note:N-2',
+                post: { body: 'Split this file', anchor: { file: 'src/send.ts', side: 'new' as const }, at: NOW },
+                replies: []
+            }
+        };
+        render(<App store={storeWith(readView({ round: { earlier } }))} />);
+        const card = within(await within(piece('src/send.ts:1-11')).findByRole('article', { name: 'Your comment from round 1' }));
+        expect(card.getByText('Partly addressed')).toHaveClass('label-partly');
+        expect(card.getByText('Clamp the attempts')).toBeInTheDocument();
+        expect(card.getByText('Clamped at the policy')).toBeInTheDocument();
+        expect(card.getByText('Clamp the attempts').closest('.code-note')).toBeInTheDocument();
+        const whole = within(file('src/send.ts')).getByText('Split this file');
+        expect(whole.closest('.piece-file-notes')).toBeInTheDocument();
+        expect(within(whole.closest('article')!).getByText('Not labelled yet')).toBeInTheDocument();
+    });
+
     it('picks a line for a comment from its line number, and a range with Shift-click', async () => {
         render(<App store={storeWith(readView())} />);
         const send = within(piece('src/send.ts:1-11'));

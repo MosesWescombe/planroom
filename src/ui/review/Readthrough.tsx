@@ -27,6 +27,8 @@ import {
 } from '../../shared/readthrough';
 import {
     DEFAULT_PREFERENCES,
+    type EarlierLabel,
+    type EarlierRecord,
     type FileStepping,
     findingsUnlocked,
     hasReadthrough,
@@ -478,6 +480,50 @@ function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
     );
 }
 
+/** How an earlier round's comment stands now, in words. */
+const EARLIER_TITLES: Record<EarlierLabel, string> = {
+    addressed: 'Addressed',
+    partly: 'Partly addressed',
+    'not-addressed': 'Not addressed',
+    outdated: 'Outdated'
+};
+
+/** The reviewer's comments from earlier rounds on `file` whose last line is `row`, by their key in the round. */
+function earlierOnRow(earlier: RoundRecord['earlier'], file: string, row: CodeRow): [string, EarlierRecord][] {
+    return Object.entries(earlier).filter(([, entry]) => entry.post.anchor?.file === file && underRow(entry.post.anchor, row));
+}
+
+/**
+ * One of the reviewer's comments from an earlier round, under the line it was on, as the in-line findings show: how it
+ * stands now, the round it was posted in, the comment itself and the author's replies to it.
+ */
+function EarlierCard({ entry }: { entry: EarlierRecord }) {
+    return (
+        <article className="diff-card earlier-card" aria-label={`Your comment from round ${entry.round}`}>
+            <header className="row">
+                <span className={`badge label-${entry.label ?? 'none'}`}>
+                    {entry.label ? EARLIER_TITLES[entry.label] : 'Not labelled yet'}
+                </span>
+                <span className="small strong">Your comment from round {entry.round}</span>
+                {entry.resolvedAt && <span className="chip">Resolved</span>}
+            </header>
+            <div className="bb-body">
+                <BitbucketMarkdown source={entry.post.body} />
+            </div>
+            {entry.note && <p className="small muted">{entry.note}</p>}
+            {entry.replies.length > 0 && (
+                <ul className="replies">
+                    {entry.replies.map((reply, index) => (
+                        <li key={index}>
+                            <span className="strong">{reply.author}:</span> {reply.text}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </article>
+    );
+}
+
 /**
  * A question to the agent about some lines, folded to a row under the last of them: the ask and where it stands, an
  * agent reply marked new until opened. Clicking it opens the thread over the page, to read the answer and reply.
@@ -497,8 +543,8 @@ function LineThread({ id }: { id: string }) {
 }
 
 /**
- * A piece's code from its file's diff, as it is now, as a diff or rendered as Markdown, with the findings and the
- * reviewer's comments under their lines once the findings may show, and the questions asked about its lines under them.
+ * A piece's code from its file's diff, as it is now, as a diff or rendered as Markdown, with the reviewer's comments
+ * from earlier rounds under their lines, the findings and the reviewer's comments under theirs once the findings may show, and the questions asked about its lines under them.
  * Selecting code picks the lines it touches: a comment is on those whole lines, a question on just the code selected.
  * Clicking a name searches for it. Rendered Markdown shows them under the block their lines are in, and is not
  * selectable: the reviewer switches to the code to comment on lines.
@@ -576,12 +622,16 @@ function PieceCode({
             onCommented?.();
         });
     const notesOn = (row: CodeRow) => {
+        const earlier = earlierOnRow(round.earlier, file, row);
         const findings = findingsOnRow(items, file, row);
         const own = notesOnRow(notes, file, row);
         const questions = asked.filter((thread) => underRow(thread, row));
-        if (!findings.length && !own.length && !questions.length) return null;
+        if (!earlier.length && !findings.length && !own.length && !questions.length) return null;
         return (
             <>
+                {earlier.map(([key, entry]) => (
+                    <EarlierCard key={key} entry={entry} />
+                ))}
                 {findings.length > 0 && <FindingCards items={findings} inPlace />}
                 {own.map((note) => (
                     <NoteCard key={note.id} note={note} reading={reading} />
@@ -1103,6 +1153,7 @@ function FileBlock({
     const [folders, setFolders] = useState(reading.folders);
     useEffect(() => setFolders(reading.folders), [reading.folders]);
     const changed = useMemo(() => round.files.map((each) => each.path), [round.files]);
+    const earlier = Object.entries(round.earlier).filter(([, entry]) => onWholeFile(entry.post.anchor, file));
     const first = pieces.find((piece) => piece.lines)?.lines;
     return (
         <section className="piece-file" aria-label={file}>
@@ -1139,8 +1190,11 @@ function FileBlock({
                 )}
             </header>
             {folders && <FolderColumns round={round.n} file={file} changed={changed} onPage={pageFiles} />}
-            {(notes.length > 0 || findings.length > 0) && (
+            {(earlier.length > 0 || notes.length > 0 || findings.length > 0) && (
                 <div className="piece-file-notes">
+                    {earlier.map(([key, entry]) => (
+                        <EarlierCard key={key} entry={entry} />
+                    ))}
                     {findings.length > 0 && <FindingCards items={findings} inPlace />}
                     {notes.map((note) => (
                         <NoteCard key={note.id} note={note} reading={reading} />

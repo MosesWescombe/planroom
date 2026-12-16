@@ -40,12 +40,17 @@ In a new round the agent SHALL write a short delta deck, the same four chapters 
 
 ### Requirement: Earlier comments are labelled with the code that shows it
 
-The Comments tab SHALL gain "Your earlier comments", each labelled addressed, partly addressed, not addressed or outdated, with the code that shows it. A comment SHALL be outdated when its lines were removed.
+The Comments tab SHALL gain "Your earlier comments", each labelled addressed, partly addressed, not addressed or outdated, with the code that shows it. A comment SHALL be outdated when its lines were removed. The read-through of a later round SHALL also show each earlier comment under the line it was on, or under its file's header when it is on the whole file, with its label and the author's replies, as the findings show under their lines.
 
 #### Scenario: Addressed
 
 - **WHEN** the delta fixes the issue a comment raised
 - **THEN** the comment is labelled addressed and shows the changed lines
+
+#### Scenario: Earlier comment in the read-through
+
+- **WHEN** the reviewer reads round 2 and a round 1 comment on `src/send.ts` line 8 is labelled partly addressed
+- **THEN** the comment shows under line 8 with "Partly addressed" and the author's replies
 
 #### Scenario: Outdated
 
