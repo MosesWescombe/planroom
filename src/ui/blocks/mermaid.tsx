@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { type BlockProps, ErrorCard } from './Block';
 import { loadMermaid } from './mermaidLoader';
+import { FigureScroll } from './scroller';
 
 let renderCount = 0;
 
@@ -21,10 +22,21 @@ function useThemeName(): string | undefined {
 }
 
 /**
+ * The natural width of a drawn Mermaid SVG, from its root `viewBox`, or undefined when it has none to read. Mermaid
+ * writes the viewBox as `min-x min-y width height`.
+ */
+export function svgViewBoxWidth(svg: string): number | undefined {
+    const viewBox = /<svg\b[^>]*?\sviewBox="([^"]*)"/i.exec(svg)?.[1];
+    const width = Number(viewBox?.trim().split(/[\s,]+/)[2]);
+    return Number.isFinite(width) && width > 0 ? width : undefined;
+}
+
+/**
  * The Mermaid fallback, loaded lazily and run with `securityLevel: 'strict'`, which
  * sanitizes its SVG output and disables click handlers and HTML labels. It is the
  * only block whose markup is not built by the page's own components. A source Mermaid cannot draw shows the
- * blocks' error card, with Ask agent to fix.
+ * blocks' error card, with Ask agent to fix. Like the page's own diagrams, a drawn diagram never shrinks below the
+ * smallest readable share of its natural width: past that it scrolls sideways.
  */
 export default function MermaidBlock({ id, config, placement }: BlockProps<'mermaid'>) {
     const theme = useThemeName();
@@ -80,5 +92,7 @@ export default function MermaidBlock({ id, config, placement }: BlockProps<'merm
     if (!state.svg) return <div className="block-loading">Drawing…</div>;
     // Mermaid's own output, sanitized by Mermaid in strict mode: the one block the page does not build itself.
     // biome-ignore lint/security/noDangerouslySetInnerHtml: Mermaid sanitizes its own SVG in strict mode.
-    return <div className="mermaid-output" dangerouslySetInnerHTML={{ __html: state.svg }} />;
+    const output = <div className="mermaid-output" dangerouslySetInnerHTML={{ __html: state.svg }} />;
+    const width = svgViewBoxWidth(state.svg);
+    return width === undefined ? output : <FigureScroll width={width}>{output}</FigureScroll>;
 }
