@@ -7,12 +7,17 @@ Your-take cards, which make the reviewer commit to their own view before the age
 
 ### Requirement: Your-take cards come in four kinds
 
-A `yourTake` block SHALL be one of four kinds. Predict SHALL let the reviewer write or pick a guess before the slide explains it. Pros and cons SHALL let the reviewer list the pros and cons they see. Risk rating SHALL let the reviewer rate correctness, performance, security and maintainability from 1 to 5. Understanding check SHALL ask a multiple-choice question per chapter and keep no score.
+A `yourTake` block SHALL be one of four kinds. Predict SHALL let the reviewer write or pick a guess before the slide explains it. Pros and cons SHALL let the reviewer list the pros and cons they see. Risk rating SHALL let the reviewer rate correctness, performance, security and maintainability from 1 to 5. Understanding check SHALL ask a multiple-choice question per chapter and keep no score. What the reviewer has written or picked on a card SHALL be kept in this browser until the answer is locked in, so moving to another slide and back, or a reload, does not lose it.
 
 #### Scenario: Risk rating
 
 - **WHEN** the reviewer rates security 4 and correctness 2 on a risk-rating card
 - **THEN** the card records the ratings for all four areas the reviewer set
+
+#### Scenario: Half-written take
+
+- **WHEN** the reviewer types their pros, moves on to the next slide and comes back
+- **THEN** the pros they typed are still in the card
 
 #### Scenario: Understanding check
 

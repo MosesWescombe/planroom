@@ -7,6 +7,7 @@ import { ChevronIcon, CloseIcon } from '../components/icons';
 import { usePrinting } from '../hooks';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useRecord, useSelector } from '../store';
+import { useTextDraft } from '../textDraft';
 import { useActions } from '../ui';
 import { type BlockProps, BlockView } from './Block';
 
@@ -36,26 +37,31 @@ function AreaBlock({ id }: { id: string }) {
     return block ? <BlockView block={block} placement="slide" /> : null;
 }
 
-/** The reviewer's questions and concerns under an area: a list, and while it is open, a box to add to it. */
+/**
+ * The reviewer's questions and concerns under an area: a list, and while it is open, a box to add to it, its text kept
+ * in this browser under `draftKey` until it is added.
+ */
 function Concerns({
     area,
     concerns,
     editable,
+    draftKey,
     onChange
 }: {
     area: string;
     concerns: string[];
     editable: boolean;
+    draftKey: string;
     onChange: (concerns: string[]) => void;
 }) {
-    const [text, setText] = useState('');
+    const [text, setText, clear] = useTextDraft(draftKey);
     const full = concerns.length >= MAX_CONCERNS;
     // Leaving the box adds what it holds, so moving on from the slide never drops a concern typed but not added.
     const add = () => {
         const concern = text.trim();
         if (!concern || full) return;
         onChange([...concerns, concern]);
-        setText('');
+        clear();
     };
     return (
         <div className="impact-concerns">
@@ -114,6 +120,7 @@ function AreaPanel({
     blocks = [],
     concerns,
     editable,
+    draftKey,
     onChange,
     onRemove
 }: {
@@ -122,6 +129,8 @@ function AreaPanel({
     blocks?: string[];
     concerns: string[];
     editable: boolean;
+    /** Where the concern being typed is kept until it is added. */
+    draftKey: string;
     onChange: (concerns: string[]) => void;
     onRemove?: () => void;
 }) {
@@ -132,7 +141,7 @@ function AreaPanel({
             {blocks.map((id) => (
                 <AreaBlock key={id} id={id} />
             ))}
-            <Concerns area={title} concerns={concerns} editable={editable} onChange={onChange} />
+            <Concerns area={title} concerns={concerns} editable={editable} draftKey={draftKey} onChange={onChange} />
             {onRemove && editable && (
                 <button type="button" className="button-link small impact-remove" onClick={onRemove}>
                     Remove this area
@@ -142,9 +151,9 @@ function AreaPanel({
     );
 }
 
-/** A row to add an area the agent missed. */
-function AddArea({ disabled, onAdd }: { disabled: boolean; onAdd: (title: string) => void }) {
-    const [title, setTitle] = useState('');
+/** A row to add an area the agent missed, its text kept in this browser under `draftKey` until it is added. */
+function AddArea({ disabled, draftKey, onAdd }: { disabled: boolean; draftKey: string; onAdd: (title: string) => void }) {
+    const [title, setTitle, clear] = useTextDraft(draftKey);
     return (
         <form
             className="row concern-form"
@@ -152,7 +161,7 @@ function AddArea({ disabled, onAdd }: { disabled: boolean; onAdd: (title: string
                 event.preventDefault();
                 if (!title.trim()) return;
                 onAdd(title.trim());
-                setTitle('');
+                clear();
             }}
         >
             <input
@@ -237,6 +246,7 @@ export function ImpactMapBlock({ id, config, placement }: BlockProps<'impactMap'
                     blocks={area.blocks}
                     concerns={mine.concerns[key] ?? []}
                     editable={editable}
+                    draftKey={`impact:${id}:concern:${key}`}
                     onChange={(concerns) => setConcerns(key, concerns)}
                 />
             );
@@ -249,6 +259,7 @@ export function ImpactMapBlock({ id, config, placement }: BlockProps<'impactMap'
                 title={added.title}
                 concerns={added.concerns}
                 editable={editable}
+                draftKey={`impact:${id}:concern:${key}`}
                 onChange={(concerns) => setConcerns(key, concerns)}
                 onRemove={() => {
                     update({ ...mine, added: mine.added.filter((_, index) => index !== at) });
@@ -296,6 +307,7 @@ export function ImpactMapBlock({ id, config, placement }: BlockProps<'impactMap'
             {editable && (
                 <AddArea
                     disabled={mine.added.length >= MAX_ADDED}
+                    draftKey={`impact:${id}:area`}
                     onAdd={(title) => {
                         update({ ...mine, added: [...mine.added, { title, concerns: [] }] });
                         setOpen(`added:${mine.added.length}`);

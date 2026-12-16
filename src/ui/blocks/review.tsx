@@ -1,5 +1,6 @@
 import { type CSSProperties, type FormEvent, useContext, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { z } from 'zod';
 import { RISK_AREAS, type YourTakeConfig } from '../../shared/blocks';
 import { comparePoints, currentTake, TAKE_TITLES, type TakeAnswer } from '../../shared/review';
 import { LinkedText } from '../components/LinkedText';
@@ -9,6 +10,7 @@ import { usePrinting, useReducedMotion } from '../hooks';
 import { useReadOnly } from '../readOnly';
 import { StepperContext } from '../stepper';
 import { deepEqual, useSelector } from '../store';
+import { useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import type { BlockProps } from './Block';
 import { ImageBlock } from './basic';
@@ -160,14 +162,45 @@ function points(text: string): string[] {
         .filter(Boolean);
 }
 
-/** The form a take asks with, by its kind. It hands back an answer once the reviewer has given one. */
-function TakeForm({ config, onAnswer, busy }: { config: YourTakeConfig; onAnswer: (answer: TakeAnswer) => void; busy: boolean }) {
-    const [guess, setGuess] = useState('');
-    const [own, setOwn] = useState('');
-    const [pros, setPros] = useState('');
-    const [cons, setCons] = useState('');
-    const [ratings, setRatings] = useState<Partial<Record<(typeof RISK_AREAS)[number], number>>>({});
-    const [choice, setChoice] = useState<number>();
+/** Risk ratings as a draft keeps them: JSON text, read back through this schema. */
+const storedRatings = z.partialRecord(z.enum(RISK_AREAS), z.number().int().min(1).max(5));
+type Ratings = z.infer<typeof storedRatings>;
+
+/** Stored ratings, or none when the draft is empty or not ratings. */
+function parseRatings(text: string): Ratings {
+    try {
+        return storedRatings.safeParse(JSON.parse(text)).data ?? {};
+    } catch {
+        return {};
+    }
+}
+
+/**
+ * The form a take asks with, by its kind. It hands back an answer once the reviewer has given one. Everything given
+ * so far is kept in this browser under the take's block `id`, so moving on to another slide and back, or a reload,
+ * keeps it until the answer is locked in.
+ */
+function TakeForm({
+    id,
+    config,
+    onAnswer,
+    busy
+}: {
+    id: string;
+    config: YourTakeConfig;
+    onAnswer: (answer: TakeAnswer) => Promise<unknown>;
+    busy: boolean;
+}) {
+    const [guess, setGuess, clearGuess] = useTextDraft(`take:${id}:guess`);
+    const [own, setOwn, clearOwn] = useTextDraft(`take:${id}:own`);
+    const [pros, setPros, clearPros] = useTextDraft(`take:${id}:pros`);
+    const [cons, setCons, clearCons] = useTextDraft(`take:${id}:cons`);
+    const [ratingsText, setRatingsText, clearRatings] = useTextDraft(`take:${id}:ratings`);
+    const [choiceText, setChoiceText, clearChoice] = useTextDraft(`take:${id}:choice`);
+    const ratings = parseRatings(ratingsText);
+    const setRatings = (next: Ratings) => setRatingsText(JSON.stringify(next));
+    const choice = choiceText === '' ? undefined : Number(choiceText);
+    const setChoice = (index: number) => setChoiceText(String(index));
     const name = useId();
     let answer: TakeAnswer | undefined;
     const guessed = own.trim() || guess;
@@ -181,7 +214,12 @@ function TakeForm({ config, onAnswer, busy }: { config: YourTakeConfig; onAnswer
     if (config.kind === 'check') answer = choice === undefined ? undefined : { kind: 'check', choice };
     const submit = (event: FormEvent) => {
         event.preventDefault();
-        if (answer) onAnswer(answer);
+        if (!answer) return;
+        quietly(
+            onAnswer(answer).then(() => {
+                for (const clear of [clearGuess, clearOwn, clearPros, clearCons, clearRatings, clearChoice]) clear();
+            })
+        );
     };
     return (
         <form className="take-form" onSubmit={submit}>
@@ -435,9 +473,10 @@ export function YourTakeBlock({ id, config, placement }: BlockProps<'yourTake'>)
                 </>
             ) : answerable ? (
                 <TakeForm
+                    id={id}
                     config={config}
                     busy={busy}
-                    onAnswer={(answer) => quietly(track(send({ type: 'take.answer', blockId: id, answer })))}
+                    onAnswer={(answer) => track(send({ type: 'take.answer', blockId: id, answer }))}
                 />
             ) : (
                 <>

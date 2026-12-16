@@ -444,6 +444,20 @@ describe('your takes', () => {
         expect(screen.queryByText(/availability wins/)).not.toBeInTheDocument();
     });
 
+    it('keeps a take being written across a slide change, until it is locked in', async () => {
+        window.localStorage.clear();
+        onTake();
+        fireEvent.change(screen.getByRole('textbox', { name: 'Or in your own words' }), { target: { value: 'It waits' } });
+        fireEvent.keyDown(window, { key: 'ArrowRight' });
+        fireEvent.keyDown(window, { key: 'ArrowLeft' });
+        expect(screen.getByRole('textbox', { name: 'Or in your own words' })).toHaveValue('It waits');
+        await userEvent.click(screen.getByRole('button', { name: 'Lock in my take' }));
+        expect(posted).toEqual([
+            { type: 'take.answer', blockId: 'take-predict', answer: { kind: 'predict', guess: 'It waits' } }
+        ]);
+        await waitFor(() => expect(Object.keys(window.localStorage).filter((key) => key.includes(':text:take:'))).toEqual([]));
+    });
+
     it('shows the guess beside the answer once taken', () => {
         onTake({ 'take-predict': { answer: { kind: 'predict', guess: 'It gets a 503' }, blockVersion: 1, at: NOW } });
         expect(screen.getByText('It gets a 503')).toBeInTheDocument();

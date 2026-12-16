@@ -350,6 +350,7 @@ class FakeObserver {
 }
 
 beforeEach(() => {
+    window.localStorage.clear();
     stubServer();
     FakeObserver.all = [];
     vi.stubGlobal('IntersectionObserver', FakeObserver);
@@ -1163,6 +1164,31 @@ describe('reading and commenting', () => {
         expect(send.queryByRole('dialog')).not.toBeInTheDocument();
         expect(code).not.toHaveClass('is-selected');
         expect(posted).toEqual([]);
+    });
+
+    it('keeps a comment being written on its lines, and asks before Escape throws it away', async () => {
+        const { unmount } = render(<App store={storeWith(readView())} />);
+        let send = within(piece('src/send.ts:1-11'));
+        selectCode(await line(piece('src/send.ts:1-11'), 'policy.maxAttempts'), 'policy.maxAttempts');
+        await userEvent.click(send.getByRole('button', { name: 'Comment' }));
+        typeInto(send.getByRole('textbox', { name: 'Your comment on line 8' }), 'Clamp it');
+        unmount();
+
+        // A reload, then the same line: the text is back.
+        render(<App store={storeWith(readView())} />);
+        send = within(piece('src/send.ts:1-11'));
+        selectCode(await line(piece('src/send.ts:1-11'), 'policy.maxAttempts'), 'policy.maxAttempts');
+        await userEvent.click(send.getByRole('button', { name: 'Comment' }));
+        expect(send.getByRole('textbox', { name: 'Your comment on line 8' })).toHaveTextContent('Clamp it');
+        const confirm = vi.fn(() => false);
+        vi.stubGlobal('confirm', confirm);
+        fireEvent.keyDown(send.getByRole('dialog', { name: 'Comment on line 8' }), { key: 'Escape' });
+        expect(confirm).toHaveBeenCalledWith('Discard what you typed? It has not been sent.');
+        expect(send.getByRole('dialog', { name: 'Comment on line 8' })).toBeInTheDocument();
+        confirm.mockReturnValue(true);
+        fireEvent.keyDown(send.getByRole('dialog', { name: 'Comment on line 8' }), { key: 'Escape' });
+        expect(send.queryByRole('dialog')).not.toBeInTheDocument();
+        expect(Object.keys(window.localStorage).filter((key) => key.includes(':text:note:'))).toEqual([]);
     });
 
     it('asks the agent about just the code selected, on the lines it spans', async () => {

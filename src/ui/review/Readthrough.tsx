@@ -57,6 +57,7 @@ import { plural } from '../format';
 import { useOnScreenFor, useReducedMotion } from '../hooks';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
+import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy, useUiState } from '../ui';
 import { useViewed } from '../viewed';
 import { CommentEditor } from './BitbucketComment';
@@ -300,30 +301,43 @@ function notesOnRow(notes: readonly NoteRecord[], file: string, row: CodeRow): N
     return notes.filter((note) => note.anchor?.file === file && underRow(note.anchor, row));
 }
 
+/** The key a comment's unsent text is kept under: by the page and what it is on, so it comes back on the same lines. */
+export function noteDraftKey(page: string, file: string, lines?: Pick<LineSelection, 'side' | 'start' | 'end'>): string {
+    return `note:${page}:${file}${lines ? `:${lines.side}:${lines.start}-${lines.end}` : ''}`;
+}
+
 /**
  * A comment on what `label` names, the selected lines or a whole file, in the plan page's composer box by `at`, with
- * "only here" on a repeat's example.
+ * "only here" on a repeat's example. What is typed is kept in this browser under `draftKey` until it is added, and
+ * Escape or Cancel asks before throwing it away.
  */
 function NoteForm({
     label,
     at,
     repeat,
+    draftKey,
     onSave,
     onCancel
 }: {
     label: string;
     at: SelectionBox;
     repeat: boolean;
+    draftKey: string;
     onSave: (text: string, onlyHere: boolean) => Promise<unknown>;
     onCancel: () => void;
 }) {
-    const [text, setText] = useState('');
+    const [text, setText, clear] = useTextDraft(draftKey);
     const [onlyHere, setOnlyHere] = useState(false);
     const [busy, track] = useBusy();
     const box = useRef<HTMLDivElement>(null);
     const id = useId();
     // Focus moves into the box as it opens, as it does into the plan page's composer.
     useEffect(() => box.current?.querySelector<HTMLElement>('[role="textbox"]')?.focus(), []);
+    const cancel = () => {
+        if (!confirmDiscard(text)) return;
+        clear();
+        onCancel();
+    };
     return (
         <div
             ref={box}
@@ -331,13 +345,13 @@ function NoteForm({
             role="dialog"
             aria-label={`Comment on ${label}`}
             style={place(at, 360, true)}
-            onKeyDown={(event) => event.key === 'Escape' && onCancel()}
+            onKeyDown={(event) => event.key === 'Escape' && cancel()}
         >
             <form
                 className="reaction-form"
                 onSubmit={(event) => {
                     event.preventDefault();
-                    if (text.trim()) quietly(track(onSave(text, onlyHere)));
+                    if (text.trim()) quietly(track(onSave(text, onlyHere).then(clear)));
                 }}
             >
                 <CommentEditor id={id} label={`Your comment on ${label}`} value={text} signed={false} onChange={setText} />
@@ -351,7 +365,7 @@ function NoteForm({
                     <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>
                         Add comment
                     </button>
-                    <button type="button" className="button-text" onClick={onCancel}>
+                    <button type="button" className="button-text" onClick={cancel}>
                         Cancel
                     </button>
                 </div>
@@ -398,16 +412,18 @@ function SelectionBar({
 function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
     const { send } = useActions();
     const [busy, track] = useBusy();
-    const [editing, setEditing] = useState(false);
-    const [text, setText] = useState(note.text);
+    // A rewording not saved yet is kept in this browser, and opens the edit again where it was left.
+    const [text, setText, clear] = useTextDraft(`note-edit:${note.id}`, note.text);
+    const [editing, setEditing] = useState(() => text !== note.text);
     const id = useId();
     const { round } = reading;
     const canEdit = reading.editable && !round.postedAt && round.posts[`note:${note.id}`]?.id === undefined;
     const save = () =>
         quietly(
-            track(send({ type: 'note.save', id: note.id, ...(note.anchor ? { anchor: note.anchor } : {}), text })).then(() =>
-                setEditing(false)
-            )
+            track(send({ type: 'note.save', id: note.id, ...(note.anchor ? { anchor: note.anchor } : {}), text })).then(() => {
+                clear();
+                setEditing(false);
+            })
         );
     return (
         <div className="piece-note">
@@ -425,7 +441,15 @@ function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
                         <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>
                             Save
                         </button>
-                        <button type="button" className="button-text" onClick={() => setEditing(false)}>
+                        <button
+                            type="button"
+                            className="button-text"
+                            onClick={() => {
+                                if (text !== note.text && !confirmDiscard(text)) return;
+                                clear();
+                                setEditing(false);
+                            }}
+                        >
                             Cancel
                         </button>
                     </div>
@@ -437,14 +461,7 @@ function NoteCard({ note, reading }: { note: NoteRecord; reading: Reading }) {
             )}
             {canEdit && !editing && (
                 <div className="row">
-                    <button
-                        type="button"
-                        className="button-link small"
-                        onClick={() => {
-                            setText(note.text);
-                            setEditing(true);
-                        }}
-                    >
+                    <button type="button" className="button-link small" onClick={() => setEditing(true)}>
                         Edit
                     </button>
                     <button
@@ -617,6 +634,7 @@ function PieceCode({
                         }
                         at={picked.at}
                         repeat={Boolean(repeat)}
+                        draftKey={noteDraftKey(page, file, picked.selection)}
                         onSave={save}
                         onCancel={() => {
                             setWriting(false);
@@ -1135,6 +1153,7 @@ function FileBlock({
                     label={file}
                     at={writing}
                     repeat={false}
+                    draftKey={noteDraftKey(page, file)}
                     onSave={(text) =>
                         send({ type: 'note.save', anchor: { file, side: 'new' }, text, page }).then(() => setWriting(undefined))
                     }
