@@ -133,7 +133,7 @@ describe('CodeViewer', () => {
         expect(within(lines).getByText('40')).toBeInTheDocument();
         expect(screen.getByText('limiter.ts')).toBeInTheDocument();
         expect(screen.getByText('ts')).toBeInTheDocument();
-        expect(screen.queryByRole('tablist', { name: 'Diff view' })).toBeNull();
+        expect(screen.queryByRole('group', { name: 'Diff view' })).toBeNull();
     });
 
     it('folding a snippet: a function folds to one line with its closing brace in view and unfolds again, and a block folds on its own', async () => {
@@ -188,15 +188,15 @@ describe('CodeViewer', () => {
             '@@ -12,3 +12,4 @@\n const redis = new Redis({\n-  maxRetries: 3,\n+  maxRetries: 1,\n+  timeout: 50,\n });';
         const { container } = render(<CodeViewer source={patch} format="diff" language="ts" label="Proposed change" />);
         const gutter = () => [...container.querySelectorAll('.line-number')].map((number) => number.textContent);
-        expect(screen.getByRole('tab', { name: 'Inline' })).toHaveAttribute('aria-selected', 'true');
+        expect(screen.getByRole('button', { name: 'Inline' })).toHaveAttribute('aria-pressed', 'true');
         expect(gutter()).toEqual(['', '12', '−', '+', '+', '15']);
 
-        await user.click(screen.getByRole('tab', { name: 'Original' }));
-        expect(screen.getByRole('tab', { name: 'Original' })).toHaveAttribute('aria-selected', 'true');
+        await user.click(screen.getByRole('button', { name: 'Original' }));
+        expect(screen.getByRole('button', { name: 'Original' })).toHaveAttribute('aria-pressed', 'true');
         expect(gutter()).toEqual(['', '12', '13', '14']);
         expect(screen.getByRole('group', { name: 'Proposed change' })).not.toHaveTextContent('timeout');
 
-        await user.click(screen.getByRole('tab', { name: 'New' }));
+        await user.click(screen.getByRole('button', { name: 'New' }));
         expect(gutter()).toEqual(['', '12', '13', '14', '15']);
         expect(screen.getByRole('group', { name: 'Proposed change' })).not.toHaveTextContent('maxRetries: 3');
         await user.click(screen.getByRole('button', { name: 'Copy' }));
@@ -225,7 +225,7 @@ describe('CodeViewer', () => {
         ]);
         const user = userEvent.setup();
         render(<CodeViewer source={patch} format="diff" language="ts" label="Proposed change" />);
-        await user.click(screen.getByRole('tab', { name: 'Original' }));
+        await user.click(screen.getByRole('button', { name: 'Original' }));
         await user.click(screen.getByRole('button', { name: 'Copy' }));
         await screen.findByRole('button', { name: 'Copied' });
         expect(await navigator.clipboard.readText()).toBe('export const a = 1;\nexport const retries = 3;');

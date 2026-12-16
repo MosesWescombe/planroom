@@ -5620,7 +5620,8 @@ button.rail-strip-item {
     color: var(--ink-2);
 }
 
-.segmented button[aria-selected="true"] {
+.segmented button[aria-selected="true"],
+.segmented button[aria-pressed="true"] {
     background: var(--surface);
     color: var(--ink);
     font-weight: 600;
@@ -8518,7 +8519,7 @@ button.nav-item {
     margin-bottom: 8px;
 }
 
-.rail-switch [aria-selected="true"] {
+.rail-switch [aria-pressed="true"] {
     color: var(--ink);
     font-weight: 600;
 }

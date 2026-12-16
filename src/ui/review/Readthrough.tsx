@@ -649,9 +649,9 @@ function ViewSwitch({
     markdown: boolean;
 }) {
     return (
-        <span role="tablist" aria-label={`How ${label} shows`} className="segmented">
+        <span role="group" aria-label={`How ${label} shows`} className="segmented">
             {SHOWN_VIEWS.filter(([id]) => markdown || id !== 'rendered').map(([id, name]) => (
-                <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => onChange(id)}>
+                <button key={id} type="button" aria-pressed={view === id} onClick={() => onChange(id)}>
                     {name}
                 </button>
             ))}
@@ -1010,13 +1010,12 @@ function TestCard({
                     </span>
                 </span>
                 <span className="grow" />
-                <span role="tablist" aria-label={`How ${plainTitle(title)} shows`} className="segmented">
+                <span role="group" aria-label={`How ${plainTitle(title)} shows`} className="segmented">
                     {TEST_VIEWS.map((id) => (
                         <button
                             key={id}
                             type="button"
-                            role="tab"
-                            aria-selected={view === id}
+                            aria-pressed={view === id}
                             disabled={id === 'pseudo' && !pseudo}
                             onClick={() => setOverride(id)}
                         >
@@ -1781,11 +1780,11 @@ function ReadContents({
     const root = commonRoot(paths);
     return (
         <nav className="rail" aria-label="Read-through">
-            <div className="row rail-switch" role="tablist" aria-label="List by">
-                <button type="button" role="tab" className="button-text" aria-selected={!byFile} onClick={() => setByFile(false)}>
+            <div className="row rail-switch" role="group" aria-label="List by">
+                <button type="button" className="button-text" aria-pressed={!byFile} onClick={() => setByFile(false)}>
                     Pages
                 </button>
-                <button type="button" role="tab" className="button-text" aria-selected={byFile} onClick={() => setByFile(true)}>
+                <button type="button" className="button-text" aria-pressed={byFile} onClick={() => setByFile(true)}>
                     By file
                 </button>
             </div>

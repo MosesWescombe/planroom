@@ -679,9 +679,9 @@ export function CodeViewer({
                     {language && <span className="code-language">{language}</span>}
                     {tools}
                     {format === 'diff' && !given && (
-                        <span role="tablist" aria-label="Diff view" className="segmented">
+                        <span role="group" aria-label="Diff view" className="segmented">
                             {DIFF_VIEWS.map(([id, name]) => (
-                                <button key={id} type="button" role="tab" aria-selected={view === id} onClick={() => setView(id)}>
+                                <button key={id} type="button" aria-pressed={view === id} onClick={() => setView(id)}>
                                     {name}
                                 </button>
                             ))}

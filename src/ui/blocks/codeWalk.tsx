@@ -75,11 +75,11 @@ function StepDetail({
             {(step.pseudo !== undefined || hasCode(step)) && (
                 <div className="walk-code">
                     {both && (
-                        <span role="tablist" aria-label="How the step shows" className="segmented">
-                            <button type="button" role="tab" aria-selected={!real} onClick={() => onReal(false)}>
+                        <span role="group" aria-label="How the step shows" className="segmented">
+                            <button type="button" aria-pressed={!real} onClick={() => onReal(false)}>
                                 Pseudo code
                             </button>
-                            <button type="button" role="tab" aria-selected={real} onClick={() => onReal(true)}>
+                            <button type="button" aria-pressed={real} onClick={() => onReal(true)}>
                                 Real code
                             </button>
                         </span>

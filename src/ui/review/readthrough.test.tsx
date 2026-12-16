@@ -357,6 +357,13 @@ beforeEach(() => {
 
 afterEach(() => vi.useRealTimers());
 
+/** The rail's buttons by their text, leaving out its List by switch. */
+const railButtons = (rail: ReturnType<typeof within>) =>
+    rail
+        .getAllByRole('button')
+        .filter((button) => !button.closest('.rail-switch'))
+        .map((button) => button.textContent);
+
 /** The piece card for `where`. */
 const piece = (where: string) => screen.getByRole('article', { name: where });
 
@@ -398,7 +405,7 @@ describe('the read-through tab', () => {
         expect(tabs.getByRole('button', { name: /Review/ })).toBeEnabled();
         expect(tabs.getByRole('button', { name: /Comments/ })).toBeEnabled();
         const rail = within(screen.getByRole('navigation', { name: 'Read-through' }));
-        expect(rail.getAllByRole('button').map((button) => button.textContent)).toEqual([
+        expect(railButtons(rail)).toEqual([
             '1The retry limit is a setting0/2',
             '2The helper moved0/1',
             'Mark all read',
@@ -508,7 +515,7 @@ describe('the read-through tab', () => {
             'Helpers',
             'TESTSMark all read'
         ]);
-        expect(rail.getAllByRole('button').map((button) => button.textContent)).toEqual([
+        expect(railButtons(rail)).toEqual([
             expect.stringContaining('The retry limit is a setting'),
             expect.stringContaining('The default policy'),
             expect.stringContaining('The helper moved'),
@@ -547,7 +554,7 @@ describe('the read-through tab', () => {
 
     it('lists, by file, a folder tree with the numbers of the pages each changed file is on', async () => {
         render(<App store={storeWith(readView())} />);
-        await userEvent.click(screen.getByRole('tab', { name: 'By file' }));
+        await userEvent.click(screen.getByRole('button', { name: 'By file' }));
         const rail = within(screen.getByRole('navigation', { name: 'Read-through' }));
         const send = within(rail.getByTitle('src/send.ts').closest('li')!);
         expect(send.getAllByRole('button').map((button) => button.textContent)).toEqual(['1']);
@@ -586,7 +593,7 @@ describe('the read-through tab', () => {
         expect(rail().getByText('CONCEPTS')).toHaveClass('is-read');
         expect(rail().getByText('TESTS')).not.toHaveClass('is-read');
 
-        await userEvent.click(screen.getByRole('tab', { name: 'By file' }));
+        await userEvent.click(screen.getByRole('button', { name: 'By file' }));
         // The moved helper's page is on both the file it left and the one it moved to.
         for (const pill of rail().getAllByRole('button', { name: 'Page 2: The helper moved, read' }))
             expect(pill).toHaveClass('is-read');
@@ -674,7 +681,7 @@ describe('one file at a time', () => {
 
     it("opens a page at the file picked in the rail's list by file", async () => {
         render(<App store={storeWith(readView({ preferences: STEPPED }))} />);
-        await userEvent.click(screen.getByRole('tab', { name: 'By file' }));
+        await userEvent.click(screen.getByRole('button', { name: 'By file' }));
         const row = defined(document.querySelector<HTMLElement>('li.rail-file[title="src/jobs/email.ts"]'));
         await userEvent.click(within(row).getByRole('button', { name: /^Page 1:/ }));
         expect(file('src/jobs/email.ts')).toBeInTheDocument();
@@ -807,12 +814,12 @@ describe('pieces of code', () => {
         await line(send, 'policy.maxAttempts');
         expect(send.querySelectorAll('.code-line.is-add .line-number')).toHaveLength(2);
         expect(within(send).getByRole('button', { name: /1 line removed/ })).toBeInTheDocument();
-        expect(within(send).queryByRole('tab', { name: 'Rendered' })).not.toBeInTheDocument();
+        expect(within(send).queryByRole('button', { name: 'Rendered' })).not.toBeInTheDocument();
         const callers = piece('src/jobs/email.ts:4');
-        expect(within(callers).getByRole('tab', { name: 'As a diff' })).toHaveAttribute('aria-selected', 'true');
-        await userEvent.click(within(send).getByRole('tab', { name: 'As a diff' }));
+        expect(within(callers).getByRole('button', { name: 'As a diff' })).toHaveAttribute('aria-pressed', 'true');
+        await userEvent.click(within(send).getByRole('button', { name: 'As a diff' }));
         expect(send.querySelectorAll('.code-line.is-remove')).toHaveLength(3);
-        expect(within(callers).getByRole('tab', { name: 'As a diff' })).toHaveAttribute('aria-selected', 'true');
+        expect(within(callers).getByRole('button', { name: 'As a diff' })).toHaveAttribute('aria-pressed', 'true');
     });
 
     it('explains a piece before its code: its note, then its blocks, then the code', async () => {
@@ -833,15 +840,15 @@ describe('pieces of code', () => {
         const store = storeWith(readView({ preferences }));
         render(<App store={store} />);
         const send = piece('src/send.ts:1-11');
-        expect(within(send).getByRole('tab', { name: 'As a diff' })).toHaveAttribute('aria-selected', 'true');
+        expect(within(send).getByRole('button', { name: 'As a diff' })).toHaveAttribute('aria-pressed', 'true');
         act(() =>
             store.apply([
                 { field: 'preferences', value: { ...preferences, readthrough: { ...preferences.readthrough, view: 'now' } } }
             ])
         );
-        expect(within(send).getByRole('tab', { name: 'As it is now' })).toHaveAttribute('aria-selected', 'true');
-        expect(within(piece('src/jobs/email.ts:4')).getByRole('tab', { name: 'As it is now' })).toHaveAttribute(
-            'aria-selected',
+        expect(within(send).getByRole('button', { name: 'As it is now' })).toHaveAttribute('aria-pressed', 'true');
+        expect(within(piece('src/jobs/email.ts:4')).getByRole('button', { name: 'As it is now' })).toHaveAttribute(
+            'aria-pressed',
             'true'
         );
     });
@@ -861,15 +868,15 @@ describe('pieces of code', () => {
         const store = storeWith(readView({ round: { index }, pages: [docs], preferences: off }));
         render(<App store={store} />);
         const guide = piece('docs/retries.md:1-3');
-        expect(within(guide).getByRole('tab', { name: 'As it is now' })).toHaveAttribute('aria-selected', 'true');
+        expect(within(guide).getByRole('button', { name: 'As it is now' })).toHaveAttribute('aria-pressed', 'true');
         expect(await line(guide, 'the policy')).toHaveClass('is-add');
 
         act(() => store.apply([{ field: 'preferences', value: DEFAULT_PREFERENCES }]));
-        expect(within(guide).getByRole('tab', { name: 'Rendered' })).toHaveAttribute('aria-selected', 'true');
+        expect(within(guide).getByRole('button', { name: 'Rendered' })).toHaveAttribute('aria-pressed', 'true');
         expect(within(guide).getByRole('heading', { name: 'Retries' })).toBeInTheDocument();
         expect(within(guide).getByText('the policy').closest('.markdown-block')).toHaveClass('is-add');
         expect(within(guide).getByText('three').closest('.markdown-block')).toHaveClass('is-remove');
-        await userEvent.click(within(guide).getByRole('tab', { name: 'As a diff' }));
+        await userEvent.click(within(guide).getByRole('button', { name: 'As a diff' }));
         expect(guide.querySelectorAll('.code-line.is-remove')).toHaveLength(1);
     });
 
@@ -1286,16 +1293,16 @@ describe('test pages', () => {
     it('shows each case as pseudo code at once, by default', async () => {
         await openTests();
         expect(screen.getByLabelText('Pseudo code of retries up to the policy')).toHaveTextContent('send fails twice');
-        await userEvent.click(within(piece('gives up')).getByRole('tab', { name: 'Title' }));
+        await userEvent.click(within(piece('gives up')).getByRole('button', { name: 'Title' }));
         expect(screen.queryByLabelText('Pseudo code of gives up')).not.toBeInTheDocument();
-        await userEvent.click(within(piece('gives up')).getByRole('tab', { name: 'Pseudo code' }));
+        await userEvent.click(within(piece('gives up')).getByRole('button', { name: 'Pseudo code' }));
         expect(screen.getByLabelText('Pseudo code of gives up')).toBeInTheDocument();
     });
 
     it('starts from the tests setting, switches one entry to real code, and ticks a title alone', async () => {
         await openTests({ ...DEFAULT_PREFERENCES, readthrough: { ...DEFAULT_PREFERENCES.readthrough, tests: 'title' } });
         expect(screen.queryByLabelText(/Pseudo code of/)).not.toBeInTheDocument();
-        await userEvent.click(within(piece('gives up')).getByRole('tab', { name: 'Real code' }));
+        await userEvent.click(within(piece('gives up')).getByRole('button', { name: 'Real code' }));
         expect(await line(piece('gives up'), 'expect(true)')).toBeInTheDocument();
         expect(piece('retries up to the policy').querySelector('.code-line')).toBeNull();
         await userEvent.click(

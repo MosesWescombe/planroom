@@ -589,7 +589,7 @@ describe('block interactions', () => {
         );
         renderBlock({ id: 'walk', type: 'codeWalk', config: blockCatalog.codeWalk.example });
         expect(screen.getByLabelText('Pseudo code')).toHaveTextContent('try deliver(job)');
-        fireEvent.click(screen.getByRole('tab', { name: 'Real code' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Real code' }));
         expect(await screen.findByLabelText('Excerpt of src/send.ts')).toBeInTheDocument();
         expect(fetched).toEqual(['api/code?file=src%2Fsend.ts&lines=4-8']);
 
@@ -598,7 +598,7 @@ describe('block interactions', () => {
         // The last step has only pseudo code: nothing to switch to.
         fireEvent.click(screen.getByRole('button', { name: 'Next step' }));
         expect(screen.getByLabelText('Pseudo code')).toHaveTextContent('sleep(min(200ms * 2^attempt, 5s))');
-        expect(screen.queryByRole('tab', { name: 'Real code' })).toBeNull();
+        expect(screen.queryByRole('button', { name: 'Real code' })).toBeNull();
     });
 
     it('code walk: asks about the step on show by quoting its title, where the page takes comments', async () => {
