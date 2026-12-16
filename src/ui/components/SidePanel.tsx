@@ -10,6 +10,7 @@ import { useNarrow, useNow } from '../hooks';
 import { ReviewPanel } from '../proposal/ReviewPanel';
 import { useReadOnly } from '../readOnly';
 import { isSeen, useSeen, useUnseen } from '../seen';
+import { sendHint, useSendKey } from '../sendKey';
 import { useUnreadReplies } from '../signals';
 import { deepEqual, useSelector } from '../store';
 import { useTextDraft } from '../textDraft';
@@ -309,6 +310,7 @@ function MessageBox({ formRef }: { formRef: React.RefObject<HTMLFormElement | nu
     const [text, setText, clearText] = useTextDraft('message');
     const [busy, track] = useBusy();
     const canSend = useCanSend();
+    const sendKey = useSendKey();
     const pastes = usePastes();
     if (readOnly) return null;
     const submit = () => {
@@ -345,6 +347,7 @@ function MessageBox({ formRef }: { formRef: React.RefObject<HTMLFormElement | nu
             />
             <Attachments items={pastes.items} onRemove={pastes.remove} />
             <div className="row-end">
+                <span className="small muted send-hint">{sendHint(sendKey)}</span>
                 <button
                     type="submit"
                     className="button-primary button-small"

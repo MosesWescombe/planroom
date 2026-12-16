@@ -9,6 +9,7 @@ import { useNow } from '../hooks';
 import { storageScope } from '../local';
 import { useReadOnly } from '../readOnly';
 import { isSeen, markSeen, useSeen } from '../seen';
+import { sendHint, useSendKey } from '../sendKey';
 import { useRecord, useSelector } from '../store';
 import { confirmDiscard, loadTextDraft, saveTextDraft, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
@@ -71,6 +72,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
     const [replying, setReplying] = useState(() => reply.trim() !== '');
     const [busy, track] = useBusy();
     const canSend = useCanSend();
+    const sendKey = useSendKey();
     const pastes = usePastes();
     const now = useNow();
     const agentOn = useAgentOn(id);
@@ -181,6 +183,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
                             />
                             <Attachments items={pastes.items} onRemove={pastes.remove} />
                             <div className="row-end">
+                                <span className="small muted send-hint">{sendHint(sendKey)}</span>
                                 <button
                                     type="button"
                                     className="button-text"

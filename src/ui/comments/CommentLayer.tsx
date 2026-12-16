@@ -6,6 +6,7 @@ import { Attachments, usePastes } from '../components/Attachments';
 import { CommentIcon } from '../components/icons';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { useCanSend } from '../connection';
+import { typing } from '../keys';
 import { useReadOnly } from '../readOnly';
 import { sendHint, useSendKey } from '../sendKey';
 import { useStore } from '../store';
@@ -20,12 +21,6 @@ const INTENTS: { intent: CommentIntent; toolbar: string; composer: string }[] = 
     { intent: 'change', toolbar: 'Ask to change', composer: 'Change this' },
     { intent: 'wrong', toolbar: 'Wrong', composer: "It's wrong" }
 ];
-
-/** Whether keyboard input is going into a field, where `C` is just a letter. */
-function typing(event: KeyboardEvent): boolean {
-    const element = event.target as HTMLElement | null;
-    return Boolean(element?.closest?.('input, textarea, select, [contenteditable="true"]'));
-}
 
 /** Whether the browser has the CSS Custom Highlight API. */
 function supportsHighlights(): boolean {
@@ -245,7 +240,8 @@ export function CommentLayer() {
             if (!frame) frame = window.requestAnimationFrame(update);
         };
         const onKey = (event: KeyboardEvent) => {
-            if (event.key.toLowerCase() !== 'c' || event.metaKey || event.ctrlKey || event.altKey || typing(event)) return;
+            if (event.key.toLowerCase() !== 'c' || event.metaKey || event.ctrlKey || event.altKey || typing(event.target, false))
+                return;
             const current = latest.current ?? captureSelection();
             if (!current) return;
             event.preventDefault();

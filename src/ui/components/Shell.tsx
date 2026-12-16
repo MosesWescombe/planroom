@@ -19,6 +19,7 @@ import { quietly, type Tab, useActions, useBusy, useUiState } from '../ui';
 import { Writeup } from '../writeup/Writeup';
 import { dialogOpen } from './Modal';
 import { Notices } from './Notices';
+import { ShortcutsDialog } from './Shortcuts';
 import { SidePanel } from './SidePanel';
 import { TopBar } from './TopBar';
 
@@ -284,6 +285,7 @@ export function Shell() {
                 {drawer && <button type="button" className="scrim" aria-label="Close" onClick={() => setDrawer(undefined)} />}
             </div>
             <CommentLayer />
+            <ShortcutsDialog />
             <Notices />
         </div>
     );

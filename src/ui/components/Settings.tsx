@@ -30,6 +30,7 @@ import { type ThemePreference, useTheme } from '../theme';
 import { quietly, useActions } from '../ui';
 import { SettingsIcon } from './icons';
 import { Modal } from './Modal';
+import { ShortcutList } from './Shortcuts';
 
 const SEND_OPTIONS: readonly { key: SendKey; label: string; detail: string }[] = [
     { key: 'shift-enter', label: 'Shift + Enter', detail: 'Enter starts a new line' },
@@ -329,7 +330,7 @@ function ReviewSection() {
     );
 }
 
-/** The top bar's settings button and the dialog it opens: colour scheme, page width and the send key. */
+/** The top bar's settings button and the dialog it opens: colour scheme, page width, the send key and the shortcuts. */
 export function SettingsButton() {
     const [open, setOpen] = useState(false);
     const sendKey = useSendKey();
@@ -371,6 +372,11 @@ export function SettingsButton() {
                                     </label>
                                 ))}
                                 <span className="small muted">⌘/Ctrl + Enter always sends.</span>
+                            </div>
+                            <div className="field settings-shortcuts">
+                                <span className="field-label">Shortcuts</span>
+                                <span className="small muted">Press ? anywhere on the page to see these.</span>
+                                <ShortcutList />
                             </div>
                         </div>
                         <ReviewSection />

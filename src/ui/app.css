@@ -142,6 +142,49 @@ p {
     transform: none;
 }
 
+/* The keyboard shortcuts, in their dialog and in Settings: the keys, then what they do. */
+.shortcut-list {
+    display: grid;
+    gap: 14px;
+}
+
+.shortcut-list dl {
+    display: grid;
+    gap: 6px;
+    margin: 6px 0 0;
+}
+
+.shortcut-row {
+    display: grid;
+    grid-template-columns: minmax(8rem, auto) 1fr;
+    gap: 12px;
+    align-items: baseline;
+    font-size: 14px;
+}
+
+.shortcut-row dt {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+}
+
+.shortcut-row dd {
+    margin: 0;
+    color: var(--ink-2);
+}
+
+kbd {
+    padding: 1px 6px;
+    border: 1px solid var(--line-strong);
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: var(--sunken);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
 .muted {
     color: var(--muted);
 }
@@ -171,6 +214,11 @@ p {
     justify-content: flex-end;
     align-items: center;
     gap: 8px;
+}
+
+/* The send key's hint, beside a Send button, pushed to the start of its row. */
+.row-end > .send-hint {
+    margin-right: auto;
 }
 
 .spread {

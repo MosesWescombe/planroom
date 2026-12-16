@@ -156,7 +156,9 @@ a narrow screen SHALL move focus into it and make the page around it inert, and 
 toggle that opened it. Escape SHALL close only the innermost layer: a dialog over a drawer closes before the drawer. A
 dialog SHALL start focus on the control it marks as its main one, else its close button. A locked phase tab SHALL stay
 reachable by Tab, so its reason can be read, without opening. The side panel's tabs SHALL be one Tab stop that the arrow
-keys, Home and End move between.
+keys, Home and End move between. Pressing `?` outside a field SHALL open a Keyboard shortcuts dialog listing every
+shortcut that works on that kind of page, and Settings SHALL list the same shortcuts. Every Send button SHALL show the
+chosen send key beside it.
 
 #### Scenario: Escape in a dialog opened from the drawer
 
