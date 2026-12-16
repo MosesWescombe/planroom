@@ -1,11 +1,11 @@
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ThreadRecord } from '../../shared/records';
 import { parseSpecDelta, parseTasks } from '../../shared/specDelta';
 import type { ProposalFile, View } from '../../shared/view';
 import { commentThread, NOW, questionRecord } from '../../test/fixtures';
-import { instance, makeView, posted, renderWith, storeWith, typeInto } from '../../test/harness';
+import { editorText, instance, makeView, posted, renderWith, storeWith, typeInto } from '../../test/harness';
 import { EndSessionButton } from '../components/EndSession';
 import { Proposal } from './Proposal';
 import { proposingSteps } from './Proposing';
@@ -308,11 +308,30 @@ describe('the review panel', () => {
         renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
         const user = userEvent.setup();
         await user.click(screen.getByRole('button', { name: 'Request changes' }));
-        const send = screen.getByRole('button', { name: 'Send to agent' });
+        const send = screen.getByRole('button', { name: 'Send' });
         expect(send).toBeDisabled();
         typeInto(screen.getByLabelText('What should change?'), 'Split the spec in two');
         await user.click(send);
         await waitFor(() => expect(posted).toEqual([{ type: 'proposal.requestChanges', text: 'Split the spec in two' }]));
+    });
+
+    it('request changes keeps its text through a reload, and Cancel asks before discarding it', async () => {
+        const first = renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'Request changes' }));
+        typeInto(screen.getByLabelText('What should change?'), 'Split the spec in two');
+        first.unmount();
+        renderWith(storeWith(proposalView()), <ReviewPanel />, 'proposal');
+        expect(editorText(screen.getByLabelText('What should change?'))).toBe('Split the spec in two');
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(screen.getByLabelText('What should change?')).toBeInTheDocument();
+        confirm.mockReturnValue(true);
+        await user.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(screen.queryByLabelText('What should change?')).toBeNull();
+        expect(posted).toEqual([]);
+        confirm.mockRestore();
     });
 
     it('once accepted, shows no actions', () => {

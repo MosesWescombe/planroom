@@ -18,6 +18,7 @@ import { Rail } from '../components/Rail';
 import { useReducedMotion } from '../hooks';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
+import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy, useUiState } from '../ui';
 import { QuestionCard } from './QuestionCard';
 import { railSections } from './railSections';
@@ -76,12 +77,16 @@ function Suggestions() {
     );
 }
 
-/** "Add a question": suggest one to the agent, which adds it or declines it. Hidden while the session is read-only. */
+/**
+ * "Add a question": suggest one to the agent, which adds it or declines it. The text is kept in this browser until it
+ * is sent, so a reload reopens the box with it, and Cancel or Escape asks before throwing it away. Hidden while the
+ * session is read-only.
+ */
 function AddQuestion() {
     const { send } = useActions();
     const readOnly = useReadOnly();
-    const [open, setOpen] = useState(false);
-    const [text, setText] = useState('');
+    const [text, setText, clearText] = useTextDraft('suggest-question');
+    const [open, setOpen] = useState(() => Boolean(text.trim()));
     const [busy, track] = useBusy();
     if (readOnly) return null;
     if (!open) {
@@ -92,6 +97,11 @@ function AddQuestion() {
             </button>
         );
     }
+    const cancel = () => {
+        if (!confirmDiscard(text)) return;
+        clearText();
+        setOpen(false);
+    };
     return (
         <form
             className="add-question-form"
@@ -101,10 +111,15 @@ function AddQuestion() {
                 if (!question) return;
                 quietly(
                     track(send({ type: 'question.suggest', text: question })).then(() => {
-                        setText('');
+                        clearText();
                         setOpen(false);
                     })
                 );
+            }}
+            onKeyDown={(event) => {
+                if (event.key !== 'Escape') return;
+                event.stopPropagation();
+                cancel();
             }}
         >
             <label id="suggest-question-label" htmlFor="suggest-question">
@@ -119,7 +134,7 @@ function AddQuestion() {
                 onChange={setText}
             />
             <div className="row-end">
-                <button type="button" className="button-text" onClick={() => setOpen(false)}>
+                <button type="button" className="button-text" onClick={cancel}>
                     Cancel
                 </button>
                 <button type="submit" className="button-primary button-small" disabled={busy || !text.trim()}>

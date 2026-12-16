@@ -4,6 +4,7 @@ import { countDelta } from '../../shared/specDelta';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { useReadOnly } from '../readOnly';
 import { deepEqual, useSelector } from '../store';
+import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 
 /**
@@ -37,12 +38,17 @@ export function ReviewPanel() {
     }, deepEqual);
     const readOnly = useReadOnly();
     const { send, setTab } = useActions();
-    const [requesting, setRequesting] = useState(false);
-    const [message, setMessage] = useState('');
+    const [message, setMessage, clearMessage] = useTextDraft('request-changes');
+    const [requesting, setRequesting] = useState(() => Boolean(message.trim()));
     const [pitchCard, setPitchCard] = useState(false);
     const [busy, track] = useBusy();
     const taskTotal = review.tasks.reduce((sum, group) => sum + group.total, 0);
     const canRequest = review.hasProposalComment || Boolean(message.trim());
+    const cancelRequest = () => {
+        if (!confirmDiscard(message)) return;
+        clearMessage();
+        setRequesting(false);
+    };
 
     return (
         <div className="review">
@@ -115,12 +121,17 @@ export function ReviewPanel() {
                     {requesting ? (
                         <form
                             className="request-form"
+                            onKeyDown={(event) => {
+                                if (event.key !== 'Escape') return;
+                                event.stopPropagation();
+                                cancelRequest();
+                            }}
                             onSubmit={(event) => {
                                 event.preventDefault();
                                 const text = message.trim();
                                 quietly(
                                     track(send({ type: 'proposal.requestChanges', ...(text ? { text } : {}) })).then(() => {
-                                        setMessage('');
+                                        clearMessage();
                                         setRequesting(false);
                                     })
                                 );
@@ -141,11 +152,11 @@ export function ReviewPanel() {
                                 <span className="small muted">Leave a comment on the proposal or write what should change.</span>
                             )}
                             <div className="row-end">
-                                <button type="button" className="button-text" onClick={() => setRequesting(false)}>
+                                <button type="button" className="button-text" onClick={cancelRequest}>
                                     Cancel
                                 </button>
                                 <button type="submit" className="button-secondary" disabled={!canRequest || busy}>
-                                    Send to agent
+                                    Send
                                 </button>
                             </div>
                         </form>

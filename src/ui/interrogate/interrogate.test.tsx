@@ -1,6 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AGREED, NOW, phasesWith, questionRecord } from '../../test/fixtures';
 import { editorText, instance, makeView, posted, renderWith, storeWith, typeInto } from '../../test/harness';
 import { App } from '../App';
@@ -429,6 +429,26 @@ describe('the Interrogate phase', () => {
         expect(strip).toHaveTextContent('1/3');
         expect(within(strip).getByRole('link', { name: 'Failure modes, 1 of 2 resolved' })).toBeInTheDocument();
         expect(within(strip).getAllByRole('link')).toHaveLength(2);
+    });
+
+    it('a suggested question is kept through a reload until sent, and Escape asks before discarding it', async () => {
+        const first = renderWith(storeWith(makeView({ questions: [questionRecord('Q-1')] })), <Interrogate />);
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('button', { name: 'Add a question' }));
+        typeInto(screen.getByLabelText('Suggest a question for the agent'), 'Do internal keys count?');
+        first.unmount();
+        renderWith(storeWith(makeView({ questions: [questionRecord('Q-1')] })), <Interrogate />);
+        const box = screen.getByLabelText('Suggest a question for the agent');
+        expect(editorText(box)).toBe('Do internal keys count?');
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(screen.getByLabelText('Suggest a question for the agent')).toBeInTheDocument();
+        confirm.mockReturnValue(true);
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(screen.queryByLabelText('Suggest a question for the agent')).toBeNull();
+        expect(screen.getByRole('button', { name: 'Add a question' })).toBeInTheDocument();
+        confirm.mockRestore();
     });
 
     it('user suggests a question: sent to the agent and shown as pending', async () => {
