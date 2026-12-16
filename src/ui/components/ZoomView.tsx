@@ -49,9 +49,10 @@ export const ZoomedContext = createContext(false);
 /**
  * A full-screen image or diagram that zooms and scrolls. The content lays out at the picture's own width, is scaled
  * with a transform, and sits in a box of the scaled size, so the viewport's own scrolling reaches all of it and no
- * more. It opens fitted to the screen. The wheel, a trackpad pinch, the buttons, or + and − zoom, keeping the point
- * under the cursor in place; 0 fits again. Drag, the scrollbars, the arrow keys or a sideways swipe move it, except
- * that a step-through inside takes left and right first, and puts its buttons in the foot under the view.
+ * more. It opens fitted to the screen. A trackpad pinch, Ctrl or Cmd with the wheel, the buttons, or + and − zoom,
+ * keeping the point under the cursor in place; 0 fits again. A plain scroll, drag, the scrollbars or the arrow keys
+ * move it, except that a step-through inside takes left and right first, and puts its buttons in the foot under the
+ * view.
  */
 export function ZoomView({ label, children }: { label: string; children: ReactNode }) {
     const viewport = useRef<HTMLDivElement>(null);
@@ -131,13 +132,14 @@ export function ZoomView({ label, children }: { label: string; children: ReactNo
         return () => observer.disconnect();
     }, []);
 
-    // The wheel zooms rather than scrolls. React's wheel listener is passive, so it cannot stop the scroll; this one can.
+    // A pinch, which browsers report as a wheel with Ctrl held, or Ctrl or Cmd with the wheel, zooms rather than
+    // scrolls; a plain wheel or trackpad scroll pans. React's wheel listener is passive, so it cannot stop the
+    // scroll; this one can.
     useEffect(() => {
         const view = viewport.current;
         if (!view) return undefined;
         const onWheel = (event: WheelEvent) => {
-            // A sideways swipe with no vertical part still scrolls.
-            if (event.deltaY === 0) return;
+            if (!(event.ctrlKey || event.metaKey) || event.deltaY === 0) return;
             event.preventDefault();
             const unit =
                 event.deltaMode === WheelEvent.DOM_DELTA_LINE
@@ -220,6 +222,7 @@ export function ZoomView({ label, children }: { label: string; children: ReactNo
                 >
                     <PlusIcon />
                 </button>
+                <span className="zoom-hint">Scroll to pan · pinch or +/− to zoom · 0 fits</span>
             </div>
             <div
                 ref={viewport}

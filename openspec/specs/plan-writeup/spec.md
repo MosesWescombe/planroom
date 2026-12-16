@@ -30,14 +30,20 @@ label. A block marked `technical` SHALL be folded behind a "Technical detail" to
 session kind. In the write-up, a diagram, chart or image on a line of its own SHALL take the write-up card's whole
 width rather than the text's. In the page, an app-drawn diagram or chart SHALL draw no smaller than 0.7 of its natural
 size; where the room is narrower, it SHALL scroll sideways with its hidden edges faded and a hint to open it full
-screen. In full screen, diagrams, charts and images SHALL open fitted to the screen and SHALL zoom and scroll, as SHALL a
-pasted image.
+screen. In full screen, diagrams, charts and images SHALL fill the screen, open fitted to it, and zoom and scroll, as
+SHALL a pasted image. There a plain wheel or trackpad scroll SHALL pan, while a pinch, Ctrl or Cmd with the wheel, the
+zoom buttons, or + and − SHALL zoom, and a hint SHALL say so.
 
 #### Scenario: Zooming a diagram
 
-- **WHEN** the user opens an architecture diagram full screen and zooms in with the wheel over one node
+- **WHEN** the user opens an architecture diagram full screen and pinches to zoom in over one node
 - **THEN** that node stays under the pointer, the diagram scrolls in both directions as far as its edges and no
   further, and pressing 0 fits it to the screen again
+
+#### Scenario: Scrolling a zoomed diagram
+
+- **WHEN** the user scrolls a full-screen diagram on a trackpad without pinching
+- **THEN** the diagram pans and its zoom level stays the same
 
 #### Scenario: A diagram in a narrow column
 
