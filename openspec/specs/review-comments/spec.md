@@ -7,7 +7,7 @@ How a review becomes comments on the PR: the preview faithful to the PR's host, 
 
 ### Requirement: Every comment has one of three sources
 
-Every comment SHALL come from a reaction to a finding, from a comment the reviewer writes on a line, a range of lines or a file, or from the summary. Agree SHALL use the agent's draft, Reword SHALL use the reviewer's text, Reject SHALL produce no comment, and an own comment SHALL use the reviewer's text. Nothing SHALL need to be typed twice.
+Every comment SHALL come from a reaction to a finding, from a comment the reviewer writes on a line, a range of lines or a file, or from the summary. Agree SHALL use the agent's draft, Reword SHALL use the reviewer's text, Reject SHALL produce no comment, and an own comment SHALL use the reviewer's text. Nothing SHALL need to be typed twice. Text typed into a comment's edit, a new comment of the reviewer's own or the summary SHALL be kept in the browser until it is saved, so a tab switch or a reload does not lose it, and Cancel, Escape or closing the dialog SHALL ask before throwing typed text away.
 
 #### Scenario: Own comment
 
@@ -23,6 +23,11 @@ Every comment SHALL come from a reaction to a finding, from a comment the review
 
 - **WHEN** a finding is rejected
 - **THEN** the preview has no comment for it
+
+#### Scenario: Half-typed edit kept
+
+- **WHEN** the reviewer edits a comment, switches to the Review tab and comes back
+- **THEN** the edit is open again with the typed text, and Escape asks before discarding it
 
 ### Requirement: The preview shows what Bitbucket will render
 

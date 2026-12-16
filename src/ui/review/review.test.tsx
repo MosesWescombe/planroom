@@ -981,6 +981,22 @@ describe('the comments', () => {
         ]);
     });
 
+    it('keeps a half-typed edit across a tab switch, and asks before Escape throws it away', async () => {
+        const confirm = vi.fn(() => true);
+        vi.stubGlobal('confirm', confirm);
+        await comments({ items: [], notes: [{ id: 'N-1', round: 1, text: 'Nice name', at: NOW }] });
+        await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+        typeInto(screen.getByRole('textbox', { name: 'Edit the comment' }), 'Nice name!');
+        await userEvent.click(screen.getByRole('button', { name: /Review/ }));
+        await userEvent.click(screen.getByRole('button', { name: /Comments/ }));
+        const box = screen.getByRole('textbox', { name: 'Edit the comment' });
+        expect(editorText(box)).toBe('Nice name!');
+        fireEvent.keyDown(box, { key: 'Escape' });
+        expect(confirm).toHaveBeenCalledTimes(1);
+        expect(screen.queryByRole('textbox', { name: 'Edit the comment' })).toBeNull();
+        expect(posted).toEqual([]);
+    });
+
     it('adds a comment of your own on a line, with no sign-off', async () => {
         await comments({ items: [] });
         await userEvent.click(screen.getByRole('button', { name: 'Add a comment of your own' }));
