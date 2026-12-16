@@ -40,7 +40,7 @@ In a new round the agent SHALL write a short delta deck, the same four chapters 
 
 ### Requirement: Earlier comments are labelled with the code that shows it
 
-The Comments tab SHALL gain "Your earlier comments", each labelled addressed, partly addressed, not addressed or outdated, with the code that shows it. A comment SHALL be outdated when its lines were removed.
+The Comments tab SHALL gain "Your earlier comments", each labelled addressed, partly addressed, not addressed or outdated, with its text shown open and the code that shows it. A comment SHALL be outdated when its lines were removed.
 
 #### Scenario: Addressed
 
@@ -63,12 +63,17 @@ Each earlier comment SHALL show the author's replies fetched from its Bitbucket 
 
 ### Requirement: Follow-ups are drafted for the reviewer to react to
 
-For comments that are partly or not addressed, the agent SHALL draft a follow-up reply in the earlier comment's thread, which the reviewer agrees with, rewords or rejects as in round one, under the same sign-off rule.
+For comments that are partly or not addressed, the agent SHALL draft a follow-up reply in the earlier comment's thread, which the reviewer agrees with, rewords or rejects as in round one, under the same sign-off rule. The follow-up's card SHALL show the earlier comment's text, its label and the author's replies, so the reviewer judges it without leaving the Review tab.
 
 #### Scenario: Follow-up
 
 - **WHEN** a comment is labelled not addressed
 - **THEN** a follow-up draft appears in its thread with Agree, Reword and Reject, signed "- Claude"
+
+#### Scenario: Follow-up shows how the earlier comment stands
+
+- **WHEN** a follow-up replies to a comment labelled partly addressed that the author answered "capped at three for now"
+- **THEN** its card shows the earlier comment's text, "Partly addressed" and the author's reply
 
 ### Requirement: Threads and tasks resolve only on confirmation
 

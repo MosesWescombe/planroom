@@ -7,6 +7,7 @@ import {
     type CodeAnchor,
     commentBody,
     describeCodeAnchor,
+    type EarlierLabel,
     findingsUnlocked,
     hostOf,
     ITEM_KINDS,
@@ -48,6 +49,14 @@ export const KIND_NAMES: Record<ItemKind, string> = {
     opinion: 'Design opinion',
     question: 'Question for the author',
     followup: 'Follow-up'
+};
+
+/** How an earlier comment stands now, as its badge says. */
+export const EARLIER_LABEL_NAMES: Record<EarlierLabel, string> = {
+    addressed: 'Addressed',
+    partly: 'Partly addressed',
+    'not-addressed': 'Not addressed',
+    outdated: 'Outdated'
 };
 
 /** The verb a reaction reads as. */
@@ -304,6 +313,42 @@ function Part({ label, text }: { label: string; text: string | undefined }) {
     );
 }
 
+/**
+ * The earlier comment a follow-up replies to: how it stands now, its text, and what the author replied in its thread.
+ */
+function EarlierComment({
+    body,
+    label,
+    replies
+}: {
+    body: string;
+    label: EarlierLabel | undefined;
+    replies: readonly { author: string; text: string }[];
+}) {
+    return (
+        <div className="finding-part">
+            <span className="small strong">
+                Replying to your earlier comment{' '}
+                <span className={`badge label-${label ?? 'none'}`}>
+                    {label ? EARLIER_LABEL_NAMES[label] : 'Not labelled yet'}
+                </span>
+            </span>
+            <div className="prose">
+                <Markdown source={body} />
+            </div>
+            {replies.length > 0 && (
+                <ul className="replies" aria-label="The author's replies">
+                    {replies.map((reply, index) => (
+                        <li key={index}>
+                            <span className="strong">{reply.author}:</span> {reply.text}
+                        </li>
+                    ))}
+                </ul>
+            )}
+        </div>
+    );
+}
+
 /** Where a finding sits in the code, which opens its file's diff over the page at the finding's lines. */
 function AnchorLink({ item, anchor }: { item: ItemRecord; anchor: CodeAnchor }) {
     const [open, setOpen] = useState(false);
@@ -380,8 +425,9 @@ const Finding = memo(function Finding({ id, fold, focused }: { id: string; fold?
     }, [triage.request]);
     const earlier = useSelector((view) => {
         const replyTo = view.items[id]?.replyTo;
-        return replyTo ? view.review?.rounds.at(-1)?.earlier[replyTo]?.post.body : undefined;
-    });
+        const entry = replyTo ? view.review?.rounds.at(-1)?.earlier[replyTo] : undefined;
+        return entry && { body: entry.post.body, label: entry.label, replies: entry.replies };
+    }, deepEqual);
     const ref = useRef<HTMLElement>(null);
     useViewed(`item:${id}`, ref);
     if (!item) return null;
@@ -453,7 +499,7 @@ const Finding = memo(function Finding({ id, fold, focused }: { id: string; fold?
                             ))}
                         </ContextFold>
                     )}
-                    {earlier && <Part label="Replying to your earlier comment" text={earlier} />}
+                    {earlier && <EarlierComment {...earlier} />}
                     <Part label="Evidence" text={item.evidence} />
                     <Part label="Suggested fix" text={item.suggestion} />
                     {item.likelihood !== undefined && item.impact !== undefined && (

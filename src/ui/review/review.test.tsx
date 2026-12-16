@@ -869,6 +869,35 @@ describe('the findings', () => {
         expect(await screen.findByRole('heading', { name: 'What you will post' })).toBeInTheDocument();
     });
 
+    it("shows a follow-up's earlier comment with how it stands and the author's replies, and the Comments tab opens it", async () => {
+        const earlier = {
+            'item:I-9': {
+                round: 1,
+                key: 'item:I-9',
+                post: { id: 3, body: 'Cap the **retries**' },
+                label: 'partly' as const,
+                replies: [{ author: 'Ana', text: 'Capped at three for now', at: NOW }]
+            }
+        };
+        const followup = item('I-1', {
+            kind: 'followup',
+            severity: undefined,
+            likelihood: undefined,
+            impact: undefined,
+            replyTo: 'item:I-9'
+        });
+        render(<App store={storeWith(reviewView({ round: { ...DONE, earlier }, items: [followup] }))} />);
+        const card = within(instance(document.getElementById('item-I-1'), HTMLElement));
+        expect(card.getByText('Partly addressed')).toBeInTheDocument();
+        expect(card.getByText('retries')).toBeInTheDocument();
+        expect(
+            within(card.getByRole('list', { name: "The author's replies" })).getByText('Capped at three for now')
+        ).toBeInTheDocument();
+        await userEvent.click(screen.getByRole('button', { name: /Comments/ }));
+        const section = within(screen.getByRole('region', { name: 'Your earlier comments' }));
+        expect(instance(section.getByText('Your comment').closest('details'), HTMLDetailsElement).open).toBe(true);
+    });
+
     it('says the review found nothing once the agent reports it done, and groups the diff into folders', async () => {
         const store = storeWith(reviewView({ round: DONE }));
         render(<App store={store} />);

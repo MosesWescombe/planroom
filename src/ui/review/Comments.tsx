@@ -5,7 +5,6 @@ import {
     type DerivedComment,
     deriveComments,
     describeCodeAnchor,
-    type EarlierLabel,
     findingsUnlocked,
     type HostTraits,
     hostOf,
@@ -28,7 +27,7 @@ import { confirmDiscard, loadTextDraft, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { BitbucketComment, CommentEditor } from './BitbucketComment';
 import { FileTreeSelect } from './FileTreeSelect';
-import { KIND_NAMES } from './Findings';
+import { EARLIER_LABEL_NAMES, KIND_NAMES } from './Findings';
 import { useIsCurrentRound, useShownRound } from './hooks';
 
 /** The traits of the host the shown review posts to; none for a local branch. */
@@ -386,14 +385,10 @@ function NoteForm({ round }: { round: RoundRecord }) {
     );
 }
 
-const LABELS: Record<EarlierLabel, string> = {
-    addressed: 'Addressed',
-    partly: 'Partly addressed',
-    'not-addressed': 'Not addressed',
-    outdated: 'Outdated'
-};
-
-/** Your comments from earlier rounds: how each stands now, the code that shows it, the author's replies, and resolving. */
+/**
+ * Your comments from earlier rounds: how each stands now, the author's replies, your comment, open, the code that shows
+ * it, and resolving.
+ */
 function Earlier({ round, editable }: { round: RoundRecord; editable: boolean }) {
     const tasks = useHost()?.tasks ?? true;
     const { send, goTo } = useActions();
@@ -415,7 +410,7 @@ function Earlier({ round, editable }: { round: RoundRecord; editable: boolean })
                 <article key={key} className="bb-card is-earlier">
                     <header className="bb-head">
                         <span className={`badge label-${entry.label ?? 'none'}`}>
-                            {entry.label ? LABELS[entry.label] : 'Not labelled yet'}
+                            {entry.label ? EARLIER_LABEL_NAMES[entry.label] : 'Not labelled yet'}
                         </span>
                         <span className="small muted">
                             Round {entry.round}
@@ -433,7 +428,7 @@ function Earlier({ round, editable }: { round: RoundRecord; editable: boolean })
                             ))}
                         </ul>
                     )}
-                    <details className="earlier-fold">
+                    <details className="earlier-fold" open>
                         <summary>Your comment</summary>
                         <div className="bb-body">
                             <BitbucketMarkdown source={entry.post.body} />
