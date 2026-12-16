@@ -26,7 +26,7 @@ import { LinkedText, QuestionLink } from '../components/LinkedText';
 import { InlineMarkdown, Markdown } from '../components/Markdown';
 import { MarkdownEditor } from '../components/MarkdownEditor';
 import { ThreadDialog, ThreadRow } from '../components/Thread';
-import { relativeTime } from '../format';
+import { plural, relativeTime } from '../format';
 import { useNow } from '../hooks';
 import { storageScope } from '../local';
 import { useReadOnly } from '../readOnly';
@@ -89,6 +89,13 @@ function KindBadge({ question }: { question: QuestionRecord }) {
 function kindClass(question: QuestionRecord): string {
     if (question.input === 'assumption') return ' is-assumption';
     return question.input === 'directions' ? ' is-directions' : '';
+}
+
+/** The save button's label: what saving does, which for the directions question is starting to investigate them. */
+function saveLabel(question: QuestionRecord, draft: AnswerDraft): string {
+    if (question.input !== 'directions') return 'Save answer';
+    const picked = draft.choices?.length ?? 0;
+    return picked ? `Investigate ${plural(picked, 'direction')}` : 'Investigate directions';
 }
 
 /** How the one-line answered card introduces the answer. */
@@ -919,7 +926,7 @@ export const QuestionCard = memo(function QuestionCard({ id }: { id: string }) {
                                 title={problem ?? undefined}
                                 onClick={saveDraft}
                             >
-                                Save answer
+                                {saveLabel(question, draft)}
                             </button>
                         )}
                     </div>

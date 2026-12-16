@@ -179,11 +179,12 @@ able to comment on it like any card.
 The agent SHALL offer the ways to achieve the change in a single `directions` question, asked only once the goals are
 agreed. Each direction SHALL render as a tab with its label, a markdown description, its trade-off and its supporting
 blocks, and the recommended one SHALL open first. The user SHALL pick one or more directions to investigate and save
-them as the answer. A second directions question MUST be rejected.
+them as the answer with a button that says how many it investigates, such as "Investigate 2 directions". A second directions question MUST be rejected.
 
 #### Scenario: Pick directions
 
-- **WHEN** the user ticks "Investigate this direction" on the Redis and gateway tabs and saves
+- **WHEN** the user ticks "Investigate this direction" on the Redis and gateway tabs and chooses
+  "Investigate 2 directions"
 - **THEN** the agent receives both direction ids as the answer's choices
 
 #### Scenario: Directions before the goals are agreed

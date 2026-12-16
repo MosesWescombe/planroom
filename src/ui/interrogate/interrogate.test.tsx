@@ -718,7 +718,7 @@ describe('phase 1 stages, assumptions and directions', () => {
         await user.click(screen.getByRole('checkbox', { name: 'Investigate this direction' }));
         const redis = within(card('Q-3')).getByRole('tab', { name: /Redis token bucket/ });
         expect(within(redis).getByText('(investigating)')).toBeInTheDocument();
-        await user.click(screen.getByRole('button', { name: 'Save answer' }));
+        await user.click(screen.getByRole('button', { name: 'Investigate 2 directions' }));
         await waitFor(() =>
             expect(posted).toEqual([
                 { type: 'answer.submit', questionId: 'Q-3', version: 1, answer: { choices: ['redis', 'gateway'] } }
