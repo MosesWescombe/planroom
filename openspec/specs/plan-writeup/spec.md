@@ -27,7 +27,10 @@ a short text or a text with a verdict shown by an icon as well as colour. A `cod
 a unified diff or a snippet in the code viewer, highlighted by its language and foldable by indentation. Every block
 SHALL support an optional caption, question references and a full-screen view, and no diagram SHALL require a caption or
 label. A block marked `technical` SHALL be folded behind a "Technical detail" toggle labelled with its caption, in any
-session kind. In full screen, diagrams, charts and images SHALL open fitted to the screen and SHALL zoom and scroll, as SHALL a
+session kind. In the write-up, a diagram, chart or image on a line of its own SHALL take the write-up card's whole
+width rather than the text's. In the page, an app-drawn diagram or chart SHALL draw no smaller than 0.7 of its natural
+size; where the room is narrower, it SHALL scroll sideways with its hidden edges faded and a hint to open it full
+screen. In full screen, diagrams, charts and images SHALL open fitted to the screen and SHALL zoom and scroll, as SHALL a
 pasted image.
 
 #### Scenario: Zooming a diagram
@@ -35,6 +38,12 @@ pasted image.
 - **WHEN** the user opens an architecture diagram full screen and zooms in with the wheel over one node
 - **THEN** that node stays under the pointer, the diagram scrolls in both directions as far as its edges and no
   further, and pressing 0 fits it to the screen again
+
+#### Scenario: A diagram in a narrow column
+
+- **WHEN** a gantt chart drawn 600 pixels wide sits in a write-up column 380 pixels wide
+- **THEN** the chart draws 420 pixels wide and scrolls sideways, its right edge fades, and a line under it says
+  "Scroll sideways, or open full screen to zoom"
 
 #### Scenario: Markup in a config
 

@@ -357,7 +357,7 @@ describe('side panel', () => {
         renderApp(storeWith(view));
         expect(screen.getByRole('navigation', { name: 'Question progress' })).toBeInTheDocument();
         expect(screen.queryByRole('navigation', { name: 'Question navigator' })).toBeNull();
-        expect(screen.getByRole('complementary', { name: 'Side panel' })).toHaveStyle({ width: '568px' });
+        expect(screen.getByRole('complementary', { name: 'Side panel' })).toHaveStyle({ width: '420px' });
         fireEvent.click(screen.getByRole('button', { name: 'Settings' }));
         expect(screen.getByLabelText('Page width')).toHaveValue('wide');
         expect(document.documentElement.dataset.width).toBe('wide');

@@ -1,5 +1,5 @@
 /* Planroom. Colours are the theme tokens applied by theme.ts as custom properties;
-   sizes follow the handoff: top bar 56, tabs 64, navigator 272, panel 528 (56 collapsed),
+   sizes follow the handoff: top bar 56, tabs 64, navigator 272, panel 380 (56 collapsed),
    radii 8 / 10 / 14. */
 
 :root {
@@ -9,7 +9,7 @@
     --topbar: 56px;
     --tabs: 64px;
     --rail: 272px;
-    --panel: 528px;
+    --panel: 380px;
     --target: 36px;
     --page-width: 920px;
 }
@@ -3868,6 +3868,36 @@ button.rail-strip-item {
 
 /* diagrams */
 
+/*
+ * A diagram or chart too wide to draw at its smallest readable size scrolls sideways (FigureScroll). Room above and
+ * below, taken back by the margins, keeps a pin or label that spills past the picture's edge from being clipped.
+ */
+.figure-scroll {
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding-block: 12px;
+    margin-block: -12px;
+    overscroll-behavior-x: contain;
+}
+
+.figure-scroll.fade-end {
+    mask-image: linear-gradient(to right, #000 calc(100% - 40px), transparent);
+}
+
+.figure-scroll.fade-start {
+    mask-image: linear-gradient(to left, #000 calc(100% - 40px), transparent);
+}
+
+.figure-scroll.fade-start.fade-end {
+    mask-image: linear-gradient(to right, transparent, #000 40px, #000 calc(100% - 40px), transparent);
+}
+
+.figure-scroll-hint {
+    margin-top: 6px;
+    font-size: 12px;
+    color: var(--muted);
+}
+
 .diagram {
     display: block;
     width: 100%;
@@ -5202,10 +5232,12 @@ button.rail-strip-item {
 }
 
 .doc {
+    /* The card's side padding, which pictures bleed into. */
+    --doc-pad-x: 56px;
     display: flex;
     flex-direction: column;
     gap: 44px;
-    padding: 48px 56px;
+    padding: 48px var(--doc-pad-x);
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: 16px;
@@ -5339,6 +5371,14 @@ button.rail-strip-item {
 
 .section-row > .section-block + .section-block {
     margin-top: 0;
+}
+
+/*
+ * A diagram, chart or image on a line of its own takes the card's whole width, not just the text's: it bleeds into
+ * the card's side padding, 16px short of its edge. Pictures side by side in a row stay in their columns.
+ */
+.doc-section > .section-block > .block[data-zoom-label] {
+    margin-inline: min(0px, calc(16px - var(--doc-pad-x)));
 }
 
 .section-note {
@@ -5991,7 +6031,8 @@ button.rail-strip-item {
     }
 
     .doc {
-        padding: 24px 18px;
+        --doc-pad-x: 18px;
+        padding: 24px var(--doc-pad-x);
         gap: 32px;
     }
 
@@ -7792,6 +7833,7 @@ button.nav-item {
     }
 
     .doc {
+        --doc-pad-x: 0px;
         gap: 36px;
     }
 

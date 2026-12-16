@@ -43,6 +43,9 @@ export const INTERACTIVE = 'button, a, input, select, textarea, summary';
 /** Where content portals controls that belong under the view rather than zoomed with it, as a step-through's buttons. */
 export const ZoomFootContext = createContext<HTMLElement | null>(null);
 
+/** True inside a zoom view, where pictures draw at their own size rather than fitting the page. */
+export const ZoomedContext = createContext(false);
+
 /**
  * A full-screen image or diagram that zooms and scrolls. The content lays out at the picture's own width, is scaled
  * with a transform, and sits in a box of the scaled size, so the viewport's own scrolling reaches all of it and no
@@ -238,9 +241,11 @@ export function ZoomView({ label, children }: { label: string; children: ReactNo
                         className="zoom-content"
                         style={{ ...(size ? { width: size.width } : {}), transform: `scale(${scale})` }}
                     >
-                        <ZoomFootContext.Provider value={foot}>
-                            <StepperContext.Provider value={steppers.register}>{children}</StepperContext.Provider>
-                        </ZoomFootContext.Provider>
+                        <ZoomedContext.Provider value={true}>
+                            <ZoomFootContext.Provider value={foot}>
+                                <StepperContext.Provider value={steppers.register}>{children}</StepperContext.Provider>
+                            </ZoomFootContext.Provider>
+                        </ZoomedContext.Provider>
                     </div>
                 </div>
             </div>

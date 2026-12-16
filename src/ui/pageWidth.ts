@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useSyncExternalStore } from 'react';
 import { readSetting, writeSetting } from './local';
 
 /** The main column widths the user can choose, narrowest first. */
@@ -26,4 +26,21 @@ export function usePageWidth(): { width: PageWidth; setWidth: (next: PageWidth) 
         applyPageWidth(width);
     }, [width]);
     return { width, setWidth };
+}
+
+/** Call back whenever the root's page width changes, whoever changed it. */
+function onWidthChange(callback: () => void): () => void {
+    if (typeof MutationObserver === 'undefined') return () => undefined;
+    const observer = new MutationObserver(callback);
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-width'] });
+    return () => observer.disconnect();
+}
+
+/** Whether the page is at the wide width, kept in step with the root, so the side panes can make room for it. */
+export function useWidePage(): boolean {
+    return useSyncExternalStore(
+        onWidthChange,
+        () => document.documentElement.dataset.width === 'wide',
+        () => false
+    );
 }
