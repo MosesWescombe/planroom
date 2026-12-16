@@ -24,7 +24,7 @@ discard unsaved input in any record, or shift the content the user is looking at
 ### Requirement: Connection status is always shown
 
 The top bar SHALL show exactly one status, and the side panel's feed SHALL say it in the same words, from one wording:
-waiting for you with the number of open questions ("Waiting for you · 3 open"), editing a named target ("Editing §4"),
+waiting for you with the number of open questions to answer, not counting info cards ("Waiting for you · 3 to answer"), editing a named target ("Editing §4"),
 working on what it is on ("Drafting the write-up", "Working · 2 subagents"), agent away with the number of events
 queued ("Agent away · 2 queued"), in its own colour, with a tooltip saying the agent gets them when it next checks in,
 reconnecting, Planroom not answering, read-only, or session ended. What the agent is on SHALL come from the events its

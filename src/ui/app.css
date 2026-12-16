@@ -803,6 +803,17 @@ input[type="checkbox"] {
     text-overflow: ellipsis;
 }
 
+/* On a phone the pill is its dot alone: the words would be cut to "Wai…". Its aria-label and title still say them. */
+@media (max-width: 599.98px) {
+    .pill {
+        padding: 8px;
+    }
+
+    .pill-label {
+        display: none;
+    }
+}
+
 .pill-editing,
 .pill-working {
     background: var(--agent-soft);

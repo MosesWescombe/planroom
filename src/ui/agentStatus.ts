@@ -1,4 +1,5 @@
 import upperFirst from 'lodash/upperFirst';
+import { isInfo } from '../shared/questions';
 import type { AgentStatus } from '../shared/view';
 import { useStalled } from './connection';
 import { plural } from './format';
@@ -23,13 +24,13 @@ export interface StatusWords {
 export interface StatusContext {
     viewOnly?: boolean;
     stalled?: boolean;
-    /** Questions waiting for the user's answer. */
+    /** Questions waiting for the user's answer: open ones, not info cards, which have nothing to answer. */
     open?: number;
 }
 
 /**
  * The page's one wording of where things stand, for the top bar's pill and the side panel's feed alike, so both say
- * the same thing in the same words: "Waiting for you · 3 open", "Working · 2 subagents", "Drafting the write-up",
+ * the same thing in the same words: "Waiting for you · 3 to answer", "Working · 2 subagents", "Drafting the write-up",
  * "Agent away · 2 queued", "Reconnecting…", "Session ended".
  */
 export function describeStatus(connection: Connection, agent: AgentStatus, context: StatusContext = {}): StatusWords {
@@ -58,7 +59,7 @@ export function describeStatus(connection: Connection, agent: AgentStatus, conte
     }
     return {
         state: 'live',
-        label: context.open ? `Waiting for you · ${context.open} open` : 'Waiting for you',
+        label: context.open ? `Waiting for you · ${context.open} to answer` : 'Waiting for you',
         busy: false,
         reachable: true
     };
@@ -70,7 +71,9 @@ export function useStatus(): StatusWords & { subagents: string[] } {
     const stalled = useStalled();
     const agent = useSelector((view) => view.agent, deepEqual);
     const viewOnly = useSelector((view) => Boolean(view.viewOnly));
-    const open = useSelector((view) => Object.values(view.questions).filter((question) => question.status === 'open').length);
+    const open = useSelector(
+        (view) => Object.values(view.questions).filter((question) => question.status === 'open' && !isInfo(question)).length
+    );
     return { ...describeStatus(connection, agent, { viewOnly, stalled, open }), subagents: agent.subagents ?? [] };
 }
 

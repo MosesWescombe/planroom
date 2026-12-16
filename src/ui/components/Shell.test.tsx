@@ -18,7 +18,7 @@ describe('connection status', () => {
     it('says where things stand in one wording, the same in the top bar and the feed', () => {
         const label = (...args: Parameters<typeof describeStatus>) => describeStatus(...args).label;
         expect(label('live', { mode: 'waiting', queued: 0 })).toBe('Waiting for you');
-        expect(label('live', { mode: 'push', queued: 0 }, { open: 3 })).toBe('Waiting for you · 3 open');
+        expect(label('live', { mode: 'push', queued: 0 }, { open: 3 })).toBe('Waiting for you · 3 to answer');
         expect(label('live', { mode: 'push', queued: 0, editing: '§4' })).toBe('Editing §4');
         expect(describeStatus('live', { mode: 'waiting', queued: 0, working: true, doing: 'drafting the write-up' })).toEqual({
             state: 'working',
@@ -86,7 +86,7 @@ describe('phase tabs', () => {
             '3Write-upAfter phase 2',
             '4ProposalAfter submit'
         ]);
-        expect(within(row).getByRole('status')).toHaveTextContent('Waiting for you · 1 open');
+        expect(within(row).getByRole('status')).toHaveTextContent('Waiting for you · 1 to answer');
         expect(within(row).getByRole('button', { name: 'Settings' })).toBeInTheDocument();
         expect(within(row).queryByText('add-x')).toBeNull();
         const rail = instance(screen.getByRole('button', { name: 'Collapse navigation' }).closest('.rail-wrap'), HTMLElement);
@@ -459,13 +459,19 @@ describe('activity feed', () => {
         expect(document.querySelector('.agent-now .agent-now-dots')).not.toBeNull();
     });
 
+    it('counts only questions to answer in the pill, not info cards', () => {
+        const questions = [questionRecord('Q-1', 'open', { input: 'info' }), questionRecord('Q-2'), questionRecord('Q-3')];
+        renderApp(storeWith(makeView({ questions }, { agent: { mode: 'waiting', queued: 0 } })));
+        expect(screen.getByRole('status', { name: 'Waiting for you · 2 to answer' })).toBeInTheDocument();
+    });
+
     it('agent researching: the top bar says what the agent is on until it waits again', () => {
         const agent: AgentStatus = { mode: 'push', queued: 0, working: true, doing: 'researching how alarms are indexed' };
         const store = storeWith(makeView({ questions: [questionRecord('Q-1')] }, { agent }));
         renderApp(store);
         expect(screen.getByRole('status', { name: 'Researching how alarms are indexed' })).toBeInTheDocument();
         act(() => store.apply([{ field: 'agent', value: { mode: 'waiting', queued: 0 } }]));
-        expect(screen.getByRole('status', { name: 'Waiting for you · 1 open' })).toBeInTheDocument();
+        expect(screen.getByRole('status', { name: 'Waiting for you · 1 to answer' })).toBeInTheDocument();
     });
 
     it('agent replying to a comment: the top bar says so, and so does the comment row in place of waiting for the agent', () => {
@@ -516,7 +522,7 @@ describe('activity feed', () => {
         ];
         renderApp(storeWith(makeView({ questions: [questionRecord('Q-1', 'answered'), questionRecord('Q-2')] }, { activity })));
         const panel = within(screen.getByRole('complementary', { name: 'Side panel' }));
-        expect(panel.getByText('Waiting for you · 1 open')).toBeInTheDocument();
+        expect(panel.getByText('Waiting for you · 1 to answer')).toBeInTheDocument();
         expect(panel.getByText('New question · Q-2')).toBeInTheDocument();
         expect(panel.queryByText('New question · Q-1')).not.toBeInTheDocument();
         expect(panel.getByText('Added Q-1 · answered')).toBeInTheDocument();
