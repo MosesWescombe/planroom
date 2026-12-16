@@ -90,7 +90,8 @@ them as a lesser action. "Accept proposal" SHALL be enabled only when the latest
 the proposal is open. Accepting SHALL notify the agent and make the session read-only.
 "Request changes" SHALL require at least one open comment or a message and SHALL notify the agent; its message SHALL be
 kept in the browser until it is sent, and closing it with text in it SHALL ask first. After a change request,
-"Accept proposal" SHALL stay disabled, saying the agent is revising the proposal, until the next validation finishes.
+"Accept proposal" SHALL stay disabled, saying the agent is revising the proposal, and the Proposal tab's subtitle SHALL
+say "Agent is revising", until the next validation finishes.
 Accepting MUST NOT start implementation.
 
 #### Scenario: Accept
@@ -108,3 +109,4 @@ Accepting MUST NOT start implementation.
 - **WHEN** the user requests changes to a validated proposal
 - **THEN** "Accept proposal" is disabled and says the agent is revising the proposal, until the next validation
   finishes
+- **AND** the Proposal tab's subtitle says "Agent is revising" instead of "Awaiting your review"

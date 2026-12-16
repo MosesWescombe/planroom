@@ -2,6 +2,7 @@ import {
     directionsQuestion,
     directionTabs,
     groupProgress,
+    isRevising,
     openComments,
     type Phase1Stage,
     phase1Stage,
@@ -31,7 +32,8 @@ function plural(n: number, word: string): string {
 
 /**
  * The four phase tabs, in the top row: a locked tab says what unlocks it, a skipped one says why, and a finished
- * phase shows a tick and stays readable. Interrogate names its stage until directions are picked.
+ * phase shows a tick and stays readable. Interrogate names its stage until directions are picked, and Proposal says
+ * when the agent is revising after a change request.
  */
 export function PhaseTabs() {
     const info = useSelector((view): TabInfo[] => {
@@ -98,9 +100,11 @@ export function PhaseTabs() {
                     ? (state.proposal.lockedLabel ?? '')
                     : phases.acceptedAt
                       ? 'Accepted'
-                      : phases.proposalUnlocked
-                        ? 'Awaiting your review'
-                        : 'Agent is proposing',
+                      : isRevising(view)
+                        ? 'Agent is revising'
+                        : phases.proposalUnlocked
+                          ? 'Awaiting your review'
+                          : 'Agent is proposing',
                 unlocked: state.proposal.unlocked,
                 locked: !state.proposal.unlocked,
                 done: Boolean(phases.acceptedAt)
