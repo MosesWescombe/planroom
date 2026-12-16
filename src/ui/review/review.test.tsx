@@ -1175,7 +1175,7 @@ describe('the comments', () => {
         expect(posted).toEqual([]);
     });
 
-    it('offers Undo after deleting a comment of your own, which saves it again', async () => {
+    it('offers Undo after deleting a comment of your own, which brings it back as it was', async () => {
         const anchor = { file: 'src/retry.ts', side: 'new' as const, start: 3 };
         await comments({ items: [], notes: [{ id: 'N-1', round: 1, anchor, text: 'Nice name', task: true, at: NOW }] });
         await userEvent.click(screen.getByRole('button', { name: 'Delete' }));
@@ -1185,7 +1185,7 @@ describe('the comments', () => {
         await userEvent.click(notice.getByRole('button', { name: 'Undo' }));
         expect(posted).toEqual([
             { type: 'note.delete', id: 'N-1' },
-            { type: 'note.save', anchor, text: 'Nice name', task: true }
+            { type: 'note.restore', id: 'N-1' }
         ]);
         expect(screen.queryByText('Comment deleted.')).toBeNull();
     });

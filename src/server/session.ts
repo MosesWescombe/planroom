@@ -5,7 +5,7 @@ import omit from 'lodash/omit.js';
 import sortBy from 'lodash/sortBy.js';
 import { currentSnapshot, type DiffEnds, diffEndsOf } from '../shared/annotate.js';
 import { checkCommand, currentPhase, isReadOnly, orderedQuestions } from '../shared/derive.js';
-import { type LoggedEvent, type NewLoggedEvent, pageRequest } from '../shared/events.js';
+import { type LoggedEvent, type NewLoggedEvent, type PageRequest, pageRequest } from '../shared/events.js';
 import { toIssues } from '../shared/issues.js';
 import type { PitchCard, PitchSource } from '../shared/pitch.js';
 import type { QuestionRecord } from '../shared/questions.js';
@@ -19,6 +19,7 @@ import {
     handoffMarkdown,
     handoffPrompt,
     MAX_QUOTED_LINES,
+    type NoteRecord,
     type ReviewPreferences,
     reviewBranch,
     reviewPreferences,
@@ -350,6 +351,11 @@ export class Session {
     private posting: Promise<void> | undefined;
     /** An annotation's head check in flight, if any. */
     private checking: Promise<void> | undefined;
+    /**
+     * The reviewer's own comments deleted in this run, by id, as they were, so Undo brings one back whole.
+     * ponytail: kept in memory only, so a restart loses them; Undo lasts seconds, so persist them only if that bites.
+     */
+    private readonly deletedNotes = new Map<string, NoteRecord>();
     /** ~/Planroom: a pitch files its card there on export, and a plan its copy on accept. Unset: nothing is filed. */
     library: Library | undefined;
     /** Draws a pitch's card. */
@@ -1080,11 +1086,13 @@ export class Session {
             const retarget = parsed.data.type === 'review.retarget' ? await this.pullRequestFor(parsed.data.pr) : undefined;
             const spot = parsed.data.type === 'comment.create' ? parsed.data.anchor.pin : undefined;
             const pin = spot ? await this.pinContext(spot) : undefined;
+            const deleted = parsed.data.type === 'note.restore' ? this.deletedNotes.get(parsed.data.id) : undefined;
             const draft = new Draft(this.state, this.nowIso());
             const outcome = applyPageRequest(draft, parsed.data, this.revisions, {
                 ...(code ? { code } : {}),
                 ...(retarget ? { retarget } : {}),
-                ...(pin ? { pin } : {})
+                ...(pin ? { pin } : {}),
+                ...(deleted ? { deleted } : {})
             });
             if (outcome.preferences && this.host) {
                 const preferences = reviewPreferences.parse({ ...this.preferences, ...outcome.preferences });
@@ -1103,7 +1111,9 @@ export class Session {
             if (outcome.revision) await this.store.saveRevision(outcome.revision);
             await this.store.saveState(draft.state);
             if (event) await this.store.appendEvent(event);
+            const before = this.state;
             this.commit(draft, outcome.revision);
+            this.keepDeletedNote(parsed.data, before);
             if (event) this.delivery.publish(event);
             if (outcome.validate) this.startValidation('rerun');
             if (outcome.post) this.startPosting(outcome.post);
@@ -1298,6 +1308,16 @@ export class Session {
     }
 
     // ---------------------------------------------------------------- page stream
+
+    /**
+     * After a page request is committed, keep the comment a `note.delete` took out of `before`, and forget one that
+     * `note.restore` brought back.
+     */
+    private keepDeletedNote(request: PageRequest, before: SessionState): void {
+        if (request.type === 'note.restore') this.deletedNotes.delete(request.id);
+        const note = request.type === 'note.delete' ? before.notes[request.id] : undefined;
+        if (note) this.deletedNotes.set(note.id, note);
+    }
 
     /**
      * Swap in a draft's state and broadcast its patches, with the revision list and activity feed when they grew. The

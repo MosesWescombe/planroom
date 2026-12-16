@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentEvent } from '../shared/events.js';
 import type { SectionItem } from '../shared/records.js';
-import { currentRound, currentTake, deriveComments, reviewStage, shownSlides } from '../shared/review.js';
+import { currentRound, currentTake, deriveComments, inNoteOrder, reviewStage, shownSlides } from '../shared/review.js';
 import { connect, defined, gitRepo, rejection, reviewHostWith, reviewServer, tempRepo } from '../test/serverHelpers.js';
 import { httpBitbucket } from './bitbucket.js';
 import { git } from './worktree.js';
@@ -667,6 +667,24 @@ describe('findings', () => {
         } finally {
             vi.useRealTimers();
         }
+    });
+
+    it('brings a deleted comment of your own back as it was, once, and only one deleted in this session', async () => {
+        const { emit, page, session } = await branchReview();
+        await emit([...DECK, issue(), { type: 'deck.publish' }]);
+        await finishWalkthrough(emit, page);
+        const anchor = { file: 'src/retry.ts', side: 'new', start: 2 };
+        await page({ type: 'note.save', anchor, text: 'First', task: true });
+        await page({ type: 'note.save', anchor, text: 'Second' });
+        const [first, second] = Object.keys(session().current.notes);
+        const kept = session().current.notes[first!];
+        await page({ type: 'note.delete', id: first });
+        expect(session().current.notes[first!]).toBeUndefined();
+        await page({ type: 'note.restore', id: first });
+        expect(session().current.notes[first!]).toEqual(kept);
+        expect(inNoteOrder(Object.values(session().current.notes)).map((note) => note.id)).toEqual([first, second]);
+        expect(await rejection(page({ type: 'note.restore', id: first }))).toMatchObject({ status: 404 });
+        expect(await rejection(page({ type: 'note.restore', id: 'N-99' }))).toMatchObject({ status: 404 });
     });
 
     it('hides reactions until the walkthrough is done, logs a skip, and sends a rejection with its reason', async () => {

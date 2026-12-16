@@ -579,6 +579,13 @@ export function applyAnnotateRequest(draft: Draft, request: PageRequest, context
             draft.removeNote(existing.id);
             return {};
         }
+        case 'note.restore': {
+            const note =
+                context.deleted ?? reject(`There is no comment ${request.id} deleted in this session to bring back`, 'id', 404);
+            if (ownRecord(state.notes, note.id)) reject(`Comment ${note.id} is already back`, 'id', 409);
+            draft.putNote(note);
+            return {};
+        }
         case 'review.retarget': {
             const resolved = context.retarget;
             if (annotate.target.kind !== 'branch') reject('This annotation already posts to a pull request', 'type', 409);

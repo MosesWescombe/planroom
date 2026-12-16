@@ -7,7 +7,7 @@ How a review becomes comments on the PR: the preview faithful to the PR's host, 
 
 ### Requirement: Every comment has one of three sources
 
-Every comment SHALL come from a reaction to a finding, from a comment the reviewer writes on a line, a range of lines or a file, or from the summary. Agree SHALL use the agent's draft, Reword SHALL use the reviewer's text, Reject SHALL produce no comment, and an own comment SHALL use the reviewer's text. Nothing SHALL need to be typed twice. Text typed into a comment's edit, a new comment of the reviewer's own or the summary SHALL be kept in the browser until it is saved, so a tab switch or a reload does not lose it, and Cancel, Escape or closing the dialog SHALL ask before throwing typed text away. Deleting a comment of the reviewer's own SHALL offer Undo for a few seconds, which saves the comment again with its text, place and task.
+Every comment SHALL come from a reaction to a finding, from a comment the reviewer writes on a line, a range of lines or a file, or from the summary. Agree SHALL use the agent's draft, Reword SHALL use the reviewer's text, Reject SHALL produce no comment, and an own comment SHALL use the reviewer's text. Nothing SHALL need to be typed twice. Text typed into a comment's edit, a new comment of the reviewer's own or the summary SHALL be kept in the browser until it is saved, so a tab switch or a reload does not lose it, and Cancel, Escape or closing the dialog SHALL ask before throwing typed text away. Deleting a comment of the reviewer's own SHALL offer Undo for a few seconds, which brings the comment back as it was, with its id, text, place, task and order, not as a new comment. The server SHALL keep a comment deleted in the session so it can bring it back, and SHALL refuse to bring back a comment it does not keep or one already back.
 
 #### Scenario: Own comment
 
@@ -26,8 +26,8 @@ Every comment SHALL come from a reaction to a finding, from a comment the review
 
 #### Scenario: Undo a delete
 
-- **WHEN** the reviewer deletes a comment of their own and presses Undo within a few seconds
-- **THEN** the comment is saved again on the same lines with the same text and task
+- **WHEN** the reviewer deletes the first of two comments of their own on a line and presses Undo within a few seconds
+- **THEN** the comment comes back with the same id, on the same lines, with the same text and task, and first again
 
 #### Scenario: Half-typed edit kept
 

@@ -109,7 +109,14 @@ The agent SHALL reply in the comment's thread, and a reply that edited content S
 changed. A reply MAY carry up to six blocks, such as a diagram or a table, rendered under its text and validated like a
 question's context blocks. The agent SHALL be able to edit its own reply in place, so a block that failed is fixed
 without a second reply. The user SHALL be able to reply and to resolve the thread; resolving SHALL remove its
-highlight and notify the agent.
+highlight and notify the agent. While a thread is open in a dialog, its quoted passage SHALL be marked in a stronger
+colour than the other comments, open or resolved, until the dialog closes.
+
+#### Scenario: The open thread's passage
+
+- **WHEN** two comments quote passages of §4 and the user opens the first one's thread in a dialog
+- **THEN** the first passage shows in the stronger focus colour and the second in the usual comment colour, until the
+  dialog closes
 
 #### Scenario: Reply with edits
 

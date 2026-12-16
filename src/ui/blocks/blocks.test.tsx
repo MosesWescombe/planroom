@@ -36,6 +36,7 @@ import {
     schemaGraph,
     stateGraph
 } from './layout';
+import { svgViewBoxWidth } from './mermaid';
 import { stagger } from './stagger';
 
 const mermaid = vi.hoisted(() => ({
@@ -308,6 +309,22 @@ describe('mermaid', () => {
         await waitFor(() =>
             expect(mermaid.initialize).toHaveBeenCalledWith(expect.objectContaining({ securityLevel: 'strict' }))
         );
+    });
+
+    it('reads the natural width from the drawn SVG viewBox', () => {
+        expect(svgViewBoxWidth('<svg id="m" width="100%" viewBox="-8 -8 912.5 300"><g/></svg>')).toBe(912.5);
+        expect(svgViewBoxWidth('<svg viewBox="0,0,640,200"></svg>')).toBe(640);
+        expect(svgViewBoxWidth('<svg width="300"><g viewBox="0 0 900 10"/></svg>')).toBeUndefined();
+        expect(svgViewBoxWidth('<svg viewBox="0 0 0 0"></svg>')).toBeUndefined();
+    });
+
+    it('a drawn diagram never shrinks below 0.7 of its natural width, scrolling sideways instead', async () => {
+        mermaid.render.mockResolvedValueOnce({ svg: '<svg data-testid="mermaid-svg" viewBox="0 0 900 300"></svg>' });
+        renderBlock({ id: 'm', type: 'mermaid', config: blockCatalog.mermaid.example });
+        const svg = await screen.findByTestId('mermaid-svg');
+        const inner = instance(svg.closest('.figure-scroll-inner'), HTMLElement);
+        expect(inner).toHaveStyle({ minWidth: '630px' });
+        expect(within(inner).getByTestId('mermaid-svg').parentElement).toHaveClass('mermaid-output');
     });
 
     it('a source Mermaid cannot draw shows the error card, with Ask agent to fix', async () => {

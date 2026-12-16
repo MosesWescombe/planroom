@@ -184,6 +184,25 @@ describe('phase tabs', () => {
         expect(screen.getByRole('heading', { name: 'Agent is proposing…' })).toBeInTheDocument();
     });
 
+    it('says the agent is revising on the Proposal tab after a change request, until the next validation', () => {
+        const view = makeView({ questions: [questionRecord('Q-1', 'answered')] });
+        const ready = {
+            ...view.phases,
+            phase1: { completed: true, path: 'finished' as const },
+            submission: { revision: 1, validate: true, outstanding: [], at: NOW },
+            proposalReadyAt: NOW,
+            proposalUnlocked: true
+        };
+        view.phases = ready;
+        const store = storeWith(view);
+        renderApp(store);
+        expect(screen.getByRole('button', { name: /Proposal/ })).toHaveTextContent('Awaiting your review');
+        act(() => store.apply([{ field: 'phases', value: { ...ready, changesRequestedAt: NOW } }]));
+        expect(screen.getByRole('button', { name: /Proposal/ })).toHaveTextContent('Agent is revising');
+        act(() => store.apply([{ field: 'phases', value: ready }]));
+        expect(screen.getByRole('button', { name: /Proposal/ })).toHaveTextContent('Awaiting your review');
+    });
+
     it('opens the Write-up tab when phase 1 completes', () => {
         const view = makeView({ questions: [questionRecord('Q-1', 'answered')] });
         const store = storeWith(view);

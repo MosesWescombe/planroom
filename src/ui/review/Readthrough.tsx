@@ -32,6 +32,7 @@ import {
     type FileStepping,
     findingsUnlocked,
     hasReadthrough,
+    inNoteOrder,
     type NoteRecord,
     type RoundRecord,
     roundItems,
@@ -48,7 +49,7 @@ import { resolveLanguage } from '../code/highlight';
 import { isMarkdown, MarkdownDiff } from '../code/MarkdownDiff';
 import { commentOnWhole, openComposer } from '../comments/composer';
 import { MAX_QUOTE, place, type SelectionBox } from '../comments/selection';
-import { CheckIcon, ChevronIcon, CloseIcon, CommentIcon, FolderIcon, VsCodeIcon } from '../components/icons';
+import { CheckIcon, ChevronIcon, CommentIcon, FolderIcon, VsCodeIcon } from '../components/icons';
 import { BitbucketMarkdown, Markdown, plainTitle, TitleMarkdown } from '../components/Markdown';
 import { Modal } from '../components/Modal';
 import { Rail } from '../components/Rail';
@@ -68,6 +69,7 @@ import { FilePath, FolderColumns } from './FolderColumns';
 import { readSet, roundProgress, useIsCurrentRound, useShownRound } from './hooks';
 import { useReadKeys, useSpaceKey } from './readKeys';
 import { useKeptScroll } from './readScroll';
+import { UndoDelete } from './UndoDelete';
 
 /**
  * The read-through: the change line by line, one concept to a page in the agent's reading order, then the test pages,
@@ -442,11 +444,8 @@ function SelectionBar({
     );
 }
 
-/** How long the undo for a deleted comment stays on screen, as on the Comments tab. */
-export const UNDO_MS = 8000;
-
 /**
- * The comment of the reviewer's own deleted last on the read-through, which Undo saves again. It lives outside the
+ * The comment of the reviewer's own deleted last on the read-through, which Undo brings back. It lives outside the
  * card, which goes with the comment, so the read-through can offer the undo wherever the comment was.
  */
 let lastDeleted: NoteRecord | undefined;
@@ -458,6 +457,11 @@ function setLastDeleted(note: NoteRecord | undefined): void {
     for (const listener of deleteListeners) listener();
 }
 
+/** Offer no undo: the comment is back, dismissed or its time ran out. */
+function forgetDeleted(): void {
+    setLastDeleted(undefined);
+}
+
 /** The comment just deleted, while its undo is on offer. */
 function useLastDeleted(): NoteRecord | undefined {
     return useSyncExternalStore(
@@ -466,46 +470,6 @@ function useLastDeleted(): NoteRecord | undefined {
             return () => deleteListeners.delete(listener);
         },
         () => lastDeleted
-    );
-}
-
-/**
- * The comment of the reviewer's own just deleted, for a few seconds, with Undo, which saves it again: its text, where
- * it sits, its page, repeat and task come back, though as a new comment. As the Comments tab offers it.
- */
-function UndoDelete({ note }: { note: NoteRecord }) {
-    const { send } = useActions();
-    const [busy, track] = useBusy();
-    const done = useCallback(() => setLastDeleted(undefined), []);
-    useEffect(() => {
-        const timer = window.setTimeout(done, UNDO_MS);
-        return () => window.clearTimeout(timer);
-    }, [done]);
-    const undo = () =>
-        quietly(
-            track(
-                send({
-                    type: 'note.save',
-                    ...(note.anchor ? { anchor: note.anchor } : {}),
-                    text: note.text,
-                    ...(note.task !== undefined ? { task: note.task } : {}),
-                    ...(note.page !== undefined ? { page: note.page } : {}),
-                    ...(note.repeat ? { repeat: note.repeat } : {})
-                })
-            ).then(done)
-        );
-    return (
-        <div className="notices undo-notices">
-            <div className="notice" role="status">
-                <span className="grow">Comment deleted.</span>
-                <button type="button" className="button-link undo-button" disabled={busy} onClick={undo}>
-                    Undo
-                </button>
-                <button type="button" className="icon-button" aria-label="Dismiss" onClick={done}>
-                    <CloseIcon size={14} />
-                </button>
-            </div>
-        </div>
     );
 }
 
@@ -686,7 +650,10 @@ function PieceCode({
     );
     const rows = given ?? shown;
     const items = useSelector((view) => (findingsUnlocked(round) ? roundItems(view, round.n) : []), deepEqual);
-    const notes = useSelector((view) => Object.values(view.notes).filter((note) => note.round === round.n), deepEqual);
+    const notes = useSelector(
+        (view) => inNoteOrder(Object.values(view.notes).filter((note) => note.round === round.n)),
+        deepEqual
+    );
     const asked = useSelector(
         (view) =>
             Object.values(view.threads).flatMap(({ id, anchor }) =>
@@ -1268,7 +1235,8 @@ function FileBlock({
     const { round } = reading;
     const read = useSelector((view) => pieces.every((piece) => readSet(view, round).has(piece.id)));
     const notes = useSelector(
-        (view) => Object.values(view.notes).filter((note) => note.round === round.n && onWholeFile(note.anchor, file)),
+        (view) =>
+            inNoteOrder(Object.values(view.notes).filter((note) => note.round === round.n && onWholeFile(note.anchor, file))),
         deepEqual
     );
     const findings = useSelector(
@@ -2425,7 +2393,7 @@ export function Readthrough() {
                 <div className="main-inner read-inner">{body}</div>
             </main>
             {search && <SearchDialog round={round.n} {...search} onClose={() => setSearch(undefined)} />}
-            {deleted && reading.editable && <UndoDelete key={deleted.id} note={deleted} />}
+            {deleted && reading.editable && <UndoDelete key={deleted.id} id={deleted.id} onDone={forgetDeleted} />}
         </>
     );
 }

@@ -12,6 +12,7 @@ import {
     hasDeck,
     hasReadthrough,
     type ItemRecord,
+    inNoteOrder,
     placeComment,
     placement,
     type ReviewParts,
@@ -213,6 +214,13 @@ describe('creation order', () => {
             { key: 'note:N-1', createdAt: '2026-12-01T09:00:00.000Z' }
         ];
         expect(records.sort(byCreation).map((record) => record.key)).toEqual(['note:N-1', 'item:I-2', 'item:I-10', 'summary']);
+    });
+});
+
+describe('note order', () => {
+    it('puts comments of your own in the order they were first written, by id in number order', () => {
+        const note = (id: string) => ({ id, round: 1, text: id, at: NOW });
+        expect(inNoteOrder([note('N-10'), note('N-2'), note('N-1')]).map((each) => each.id)).toEqual(['N-1', 'N-2', 'N-10']);
     });
 });
 
