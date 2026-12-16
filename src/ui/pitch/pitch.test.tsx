@@ -90,7 +90,7 @@ describe('pins on the card', () => {
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         expect(within(composer).getByText('Pin 2 on the ask')).toBeInTheDocument();
         act(() => editorOf(within(composer).getByRole('textbox')).dispatch({ changes: { from: 0, insert: 'the ask is wrong' } }));
-        await userEvent.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await userEvent.click(within(composer).getByRole('button', { name: 'Send' }));
         expect(posted).toEqual([
             {
                 type: 'comment.create',

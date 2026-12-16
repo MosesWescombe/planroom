@@ -9,6 +9,7 @@ import { ReviewPanel } from '../proposal/ReviewPanel';
 import { useReadOnly } from '../readOnly';
 import { isSeen, useSeen } from '../seen';
 import { type Connection, deepEqual, useConnection, useSelector } from '../store';
+import { useTextDraft } from '../textDraft';
 import { type PanelTab, quietly, useActions, useBusy, useUiState } from '../ui';
 import { Attachments, usePastes } from './Attachments';
 import { type ActivityRun, foldRuns, runTitle } from './activityRuns';
@@ -313,7 +314,8 @@ const Comments = memo(function Comments() {
 function MessageBox({ formRef }: { formRef: React.RefObject<HTMLFormElement | null> }) {
     const { send } = useActions();
     const readOnly = useReadOnly();
-    const [text, setText] = useState('');
+    // Kept in this browser until sent, so collapsing the panel or reloading never loses it.
+    const [text, setText, clearText] = useTextDraft('message');
     const [busy, track] = useBusy();
     const pastes = usePastes();
     if (readOnly) return null;
@@ -323,7 +325,7 @@ function MessageBox({ formRef }: { formRef: React.RefObject<HTMLFormElement | nu
         if ((!message && !attachments) || busy || pastes.uploading) return;
         quietly(
             track(send({ type: 'message.send', text: message, attachments })).then(() => {
-                setText('');
+                clearText();
                 pastes.clear();
             })
         );

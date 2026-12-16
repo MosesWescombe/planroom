@@ -8,9 +8,10 @@ import { MarkdownEditor } from '../components/MarkdownEditor';
 import { useReadOnly } from '../readOnly';
 import { sendHint, useSendKey } from '../sendKey';
 import { useStore } from '../store';
+import { confirmDiscard, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { type AnchorState, setAnchorStates } from './anchorStatus';
-import { closeComposer, openComposer, useComposition } from './composer';
+import { closeComposer, composerDraftKey, openComposer, useComposition } from './composer';
 import { captureSelection, locateAnchor, place, rangeFromOffsets, type SelectionAnchor } from './selection';
 
 const INTENTS: { intent: CommentIntent; toolbar: string; composer: string }[] = [
@@ -111,11 +112,15 @@ function usePendingHighlight(composition: ReturnType<typeof useComposition>): vo
     }, [composition]);
 }
 
-/** The comment box for the open composition: its quote, intent, text and pastes, and sending it to the agent. */
+/**
+ * The comment box for the open composition: its quote, intent, text and pastes, and sending it to the agent. The text
+ * is kept per anchor in this browser until it is sent, so a reload or a closed box never loses it; Escape and Cancel
+ * ask before throwing typed text away.
+ */
 function Composer() {
     const composition = useComposition();
     const { send } = useActions();
-    const [text, setText] = useState('');
+    const [text, setText, clearText] = useTextDraft(composition && composerDraftKey(composition.anchor));
     const [intent, setIntent] = useState<CommentIntent>('question');
     const [busy, track] = useBusy();
     const sendKey = useSendKey();
@@ -123,14 +128,10 @@ function Composer() {
     const clearPastes = pastes.clear;
     usePendingHighlight(composition);
 
-    // Opening a box over the one already open keeps its unsent text and pastes; closing the box clears them.
+    // Opening the box takes the intent it was opened with; closing it drops its pastes, which are not kept.
     useEffect(() => {
-        if (composition) {
-            setIntent(composition.intent);
-        } else {
-            setText('');
-            clearPastes();
-        }
+        if (composition) setIntent(composition.intent);
+        else clearPastes();
     }, [composition, clearPastes]);
 
     if (!composition) return null;
@@ -140,10 +141,17 @@ function Composer() {
         if ((!comment && !attachments) || busy || pastes.uploading) return;
         quietly(
             track(send({ type: 'comment.create', anchor: composition.anchor, intent, text: comment, attachments })).then(() => {
+                clearText();
                 closeComposer();
                 window.getSelection()?.removeAllRanges();
             })
         );
+    };
+    // Cancel and Escape: throw the comment away, once the user agrees to lose what they typed or pasted.
+    const cancel = () => {
+        if (!confirmDiscard(text.trim() || (pastes.items.length ? 'pasted' : ''))) return;
+        clearText();
+        closeComposer();
     };
     return (
         <div
@@ -155,7 +163,7 @@ function Composer() {
                 if (event.key !== 'Escape') return;
                 // The box can sit over a dialog: Escape closes only the box.
                 event.stopPropagation();
-                closeComposer();
+                cancel();
             }}
         >
             <blockquote className={`composer-quote${composition.anchor.lines?.text ? ' is-code' : ''}`}>
@@ -195,7 +203,7 @@ function Composer() {
             <div className="row spread">
                 <span className="small muted">{sendHint(sendKey)}</span>
                 <div className="row">
-                    <button type="button" className="button-text" onClick={closeComposer}>
+                    <button type="button" className="button-text" onClick={cancel}>
                         Cancel
                     </button>
                     <button
@@ -204,7 +212,7 @@ function Composer() {
                         disabled={busy || pastes.uploading || (!text.trim() && !pastes.items.length)}
                         onClick={submit}
                     >
-                        Send to agent
+                        Send
                     </button>
                 </div>
             </div>

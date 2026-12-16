@@ -392,7 +392,7 @@ describe('block interactions', () => {
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         expect(composer.querySelector('.composer-quote')).not.toHaveTextContent('per region');
         typeInto(within(composer).getByLabelText('Comment'), 'Limits are per org');
-        await user.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await user.click(within(composer).getByRole('button', { name: 'Send' }));
         await waitFor(() =>
             expect(posted).toEqual([
                 { type: 'comment.create', anchor: { target: 'block:a1' }, intent: 'change', text: 'Limits are per org' }
@@ -528,7 +528,7 @@ describe('block interactions', () => {
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         expect(within(composer).getByText('Comment on block:img')).toBeInTheDocument();
         typeInto(within(composer).getByLabelText('Comment'), 'Pin 2 is on the wrong field');
-        await user.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await user.click(within(composer).getByRole('button', { name: 'Send' }));
         await waitFor(() =>
             expect(posted).toEqual([
                 {
@@ -619,7 +619,7 @@ describe('block interactions', () => {
         await user.click(screen.getByRole('button', { name: 'Ask about this step' }));
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         typeInto(within(composer).getByLabelText('Comment'), 'Why never on a 4xx?');
-        await user.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await user.click(within(composer).getByRole('button', { name: 'Send' }));
         await waitFor(() =>
             expect(posted).toEqual([
                 expect.objectContaining({

@@ -38,6 +38,19 @@ anchor quotes, so a quote is never found in a list that repeats it.
 - **WHEN** the reviewer selects code in a read-through piece
 - **THEN** only the code's own toolbar shows
 
+### Requirement: Unsent text is never lost
+
+A comment, a reply and a message to the agent SHALL be kept in that browser while unsent, one comment per spot, so
+closing its box, collapsing the side panel, switching tab or reloading never loses it. Escape, Cancel, the close button
+and a click on a dialog's backdrop SHALL ask before throwing typed text away, and SHALL keep the text when the user
+says no. Sending SHALL forget it. Closing the comment box SHALL return focus to where it was when the box opened.
+
+#### Scenario: Half a reply
+
+- **WHEN** the user types half a reply in a thread's dialog and presses Escape
+- **THEN** the page asks before discarding it; on No the dialog stays open with the reply, and after a reload the
+  thread opens with the reply still in its box
+
 ### Requirement: Any write-up block can be commented on whole
 
 Every block in the write-up SHALL offer a comment on the whole block, so images and diagrams with little or no text to

@@ -8,6 +8,7 @@ import { storageScope } from '../local';
 import { useReadOnly } from '../readOnly';
 import { isSeen, markSeen, useSeen } from '../seen';
 import { useRecord, useSelector } from '../store';
+import { confirmDiscard, loadTextDraft, saveTextDraft, useTextDraft } from '../textDraft';
 import { quietly, useActions, useBusy } from '../ui';
 import { Attachments, usePastes } from './Attachments';
 import { Markdown } from './Markdown';
@@ -30,6 +31,11 @@ const INTENT: Record<NonNullable<ThreadRecord['intent']>, string> = {
     change: 'Change this',
     wrong: "It's wrong"
 };
+
+/** The key a reply to thread `id` is kept under until it is sent. */
+export function replyDraftKey(id: string): string {
+    return `reply:${id}`;
+}
 
 /** What the agent says it is doing about thread `id`, while it works on that thread. */
 function useAgentOn(id: string): string | undefined {
@@ -58,8 +64,9 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
     const anchorState = useAnchorState(id);
     const { send, goTo } = useActions();
     const readOnly = useReadOnly();
-    const [reply, setReply] = useState('');
-    const [replying, setReplying] = useState(false);
+    const [reply, setReply, clearReply] = useTextDraft(replyDraftKey(id));
+    // A reply left unsent last time opens again with its box.
+    const [replying, setReplying] = useState(() => reply.trim() !== '');
     const [busy, track] = useBusy();
     const pastes = usePastes();
     const now = useNow();
@@ -74,7 +81,7 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
         if ((!text && !attachments) || busy || pastes.uploading) return;
         quietly(
             track(send({ type: 'thread.reply', threadId: thread.id, text, attachments })).then(() => {
-                setReply('');
+                clearReply();
                 pastes.clear();
                 setReplying(false);
             })
@@ -173,6 +180,8 @@ export const Thread = memo(function Thread({ id }: { id: string }) {
                                     type="button"
                                     className="button-text"
                                     onClick={() => {
+                                        if (!confirmDiscard(reply.trim() || (pastes.items.length ? 'pasted' : ''))) return;
+                                        clearReply();
                                         pastes.clear();
                                         setReplying(false);
                                     }}
@@ -296,8 +305,14 @@ export function ThreadDialog({
     useEffect(() => {
         if (lastAt) markSeen(scope, `thread:${id}`, lastAt);
     }, [scope, id, lastAt]);
+    // Escape, the backdrop and the close button ask before an unsent reply is thrown away.
+    const confirmClose = () => {
+        if (!confirmDiscard(loadTextDraft(scope, replyDraftKey(id)))) return false;
+        saveTextDraft(scope, replyDraftKey(id), '');
+        return true;
+    };
     return (
-        <Modal label={title} onClose={onClose} className="dialog-thread">
+        <Modal label={title} onClose={onClose} confirmClose={confirmClose} className="dialog-thread">
             <h2 className="dialog-title">{title}</h2>
             {onShow && (
                 <button

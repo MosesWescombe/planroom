@@ -284,7 +284,7 @@ describe('opinions, suggestions and pushback', () => {
         await userEvent.click(within(files).getAllByRole('button', { name: 'Push back' })[0]!);
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         act(() => editorOf(within(composer).getByRole('textbox')).dispatch({ changes: { from: 0, insert: 'Undo this file' } }));
-        await userEvent.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await userEvent.click(within(composer).getByRole('button', { name: 'Send' }));
         expect(posted).toEqual([
             { type: 'comment.create', anchor: { target: 'changed:src/policy.ts' }, intent: 'change', text: 'Undo this file' }
         ]);

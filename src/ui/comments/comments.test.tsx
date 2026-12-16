@@ -173,7 +173,7 @@ describe('commenting on any selected text', () => {
         expect(within(composer).getByRole('radio', { name: 'Change this' })).toHaveAttribute('aria-checked', 'true');
         const user = userEvent.setup();
         typeInto(within(composer).getByLabelText('Comment'), 'Overrides need an owner and an expiry');
-        await user.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await user.click(within(composer).getByRole('button', { name: 'Send' }));
         await waitFor(() =>
             expect(posted).toEqual([
                 {
@@ -237,7 +237,7 @@ describe('commenting on any selected text', () => {
         expect(within(composer).getByText('Comment on Q-3')).toBeInTheDocument();
         const user = userEvent.setup();
         typeInto(within(composer).getByLabelText('Comment'), 'Which callers?');
-        await user.click(within(composer).getByRole('button', { name: 'Send to agent' }));
+        await user.click(within(composer).getByRole('button', { name: 'Send' }));
         await waitFor(() =>
             expect(posted).toEqual([
                 { type: 'comment.create', anchor: { target: 'question:Q-3' }, intent: 'question', text: 'Which callers?' }
@@ -245,26 +245,56 @@ describe('commenting on any selected text', () => {
         );
     });
 
-    it('opening another comment box keeps the text typed in the open one, and closing the box clears it', async () => {
-        renderWith(
-            storeWith(makeView()),
+    it('each spot keeps its own unsent comment, through closing the box and a reload, until it is sent', async () => {
+        const page = (
             <>
                 <Table />
                 <div data-anchor-target="question:Q-3">How should the rate limit fail?</div>
                 <CommentLayer />
             </>
         );
+        renderWith(storeWith(makeView()), page);
         select(screen.getByText('support can raise one key'), 'raise one key');
         fireEvent.keyDown(document, { key: 'c' });
         typeInto(within(screen.getByRole('dialog', { name: 'Comment' })).getByLabelText('Comment'), 'Halfway through');
         act(() => commentOnWhole('question:Q-3', 'question'));
         const composer = screen.getByRole('dialog', { name: 'Comment' });
         expect(within(composer).getByText('Comment on Q-3')).toBeInTheDocument();
-        expect(editorText(within(composer).getByLabelText('Comment'))).toBe('Halfway through');
+        expect(editorText(within(composer).getByLabelText('Comment'))).toBe('');
         act(() => closeComposer());
-        act(() => commentOnWhole('question:Q-3', 'question'));
+        cleanup();
+
+        renderWith(storeWith(makeView()), page);
+        select(screen.getByText('support can raise one key'), 'raise one key');
+        fireEvent.keyDown(document, { key: 'c' });
+        const box = within(screen.getByRole('dialog', { name: 'Comment' })).getByLabelText('Comment');
+        expect(editorText(box)).toBe('Halfway through');
+        await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+        await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Comment' })).toBeNull());
+        select(screen.getByText('support can raise one key'), 'raise one key');
+        fireEvent.keyDown(document, { key: 'c' });
         expect(editorText(within(screen.getByRole('dialog', { name: 'Comment' })).getByLabelText('Comment'))).toBe('');
-        act(() => closeComposer());
+    });
+
+    it('Escape and Cancel ask before throwing a typed comment away, and keep it when the user says no', async () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        const opener = document.createElement('button');
+        document.body.append(opener);
+        opener.focus();
+        renderWith(storeWith(makeView()), <CommentLayer />);
+        act(() => commentOnWhole('item:I-1', 'question'));
+        typeInto(within(screen.getByRole('dialog', { name: 'Comment' })).getByLabelText('Comment'), 'Keep me');
+        await userEvent.keyboard('{Escape}');
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(screen.getByRole('dialog', { name: 'Comment' })).toBeInTheDocument();
+        confirm.mockReturnValue(true);
+        await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+        expect(screen.queryByRole('dialog', { name: 'Comment' })).toBeNull();
+        expect(document.activeElement).toBe(opener);
+        act(() => commentOnWhole('item:I-1', 'question'));
+        expect(editorText(within(screen.getByRole('dialog', { name: 'Comment' })).getByLabelText('Comment'))).toBe('');
+        confirm.mockRestore();
+        opener.remove();
     });
 
     it('does not open the composer when C is typed into a field', () => {
@@ -520,6 +550,43 @@ describe('threads', () => {
         expect(thread).not.toHaveTextContent('line 40');
         await user.click(within(thread).getByRole('button', { name: 'Pasted text, 40 lines' }));
         expect(screen.getByRole('dialog', { name: 'Pasted text' })).toHaveTextContent('line 40');
+    });
+
+    it('an unsent reply outlives its dialog, and closing the dialog asks before throwing it away', async () => {
+        const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+        renderWith(storeWith(makeView({ threads: [commentThread('C-1', 'section:s1')] })), <SidePanel />);
+        const user = userEvent.setup();
+        await user.click(screen.getByRole('tab', { name: /Comments/ }));
+        await user.click(screen.getByRole('button', { name: /Please change/ }));
+        await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Reply' }));
+        typeInto(screen.getByLabelText('Reply'), 'Half a reply');
+        await user.keyboard('{Escape}');
+        expect(confirm).toHaveBeenCalledOnce();
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        fireEvent.mouseDown(instance(document.querySelector('.modal-backdrop'), HTMLElement));
+        expect(confirm).toHaveBeenCalledTimes(2);
+        expect(screen.getByRole('dialog')).toBeInTheDocument();
+        cleanup();
+
+        renderWith(storeWith(makeView({ threads: [commentThread('C-1', 'section:s1')] })), <SidePanel />);
+        await user.click(screen.getByRole('tab', { name: /Comments/ }));
+        await user.click(screen.getByRole('button', { name: /Please change/ }));
+        expect(editorText(screen.getByLabelText('Reply'))).toBe('Half a reply');
+        confirm.mockReturnValue(true);
+        await user.keyboard('{Escape}');
+        expect(screen.queryByRole('dialog')).toBeNull();
+        await user.click(screen.getByRole('button', { name: /Please change/ }));
+        expect(screen.queryByLabelText('Reply')).toBeNull();
+        confirm.mockRestore();
+    });
+
+    it('a message typed to the agent survives collapsing the panel', async () => {
+        renderWith(storeWith(makeView()), <SidePanel />);
+        typeInto(screen.getByLabelText('Message the agent'), 'Do not forget the EU edge');
+        fireEvent.click(screen.getByRole('button', { name: 'Collapse side panel' }));
+        expect(screen.getByRole('complementary', { name: 'Side panel, collapsed' })).toBeInTheDocument();
+        fireEvent.click(screen.getByRole('button', { name: 'Expand side panel' }));
+        expect(editorText(screen.getByLabelText('Message the agent'))).toBe('Do not forget the EU edge');
     });
 
     it('a short paste goes into the message as text', () => {
