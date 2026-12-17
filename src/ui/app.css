@@ -3420,9 +3420,156 @@ button.rail-strip-item {
     text-transform: inherit;
 }
 
-/* Pipeline block: its styles live here. */
+/*
+ * Pipeline block: steps as cards in one column on the block's own background, joined by a line that carries the data
+ * after each step. Every text wraps, so the column never scrolls sideways.
+ */
 .pipeline-block {
+    --pipeline-rail: 22px;
     display: grid;
+}
+
+.pipeline-steps {
+    display: grid;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.pipeline-card {
+    display: grid;
+    gap: var(--space-0_5);
+    padding: var(--space-2_5) var(--space-3_5);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+}
+
+/* The label and its change tag share a line while they fit; then the tag drops below the label. */
+.pipeline-head {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1) var(--space-3);
+    align-items: center;
+}
+
+.pipeline-label {
+    flex: 1 1 auto;
+    font-size: var(--text-body);
+    font-weight: 500;
+    line-height: var(--leading-snug);
+    overflow-wrap: anywhere;
+}
+
+.pipeline-label.is-code {
+    font-family: var(--font-mono);
+    font-size: var(--text-md);
+}
+
+.pipeline-does {
+    font-size: var(--text-base);
+    line-height: var(--leading-snug);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.pipeline-change {
+    padding: var(--space-0_5) var(--space-2);
+    border-radius: var(--radius-pill);
+    background: var(--accent-soft);
+    color: var(--accent-text);
+    font-size: var(--text-base);
+    font-weight: 600;
+}
+
+.pipeline-step.is-added .pipeline-card,
+.pipeline-step.is-changed .pipeline-card {
+    border-color: var(--accent);
+    box-shadow:
+        inset 3px 0 0 var(--accent),
+        var(--shadow-card);
+}
+
+.pipeline-step.is-removed .pipeline-card {
+    border-style: dashed;
+    border-color: var(--line-strong);
+    box-shadow: inset 3px 0 0 var(--agent);
+}
+
+.pipeline-step.is-removed .pipeline-label {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+
+.pipeline-step.is-removed .pipeline-change {
+    background: var(--agent-soft);
+    color: var(--agent-text);
+}
+
+/* The line between steps, drawn under the card's left side, with the data and any warning to its right. */
+.pipeline-data {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1_5) var(--space-2);
+    min-height: var(--space-10);
+    padding: var(--space-2) 0 var(--space-2) calc(var(--pipeline-rail) + var(--space-3_5));
+}
+
+/* A line with no data on it only joins two steps. */
+.pipeline-data:empty {
+    min-height: var(--space-5);
+    padding-block: 0;
+}
+
+.pipeline-data::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: var(--pipeline-rail);
+    border-left: 2px solid var(--line-strong);
+}
+
+/* The line starts at the input and ends at the last step's data, rather than running off the block. */
+.pipeline-block > .pipeline-data::before {
+    top: 50%;
+}
+
+.pipeline-step:last-child > .pipeline-data::before {
+    bottom: 50%;
+}
+
+.pipeline-shape,
+.pipeline-warn {
+    padding: var(--space-0_5) var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    font-size: var(--text-base);
+    line-height: var(--leading-snug);
+    overflow-wrap: anywhere;
+}
+
+.pipeline-shape {
+    font-family: var(--font-mono);
+    color: var(--ink-2);
+}
+
+.pipeline-warn {
+    display: inline-flex;
+    gap: var(--space-1_5);
+    align-items: flex-start;
+    border-color: var(--warning);
+    color: var(--warning);
+    font-weight: 500;
+}
+
+.pipeline-warn svg {
+    flex: none;
+    margin-top: 2px;
 }
 
 .stats {

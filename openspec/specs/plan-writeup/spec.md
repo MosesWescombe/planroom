@@ -150,8 +150,10 @@ every path ends in. A check the change adds, changes or removes SHALL be marked 
 ### Requirement: Pipelines show the data between steps
 
 A `pipeline` block SHALL draw its steps top to bottom, each with its label (in code type when `code` is set) and what it
-does, and SHALL show the data after each step on the line to the next. A step's `warn` SHALL show beside that data. A
-pipeline SHALL fit the width of its card and never scroll sideways.
+does, and SHALL show the data after each step on the line to the next, with its `input` before the first step. A step's
+`warn` SHALL show beside that data with an icon and words, never colour alone. A step the change adds, changes or removes
+SHALL be marked in words as well as colour. A pipeline SHALL fit the width of its card and never scroll sideways: long
+labels wrap.
 
 #### Scenario: A chain of calls as a pipeline
 
