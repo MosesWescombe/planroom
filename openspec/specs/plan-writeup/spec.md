@@ -198,12 +198,18 @@ words as well as colour. On a narrow screen the sides SHALL stack above and belo
 
 A `journey` block SHALL draw each step as a small screen with its title, outlining the button pressed on it, with arrows
 from each step to the next. A step with `choices` SHALL split into the screens each button leads to, each labelled by
-its button. A journey that leads back to an earlier step MUST be refused.
+its button. A block too narrow for its columns SHALL stack them top to bottom, each branch keeping its button's label,
+and never scroll sideways. A journey that leads back to an earlier step MUST be refused.
 
 #### Scenario: A choice splits the journey
 
 - **WHEN** a `journey` step offers Cancel and Upgrade as choices
 - **THEN** the page shows the two screens they lead to side by side or stacked, each labelled with its button
+
+#### Scenario: A journey on a phone
+
+- **WHEN** a three-step journey shows on a screen 390 pixels wide
+- **THEN** its steps stack top to bottom in step order, with no sideways scroll
 
 ### Requirement: Diagrams curve their edges and follow the pointer
 

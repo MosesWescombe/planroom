@@ -4115,12 +4115,240 @@ button.rail-strip-item {
     color: var(--ink-2);
 }
 
-/* The fileTree block: a tree from the folder the files share, one line per file, folders foldable and counted. */
-/* Journey block: its styles live here. */
+/*
+ * Journey block: columns of small wireframe screens joined by measured SVG arrows. The column gap holds the arrows and
+ * matches GAP in journey.tsx. A block too narrow for its columns stacks them, with a down arrow between them and a rule
+ * beside each branch of a split.
+ */
 .journey-block {
     display: grid;
+    min-width: 0;
 }
 
+.journey {
+    position: relative;
+    display: grid;
+    column-gap: var(--space-10);
+    align-items: center;
+}
+
+/* Room under the columns for an arrow that skips a column. */
+.journey.has-lane {
+    padding-bottom: var(--space-8);
+}
+
+.journey-arrows {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    pointer-events: none;
+}
+
+.journey-arrow {
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 1.4;
+}
+
+.journey-arrow-head {
+    fill: var(--muted);
+}
+
+.journey-column {
+    position: relative;
+    z-index: var(--z-raised);
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.journey-step {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1_5);
+    min-width: 0;
+}
+
+.journey-vias {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-1);
+}
+
+.journey-via {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1_5);
+    font-size: var(--text-base);
+    line-height: var(--leading-snug);
+    color: var(--muted);
+}
+
+.journey-via-press {
+    padding: 1px var(--space-2);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-pill);
+    background: var(--accent-wash);
+    color: var(--accent-text);
+    font-weight: 500;
+}
+
+.journey-title {
+    display: flex;
+    align-items: baseline;
+    gap: var(--space-2);
+    font-size: var(--text-md);
+    font-weight: 600;
+    line-height: var(--leading-snug);
+    color: var(--ink);
+}
+
+.journey-number {
+    flex: none;
+    font-size: var(--text-base);
+    color: var(--accent-text);
+    font-variant-numeric: tabular-nums;
+}
+
+.journey-screen {
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+}
+
+.journey-screen-bar {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    height: 14px;
+    padding: 0 var(--space-2);
+    border-bottom: 1px solid var(--line);
+    background: var(--sunken);
+}
+
+.journey-screen-bar i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--line-strong);
+}
+
+.journey-screen-body {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-1_5);
+    min-height: var(--space-12);
+    padding: var(--space-2_5) var(--space-3);
+    font-size: var(--text-base);
+    line-height: var(--leading-snug);
+    color: var(--ink-2);
+}
+
+.journey-heading {
+    font-size: var(--text-md);
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.journey-line {
+    color: var(--muted);
+}
+
+.journey-toast {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1_5);
+    padding: 2px var(--space-2);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--success) 14%, var(--surface));
+    color: var(--success);
+    font-weight: 500;
+}
+
+.journey-dialog {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    align-self: stretch;
+    padding: var(--space-2) var(--space-2_5);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    box-shadow: var(--shadow-card);
+}
+
+.journey-dialog-title {
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.journey-dialog-lines {
+    margin: 0;
+    padding-left: var(--space-4);
+}
+
+/* The gap leaves room for the pressed button's outline. */
+.journey-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2_5);
+    margin: var(--space-1) 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.journey-button {
+    padding: 1px var(--space-2);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface);
+    font-weight: 500;
+}
+
+.journey-button.is-pressed {
+    border-color: var(--accent);
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    background: var(--accent-wash);
+    color: var(--accent-text);
+}
+
+.journey.is-stacked {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: var(--space-1);
+}
+
+.journey.is-stacked > .journey-column + .journey-column::before {
+    content: "↓" / "";
+    max-width: 24rem;
+    text-align: center;
+    font-size: var(--text-lg);
+    line-height: var(--leading-none);
+    color: var(--muted);
+}
+
+/* Stacked on a wide block, a screen keeps about the size of a phone's. */
+.journey.is-stacked .journey-step {
+    max-width: 24rem;
+}
+
+.journey.is-stacked > .journey-column.is-split > .journey-step {
+    padding-left: var(--space-3);
+    border-left: 2px solid var(--line-strong);
+}
+
+/* The fileTree block: a tree from the folder the files share, one line per file, folders foldable and counted. */
 .file-tree {
     display: flex;
     flex-direction: column;

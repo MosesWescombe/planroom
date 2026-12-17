@@ -219,6 +219,30 @@ describe('the diagram and chart schemas', () => {
         expect(check.ok ? [] : check.issues.map((issue) => issue.path)).toEqual(['flows[0].to', 'flows[2]', 'flows[4]']);
     });
 
+    it('a journey refuses a loop back to an earlier step, a step that leads to itself, and a press its screen lacks', () => {
+        const check = checkBlockConfig('journey', {
+            steps: [
+                { id: 'a', title: 'A', screen: { buttons: ['Save'], press: 'Cancel' }, next: 'b' },
+                {
+                    id: 'b',
+                    title: 'B',
+                    screen: {},
+                    choices: [
+                        { press: 'Back', to: 'a' },
+                        { press: 'Done', to: 'c' }
+                    ]
+                },
+                { id: 'c', title: 'C', screen: {}, next: 'c' }
+            ]
+        });
+        expect(check.ok ? [] : check.issues.map((issue) => issue.path)).toEqual([
+            'steps[0].screen.press',
+            'steps[0]',
+            'steps[1]',
+            'steps[2]'
+        ]);
+    });
+
     it('a schema relation names defined tables and, when it names columns, columns those tables have', () => {
         const check = checkBlockConfig('schema', {
             tables: [
