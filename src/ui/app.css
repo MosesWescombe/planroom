@@ -3342,9 +3342,179 @@ button.rail-strip-item {
     color: var(--ink-2);
 }
 
-/* Rules block: its styles live here. */
+/* Rules block: ordered checks in one framed list, a row each, with the result as a toned chip.
+   The rows stack their result under the condition when the block is narrow. */
 .rules-block {
+    container: rules / inline-size;
     display: grid;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+    overflow: hidden;
+}
+
+.rules-head {
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    font-size: var(--text-md);
+    line-height: var(--leading-snug);
+    color: var(--ink-2);
+}
+
+.rules-subject {
+    display: block;
+    font-weight: 600;
+    color: var(--ink);
+}
+
+.rules-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.rule {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: center;
+    padding: var(--space-3) var(--space-4);
+    border-top: 1px solid var(--line);
+}
+
+.rule-mark {
+    display: grid;
+    place-items: center;
+    width: 28px;
+    height: 28px;
+    border-radius: 50%;
+    background: var(--sunken);
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--ink-2);
+}
+
+.rule-when {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-0_5) var(--space-2);
+    font-size: var(--text-body);
+    line-height: var(--leading-snug);
+}
+
+.rule-code {
+    flex-basis: 100%;
+    font-family: var(--font-mono);
+    font-size: var(--text-base);
+    color: var(--muted);
+    overflow-wrap: anywhere;
+}
+
+.rule-change {
+    font-size: var(--text-base);
+    font-weight: 600;
+    color: var(--accent-text);
+}
+
+.rule-change.is-changed {
+    color: var(--agent-text);
+}
+
+.rule-change.is-removed {
+    color: var(--muted);
+}
+
+/* A changed rule gets a coloured edge as well as its word. */
+.rule.is-added {
+    background: var(--accent-wash);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.rule.is-changed {
+    background: var(--agent-wash);
+    box-shadow: inset 3px 0 0 var(--agent-dot);
+}
+
+.rule.is-removed {
+    box-shadow: inset 3px 0 0 var(--line-strong);
+}
+
+.rule.is-removed .rule-condition,
+.rule.is-removed .rule-code,
+.rule.is-removed .rule-result {
+    text-decoration: line-through;
+    color: var(--muted);
+}
+
+.rule.is-otherwise .rule-mark,
+.rule.is-always .rule-mark {
+    background: none;
+    color: var(--muted);
+}
+
+.rule.is-otherwise .rule-condition,
+.rule.is-always .rule-condition {
+    color: var(--ink-2);
+}
+
+.rule.is-always {
+    background: var(--sunken);
+}
+
+.rule-result {
+    display: inline-flex;
+    align-items: baseline;
+    gap: var(--space-1_5);
+    justify-self: end;
+    max-width: 22em;
+    padding: var(--space-1) var(--space-3);
+    border-radius: var(--radius-lg);
+    background: var(--sunken);
+    font-size: var(--text-md);
+    font-weight: 500;
+    line-height: var(--leading-snug);
+    color: var(--ink-2);
+    overflow-wrap: anywhere;
+}
+
+.rule.is-always .rule-result.is-neutral {
+    background: var(--surface);
+}
+
+.rule-result-icon {
+    flex: none;
+    align-self: center;
+    display: inline-flex;
+}
+
+/* Success and warning have no soft token, so their chips mix one from the text colour. */
+.rule-result.is-ok {
+    background: color-mix(in srgb, var(--success) 12%, var(--surface));
+    color: var(--success);
+}
+
+.rule-result.is-warning {
+    background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+    color: var(--warning);
+}
+
+.rule-result.is-error {
+    background: var(--danger-soft);
+    color: var(--danger);
+}
+
+@container rules (max-width: 520px) {
+    .rule {
+        grid-template-columns: 28px minmax(0, 1fr);
+        row-gap: var(--space-2);
+        align-items: start;
+    }
+
+    .rule-result {
+        grid-column: 2;
+        justify-self: start;
+    }
 }
 
 .checklist {
