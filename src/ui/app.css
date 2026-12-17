@@ -3461,9 +3461,278 @@ button.rail-strip-item {
     color: var(--ink-2);
 }
 
-/* Hub block: its styles live here. */
+/* Hub block: what uses the centre on the left, the centre, what it uses on the right. The lines live in the column
+   gaps as pseudo-elements: each card's stub meets a spine, and a trunk from the spine's middle meets the centre. */
 .hub-block {
+    container: hub / inline-size;
+}
+
+.hub {
+    --hub-gap: var(--space-10);
+    --hub-row: var(--space-2);
+    --hub-wire: 2px;
     display: grid;
+    grid-template-columns: fit-content(26rem) fit-content(16rem) fit-content(26rem);
+    grid-template-areas: "users center uses";
+    justify-content: center;
+    align-items: center;
+    column-gap: var(--hub-gap);
+}
+
+.hub:not(.has-users) {
+    grid-template-columns: fit-content(16rem) fit-content(26rem);
+    grid-template-areas: "center uses";
+}
+
+.hub:not(.has-uses) {
+    grid-template-columns: fit-content(26rem) fit-content(16rem);
+    grid-template-areas: "users center";
+}
+
+.hub-users {
+    grid-area: users;
+}
+
+.hub-uses {
+    grid-area: uses;
+}
+
+.hub-side {
+    display: grid;
+    gap: var(--space-1_5);
+}
+
+.hub-heading {
+    font-size: var(--text-base);
+    font-weight: 600;
+    line-height: var(--leading-snug);
+    color: var(--muted);
+}
+
+.hub-list {
+    position: relative;
+    display: grid;
+    gap: var(--hub-row);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.hub-node {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-0_5) var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    line-height: var(--leading-snug);
+}
+
+.hub-label {
+    flex: 1 1 auto;
+    font-size: var(--text-md);
+    font-weight: 500;
+    color: var(--ink);
+    overflow-wrap: anywhere;
+}
+
+.hub-label.is-code,
+.hub-center-label.is-code {
+    font-family: var(--font-mono);
+}
+
+.hub-note {
+    font-size: var(--text-base);
+    color: var(--muted);
+}
+
+.hub-change {
+    padding: 0 var(--space-2);
+    border-radius: var(--radius-pill);
+    font-size: var(--text-base);
+    font-weight: 600;
+    background: var(--accent-soft);
+    color: var(--accent-text);
+}
+
+.hub-node.is-added {
+    border-color: var(--accent);
+    box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.hub-node.is-changed {
+    border-color: var(--accent);
+}
+
+.hub-node.is-changed .hub-change {
+    background: var(--accent-wash);
+}
+
+.hub-node.is-removed {
+    border-style: dashed;
+    border-color: var(--line-strong);
+}
+
+.hub-node.is-removed .hub-label {
+    color: var(--muted);
+    text-decoration: line-through;
+}
+
+.hub-node.is-removed .hub-change {
+    background: var(--agent-wash);
+    color: var(--agent-text);
+}
+
+/* Pushed down by one heading, so its middle meets the trunks at the middle of each list. */
+.hub-center {
+    grid-area: center;
+    position: relative;
+    margin-top: calc(var(--text-base) * var(--leading-snug) + var(--space-1_5));
+    min-width: 7rem;
+    display: grid;
+    gap: var(--space-0_5);
+    padding: var(--space-3) var(--space-4);
+    border-radius: var(--radius-lg);
+    background: var(--accent);
+    color: var(--on-accent);
+    text-align: center;
+    line-height: var(--leading-snug);
+}
+
+.hub-center-label {
+    font-size: var(--text-md);
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.hub-detail {
+    font-size: var(--text-base);
+}
+
+/* The lines. A card's stub runs half the gap to the spine; the first and last cards cut the spine at their middles. */
+.hub-node::before,
+.hub-node::after,
+.hub-list::after {
+    content: "";
+    position: absolute;
+    background: var(--line-strong);
+}
+
+/* The offsets reach past the card's border to meet the next card's segment. */
+.hub-node::before {
+    top: calc(var(--hub-row) / -2 - 1px);
+    bottom: calc(var(--hub-row) / -2 - 1px);
+    width: var(--hub-wire);
+}
+
+.hub-node:first-child::before {
+    top: 50%;
+}
+
+.hub-node:last-child::before {
+    bottom: 50%;
+}
+
+.hub-users .hub-node::before {
+    left: calc(100% + (var(--hub-gap) - var(--hub-wire)) / 2);
+}
+
+.hub-uses .hub-node::before {
+    right: calc(100% + (var(--hub-gap) - var(--hub-wire)) / 2);
+}
+
+.hub-node::after,
+.hub-list::after {
+    top: 50%;
+    width: calc(var(--hub-gap) / 2 + 1px);
+    height: 10px;
+    margin-top: -5px;
+}
+
+/* A plain wire, and a wire with an arrowhead at its right end: the arrows point into the centre and out to what it uses. */
+.hub-users .hub-node::after,
+.hub-uses .hub-list::after {
+    clip-path: inset(4px 0);
+}
+
+.hub-users .hub-list::after,
+.hub-uses .hub-node::after {
+    clip-path: polygon(
+        0 4px,
+        calc(100% - 7px) 4px,
+        calc(100% - 7px) 0,
+        100% 50%,
+        calc(100% - 7px) 100%,
+        calc(100% - 7px) 6px,
+        0 6px
+    );
+}
+
+.hub-users .hub-node::after {
+    left: 100%;
+}
+
+.hub-users .hub-list::after {
+    left: calc(100% + var(--hub-gap) / 2);
+}
+
+.hub-uses .hub-node::after {
+    right: 100%;
+}
+
+.hub-uses .hub-list::after {
+    right: calc(100% + var(--hub-gap) / 2);
+}
+
+/* Narrow: users above the centre, what it uses below, with one arrow down into the centre and one out of it. */
+@container hub (max-width: 32rem) {
+    .hub,
+    .hub:not(.has-users),
+    .hub:not(.has-uses) {
+        grid-template-columns: minmax(0, 1fr);
+        grid-template-areas: "users" "center" "uses";
+        row-gap: var(--space-8);
+    }
+
+    .hub-center {
+        margin-top: 0;
+    }
+
+    .hub-node::before,
+    .hub-node::after,
+    .hub-list::after {
+        content: none;
+    }
+
+    .has-users .hub-center::before,
+    .has-uses .hub-center::after {
+        content: "";
+        position: absolute;
+        left: calc(50% - 5px);
+        width: 10px;
+        height: calc(var(--space-8) - var(--space-1));
+        background: var(--line-strong);
+        clip-path: polygon(
+            4px 0,
+            6px 0,
+            6px calc(100% - 7px),
+            100% calc(100% - 7px),
+            50% 100%,
+            0 calc(100% - 7px),
+            4px calc(100% - 7px)
+        );
+    }
+
+    .has-users .hub-center::before {
+        bottom: 100%;
+    }
+
+    .has-uses .hub-center::after {
+        top: calc(100% + var(--space-1));
+    }
 }
 
 .timeline {
