@@ -18,6 +18,26 @@ Send a block before, or in the same batch as, the slide that lists it. A block i
   with each field path. Fix it in place: re-send a write-up block with the same `id`, a question's context with `question.upsert`,
   and a reply's blocks with `{ "type": "comment.edit", "messageId": "C-1.2", "blocks": [...] }`, the message id `blockProblems` names.
 
+## Pick a diagram by its shape
+
+Look at the shape of what you are showing, then take the first row that fits. Use `flow` only when nothing above it does.
+
+| The content is | Use |
+| --- | --- |
+| Checks run in order, where the first match decides (guard clauses, if / else-if, which status shows) | `rules` |
+| One straight chain of steps, where the data after each step matters | `pipeline` |
+| One thing, what uses it and what it uses (imports, callers, a shared helper) | `hub` |
+| What a person sees and clicks, screen by screen | `journey` |
+| Who calls whom, in order | `sequence` |
+| Components inside boundaries | `architecture` |
+| States something moves between | `state` |
+| A path where the order the code runs in is the point | `stepThrough` |
+| Before and after | `compare` |
+| A graph with real branches and joins | `flow` |
+
+- Never draw a `flow` of one or two boxes: write a `text` or `callout` block instead. Highlight at most 2 boxes with
+  `emphasis`, the part the decision hinges on. `planroom_emit` refuses a batch that breaks either rule.
+
 ## Contents
 
 - [`text`](#text): Text
@@ -26,6 +46,10 @@ Send a block before, or in the same batch as, the slide that lists it. A block i
 - [`table`](#table): Table
 - [`stats`](#stats): Stat tiles
 - [`flow`](#flow): Flow
+- [`rules`](#rules): Rules
+- [`pipeline`](#pipeline): Pipeline
+- [`hub`](#hub): Hub
+- [`journey`](#journey): Journey
 - [`sequence`](#sequence): Sequence
 - [`architecture`](#architecture): Architecture
 - [`state`](#state): State machine
@@ -216,11 +240,15 @@ Config schema:
 
 ## flow
 
-**Flow.** Request paths, pipelines, decision branches. You give nodes and edges; the page lays them out.
+**Flow.** A graph with real branches and joins, once no other diagram fits: ordered checks are `rules`, a straight chain is a `pipeline`, what uses a thing is a `hub`, screens a person clicks through are a `journey`. You give nodes and edges; the page lays them out. A flow needs at least three boxes and highlights at most two; the server refuses others.
 
-- direction: LR | RL | TB | BT
-- A node with `emphasis: "new"` or `"changed"` is painted in the accent style: use it for the part the decision hinges on.
-- `shape: "decision"` draws a diamond. An edge with `style: "dashed"` is a fallback path; label it.
+- direction: LR | RL | TB | BT. A long straight LR or RL chain wraps onto more rows to fit the page.
+- `shape`: box (default) | decision (a check, marked "?") | start | end (pills) | store (a database).
+- `tone` on an outcome: neutral (default) | ok | error | warning. Error and warning nodes also carry the word.
+- `detail`: a short muted second line, such as a file and line. `code: true` sets the label in the mono font.
+- A node with `emphasis: "new"` is painted in the accent style, `"changed"` gets an accent outline; both carry the word. Use it for the part the decision hinges on.
+- `path`: node ids to trace, each joined to the next by an edge from it. The path draws in the accent and the rest fades.
+- An edge with `style: "dashed"` is a fallback path; label it.
 
 Example config:
 
@@ -259,7 +287,230 @@ Example config:
 Config schema:
 
 ```json
-{"type":"object","properties":{"direction":{"default":"LR","type":"string","enum":["LR","RL","TB","BT"]},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]},"shape":{"default":"box","type":"string","enum":["box","decision"]}},"required":["id","label"]}},"edges":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}}},"required":["nodes","edges"]}
+{"type":"object","properties":{"direction":{"default":"LR","type":"string","enum":["LR","RL","TB","BT"]},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]},"shape":{"default":"box","type":"string","enum":["box","decision","start","end","store"]},"tone":{"type":"string","enum":["neutral","ok","error","warning"]},"detail":{"type":"string","minLength":1,"maxLength":120},"code":{"type":"boolean"}},"required":["id","label"]}},"edges":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}},"path":{"minItems":2,"maxItems":60,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}}},"required":["nodes","edges"]}
+```
+
+## rules
+
+**Rules.** Checks run in order, where the first that matches decides the result: guard clauses, an if / else-if chain, which banner or status shows. Use it instead of a flow of yes/no diamonds or a chain of "else" arrows.
+
+- Each rule has `when` (the condition in words), an optional `code` for the condition as code, and `result` (what happens). The page numbers the rules and says the first match wins.
+- `tone` on a result: neutral | ok | error | warning. `change: "added" | "changed" | "removed"` marks what the change does to a rule.
+- `otherwise` is the result when no rule matches. `always` is a step every path ends in, such as "Return the password once".
+
+Example config:
+
+```json
+{
+  "subject": "What the limiter does with a request",
+  "rules": [
+    {
+      "when": "The key is on the allow list",
+      "code": "allowList.has(key)",
+      "result": "Pass through",
+      "tone": "ok"
+    },
+    {
+      "when": "Redis does not answer in 50 ms",
+      "result": "Fail open and page on-call",
+      "tone": "warning",
+      "change": "added"
+    },
+    {
+      "when": "The bucket is empty",
+      "code": "tokens === 0",
+      "result": "429 rate_limited",
+      "tone": "error"
+    }
+  ],
+  "otherwise": {
+    "result": "Take a token and pass",
+    "tone": "ok"
+  },
+  "always": {
+    "result": "Set the RateLimit headers"
+  }
+}
+```
+
+Config schema:
+
+```json
+{"type":"object","properties":{"subject":{"type":"string","minLength":1,"maxLength":400},"rules":{"minItems":1,"maxItems":20,"type":"array","items":{"type":"object","properties":{"when":{"type":"string","minLength":1,"maxLength":400},"code":{"type":"string","minLength":1,"maxLength":400},"result":{"type":"string","minLength":1,"maxLength":400},"tone":{"default":"neutral","type":"string","enum":["neutral","ok","error","warning"]},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["when","result"]}},"otherwise":{"type":"object","properties":{"result":{"type":"string","minLength":1,"maxLength":400},"tone":{"default":"neutral","type":"string","enum":["neutral","ok","error","warning"]},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["result"]},"always":{"type":"object","properties":{"result":{"type":"string","minLength":1,"maxLength":400},"tone":{"default":"neutral","type":"string","enum":["neutral","ok","error","warning"]}},"required":["result"]}},"required":["rules"]}
+```
+
+## pipeline
+
+**Pipeline.** A straight chain of steps, top to bottom, where what matters is the data after each step: a request through its middleware, a data job, a build. Use it instead of a flow whose boxes form one line.
+
+- A step has a `label`, with `code: true` to draw it in code type, and an optional `does` line. `out` is the data after the step; `input` is the data before the first.
+- `warn` flags a trap at a step, such as a value that can go missing. `change: "added" | "changed" | "removed"` marks what the change does to a step.
+
+Example config:
+
+```json
+{
+  "input": "HTTP request",
+  "steps": [
+    {
+      "label": "authenticate(req)",
+      "code": true,
+      "does": "Finds the API key",
+      "out": "req.key"
+    },
+    {
+      "label": "limiter.take(key)",
+      "code": true,
+      "does": "Takes a token from the key's bucket",
+      "out": "{ allowed, remaining }",
+      "change": "added",
+      "warn": "Fails open when Redis is down"
+    },
+    {
+      "label": "handler(req)",
+      "code": true,
+      "does": "Runs the route",
+      "out": "Response"
+    }
+  ]
+}
+```
+
+Config schema:
+
+```json
+{"type":"object","properties":{"input":{"type":"string","minLength":1,"maxLength":400},"steps":{"minItems":2,"maxItems":16,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"code":{"default":false,"type":"boolean"},"does":{"type":"string","minLength":1,"maxLength":400},"out":{"type":"string","minLength":1,"maxLength":400},"warn":{"type":"string","minLength":1,"maxLength":400},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["label"]}}},"required":["steps"]}
+```
+
+## hub
+
+**Hub.** One thing at the centre, with what uses it on one side and what it uses on the other: who imports a module or package, what a re-export or shared helper points at. Use it instead of a flow of arrows that all meet in one box.
+
+- `center` has a `label` and an optional `detail`. `usedBy` and `uses` list its neighbours, each with an optional `note`; give at least one.
+- `code: true` draws a label in code type. `change: "added" | "changed" | "removed"` marks what the change does to a neighbour. `usedByLabel` and `usesLabel` rename the sides.
+
+Example config:
+
+```json
+{
+  "center": {
+    "label": "limiter.ts",
+    "detail": "Token bucket per key",
+    "code": true
+  },
+  "usedBy": [
+    {
+      "label": "gateway/proxy.ts",
+      "code": true,
+      "note": "every request",
+      "change": "added"
+    },
+    {
+      "label": "admin/keys.ts",
+      "code": true,
+      "note": "resets a bucket"
+    }
+  ],
+  "uses": [
+    {
+      "label": "Redis",
+      "note": "Lua script"
+    },
+    {
+      "label": "plans.ts",
+      "code": true,
+      "note": "limit per plan"
+    }
+  ]
+}
+```
+
+Config schema:
+
+```json
+{"type":"object","properties":{"center":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"detail":{"type":"string","minLength":1,"maxLength":400},"code":{"default":false,"type":"boolean"}},"required":["label"]},"usedBy":{"default":[],"maxItems":12,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"note":{"type":"string","minLength":1,"maxLength":400},"code":{"default":false,"type":"boolean"},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["label"]}},"uses":{"default":[],"maxItems":12,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"note":{"type":"string","minLength":1,"maxLength":400},"code":{"default":false,"type":"boolean"},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["label"]}},"usedByLabel":{"type":"string","minLength":1,"maxLength":400},"usesLabel":{"type":"string","minLength":1,"maxLength":400}},"required":["center"]}
+```
+
+## journey
+
+**Journey.** What a person sees and clicks, screen by screen: a sign-up, a save that can be refused, a settings change. Each step draws a small wireframe with the pressed button outlined. Use it instead of a flow of boxes such as "Modal opens".
+
+- A step has an `id`, a `title` and a `screen`: an optional `heading`, up to four `lines`, a `dialog` with a `title` and `lines`, a `toast`, and `buttons`. `press` outlines the button the person presses; it must be one of `buttons`. With a `dialog`, the buttons show inside it.
+- A step moves on with `next`, or splits with `choices`, each a `press` and the step it goes `to`. A journey only moves forward: describe a return in a step's title rather than linking back.
+
+Example config:
+
+```json
+{
+  "steps": [
+    {
+      "id": "keys",
+      "title": "Open API keys",
+      "screen": {
+        "heading": "API keys",
+        "lines": [
+          "Production key"
+        ],
+        "buttons": [
+          "Raise limit"
+        ],
+        "press": "Raise limit"
+      },
+      "next": "ask"
+    },
+    {
+      "id": "ask",
+      "title": "Choose a plan",
+      "screen": {
+        "dialog": {
+          "title": "Raise your limit",
+          "lines": [
+            "Team: 600 a minute",
+            "Business: 3,000 a minute"
+          ]
+        },
+        "buttons": [
+          "Cancel",
+          "Upgrade"
+        ]
+      },
+      "choices": [
+        {
+          "press": "Cancel",
+          "to": "stay"
+        },
+        {
+          "press": "Upgrade",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "stay",
+      "title": "Nothing changes",
+      "screen": {
+        "heading": "API keys",
+        "lines": [
+          "Still 60 a minute"
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "title": "Limit raised",
+      "screen": {
+        "heading": "API keys",
+        "toast": "Limit raised to 600 a minute"
+      }
+    }
+  ]
+}
+```
+
+Config schema:
+
+```json
+{"type":"object","properties":{"steps":{"minItems":2,"maxItems":10,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"title":{"type":"string","minLength":1,"maxLength":400},"screen":{"type":"object","properties":{"heading":{"type":"string","minLength":1,"maxLength":400},"lines":{"default":[],"maxItems":4,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"dialog":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":400},"lines":{"default":[],"maxItems":5,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}}},"required":["title"]},"toast":{"type":"string","minLength":1,"maxLength":400},"buttons":{"default":[],"maxItems":4,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"press":{"type":"string","minLength":1,"maxLength":400}}},"next":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"choices":{"maxItems":3,"type":"array","items":{"type":"object","properties":{"press":{"type":"string","minLength":1,"maxLength":400},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}},"required":["press","to"]}}},"required":["id","title","screen"]}}},"required":["steps"]}
 ```
 
 ## sequence
@@ -722,7 +973,7 @@ Example config:
 Config schema:
 
 ```json
-{"type":"object","properties":{"left":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"block":{"anyOf":[{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"flow"},"config":{"type":"object","properties":{"direction":{"default":"LR","type":"string","enum":["LR","RL","TB","BT"]},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]},"shape":{"default":"box","type":"string","enum":["box","decision"]}},"required":["id","label"]}},"edges":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}}},"required":["nodes","edges"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"sequence"},"config":{"type":"object","properties":{"actors":{"minItems":2,"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"messages":{"maxItems":60,"type":"array","items":{"type":"object","properties":{"from":{"type":"integer","minimum":0,"maximum":9007199254740991},"to":{"type":"integer","minimum":0,"maximum":9007199254740991},"text":{"type":"string","minLength":1,"maxLength":400},"reply":{"type":"boolean"}},"required":["from","to","text"]}}},"required":["actors","messages"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"architecture"},"config":{"type":"object","properties":{"groups":{"default":[],"maxItems":12,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"nodes":{"minItems":1,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}}},"required":["label","nodes"]}},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]}},"required":["id","label"]}},"links":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}}},"required":["nodes","links"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"state"},"config":{"type":"object","properties":{"initial":{"type":"string","minLength":1},"states":{"minItems":1,"maxItems":40,"type":"array","items":{"type":"string","minLength":1,"maxLength":80}},"transitions":{"maxItems":80,"type":"array","items":{"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"},"on":{"type":"string","minLength":1,"maxLength":400}},"required":["from","to"]}},"emphasis":{"default":[],"type":"array","items":{"type":"string"}}},"required":["states","transitions"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"code"},"config":{"type":"object","properties":{"mode":{"type":"string","enum":["excerpt","diff","snippet"]},"file":{"type":"string","minLength":1,"maxLength":400},"lines":{"type":"string","pattern":"^\\d+(-\\d+)?$"},"lang":{"type":"string","maxLength":20},"patch":{"type":"string","maxLength":20000},"source":{"type":"string","maxLength":20000}},"required":["mode"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"image"},"config":{"type":"object","properties":{"src":{"type":"string","pattern":"^asset:[\\w.-]+\\.(png|jpe?g|gif|webp|svg)$"},"alt":{"type":"string","minLength":1,"maxLength":400},"pins":{"default":[],"maxItems":20,"type":"array","items":{"type":"object","properties":{"x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1},"text":{"type":"string","minLength":1,"maxLength":400}},"required":["x","y","text"]}}},"required":["src","alt"]}},"required":["type","config"]}]}]}},"required":["block"]},"right":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"block":{"anyOf":[{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"flow"},"config":{"type":"object","properties":{"direction":{"default":"LR","type":"string","enum":["LR","RL","TB","BT"]},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]},"shape":{"default":"box","type":"string","enum":["box","decision"]}},"required":["id","label"]}},"edges":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}}},"required":["nodes","edges"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"sequence"},"config":{"type":"object","properties":{"actors":{"minItems":2,"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"messages":{"maxItems":60,"type":"array","items":{"type":"object","properties":{"from":{"type":"integer","minimum":0,"maximum":9007199254740991},"to":{"type":"integer","minimum":0,"maximum":9007199254740991},"text":{"type":"string","minLength":1,"maxLength":400},"reply":{"type":"boolean"}},"required":["from","to","text"]}}},"required":["actors","messages"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"architecture"},"config":{"type":"object","properties":{"groups":{"default":[],"maxItems":12,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"nodes":{"minItems":1,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}}},"required":["label","nodes"]}},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]}},"required":["id","label"]}},"links":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}}},"required":["nodes","links"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"state"},"config":{"type":"object","properties":{"initial":{"type":"string","minLength":1},"states":{"minItems":1,"maxItems":40,"type":"array","items":{"type":"string","minLength":1,"maxLength":80}},"transitions":{"maxItems":80,"type":"array","items":{"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"},"on":{"type":"string","minLength":1,"maxLength":400}},"required":["from","to"]}},"emphasis":{"default":[],"type":"array","items":{"type":"string"}}},"required":["states","transitions"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"code"},"config":{"type":"object","properties":{"mode":{"type":"string","enum":["excerpt","diff","snippet"]},"file":{"type":"string","minLength":1,"maxLength":400},"lines":{"type":"string","pattern":"^\\d+(-\\d+)?$"},"lang":{"type":"string","maxLength":20},"patch":{"type":"string","maxLength":20000},"source":{"type":"string","maxLength":20000}},"required":["mode"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"image"},"config":{"type":"object","properties":{"src":{"type":"string","pattern":"^asset:[\\w.-]+\\.(png|jpe?g|gif|webp|svg)$"},"alt":{"type":"string","minLength":1,"maxLength":400},"pins":{"default":[],"maxItems":20,"type":"array","items":{"type":"object","properties":{"x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1},"text":{"type":"string","minLength":1,"maxLength":400}},"required":["x","y","text"]}}},"required":["src","alt"]}},"required":["type","config"]}]}]}},"required":["block"]},"highlight":{"default":"added","type":"string","enum":["added","removed","both","none"]}},"required":["left","right"]}
+{"type":"object","properties":{"left":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"block":{"anyOf":[{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"flow"},"config":{"type":"object","properties":{"direction":{"default":"LR","type":"string","enum":["LR","RL","TB","BT"]},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]},"shape":{"default":"box","type":"string","enum":["box","decision","start","end","store"]},"tone":{"type":"string","enum":["neutral","ok","error","warning"]},"detail":{"type":"string","minLength":1,"maxLength":120},"code":{"type":"boolean"}},"required":["id","label"]}},"edges":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}},"path":{"minItems":2,"maxItems":60,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}}},"required":["nodes","edges"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"sequence"},"config":{"type":"object","properties":{"actors":{"minItems":2,"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"messages":{"maxItems":60,"type":"array","items":{"type":"object","properties":{"from":{"type":"integer","minimum":0,"maximum":9007199254740991},"to":{"type":"integer","minimum":0,"maximum":9007199254740991},"text":{"type":"string","minLength":1,"maxLength":400},"reply":{"type":"boolean"}},"required":["from","to","text"]}}},"required":["actors","messages"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"architecture"},"config":{"type":"object","properties":{"groups":{"default":[],"maxItems":12,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"nodes":{"minItems":1,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}}},"required":["label","nodes"]}},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]}},"required":["id","label"]}},"links":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}}},"required":["nodes","links"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"state"},"config":{"type":"object","properties":{"initial":{"type":"string","minLength":1},"states":{"minItems":1,"maxItems":40,"type":"array","items":{"type":"string","minLength":1,"maxLength":80}},"transitions":{"maxItems":80,"type":"array","items":{"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"},"on":{"type":"string","minLength":1,"maxLength":400}},"required":["from","to"]}},"emphasis":{"default":[],"type":"array","items":{"type":"string"}}},"required":["states","transitions"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"code"},"config":{"type":"object","properties":{"mode":{"type":"string","enum":["excerpt","diff","snippet"]},"file":{"type":"string","minLength":1,"maxLength":400},"lines":{"type":"string","pattern":"^\\d+(-\\d+)?$"},"lang":{"type":"string","maxLength":20},"patch":{"type":"string","maxLength":20000},"source":{"type":"string","maxLength":20000}},"required":["mode"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"image"},"config":{"type":"object","properties":{"src":{"type":"string","pattern":"^asset:[\\w.-]+\\.(png|jpe?g|gif|webp|svg)$"},"alt":{"type":"string","minLength":1,"maxLength":400},"pins":{"default":[],"maxItems":20,"type":"array","items":{"type":"object","properties":{"x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1},"text":{"type":"string","minLength":1,"maxLength":400}},"required":["x","y","text"]}}},"required":["src","alt"]}},"required":["type","config"]}]}]}},"required":["block"]},"right":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"block":{"anyOf":[{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"flow"},"config":{"type":"object","properties":{"direction":{"default":"LR","type":"string","enum":["LR","RL","TB","BT"]},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]},"shape":{"default":"box","type":"string","enum":["box","decision","start","end","store"]},"tone":{"type":"string","enum":["neutral","ok","error","warning"]},"detail":{"type":"string","minLength":1,"maxLength":120},"code":{"type":"boolean"}},"required":["id","label"]}},"edges":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}},"path":{"minItems":2,"maxItems":60,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}}},"required":["nodes","edges"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"sequence"},"config":{"type":"object","properties":{"actors":{"minItems":2,"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"messages":{"maxItems":60,"type":"array","items":{"type":"object","properties":{"from":{"type":"integer","minimum":0,"maximum":9007199254740991},"to":{"type":"integer","minimum":0,"maximum":9007199254740991},"text":{"type":"string","minLength":1,"maxLength":400},"reply":{"type":"boolean"}},"required":["from","to","text"]}}},"required":["actors","messages"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"architecture"},"config":{"type":"object","properties":{"groups":{"default":[],"maxItems":12,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"nodes":{"minItems":1,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}}},"required":["label","nodes"]}},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]}},"required":["id","label"]}},"links":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}}},"required":["nodes","links"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"state"},"config":{"type":"object","properties":{"initial":{"type":"string","minLength":1},"states":{"minItems":1,"maxItems":40,"type":"array","items":{"type":"string","minLength":1,"maxLength":80}},"transitions":{"maxItems":80,"type":"array","items":{"type":"object","properties":{"from":{"type":"string"},"to":{"type":"string"},"on":{"type":"string","minLength":1,"maxLength":400}},"required":["from","to"]}},"emphasis":{"default":[],"type":"array","items":{"type":"string"}}},"required":["states","transitions"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"code"},"config":{"type":"object","properties":{"mode":{"type":"string","enum":["excerpt","diff","snippet"]},"file":{"type":"string","minLength":1,"maxLength":400},"lines":{"type":"string","pattern":"^\\d+(-\\d+)?$"},"lang":{"type":"string","maxLength":20},"patch":{"type":"string","maxLength":20000},"source":{"type":"string","maxLength":20000}},"required":["mode"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"image"},"config":{"type":"object","properties":{"src":{"type":"string","pattern":"^asset:[\\w.-]+\\.(png|jpe?g|gif|webp|svg)$"},"alt":{"type":"string","minLength":1,"maxLength":400},"pins":{"default":[],"maxItems":20,"type":"array","items":{"type":"object","properties":{"x":{"type":"number","minimum":0,"maximum":1},"y":{"type":"number","minimum":0,"maximum":1},"text":{"type":"string","minLength":1,"maxLength":400}},"required":["x","y","text"]}}},"required":["src","alt"]}},"required":["type","config"]}]}]}},"required":["block"]},"highlight":{"default":"added","type":"string","enum":["added","removed","both","none"]}},"required":["left","right"]}
 ```
 
 ## timeline
@@ -1318,7 +1569,7 @@ Example config:
 Config schema:
 
 ```json
-{"type":"object","properties":{"diagram":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"flow"},"config":{"type":"object","properties":{"direction":{"default":"LR","type":"string","enum":["LR","RL","TB","BT"]},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]},"shape":{"default":"box","type":"string","enum":["box","decision"]}},"required":["id","label"]}},"edges":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}}},"required":["nodes","edges"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"sequence"},"config":{"type":"object","properties":{"actors":{"minItems":2,"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"messages":{"maxItems":60,"type":"array","items":{"type":"object","properties":{"from":{"type":"integer","minimum":0,"maximum":9007199254740991},"to":{"type":"integer","minimum":0,"maximum":9007199254740991},"text":{"type":"string","minLength":1,"maxLength":400},"reply":{"type":"boolean"}},"required":["from","to","text"]}}},"required":["actors","messages"]}},"required":["type","config"]}]},"steps":{"minItems":1,"maxItems":20,"type":"array","items":{"type":"object","properties":{"caption":{"type":"string","minLength":1,"maxLength":400},"nodes":{"default":[],"maxItems":60,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}},"messages":{"default":[],"maxItems":60,"type":"array","items":{"type":"integer","minimum":0,"maximum":9007199254740991}}},"required":["caption"]}}},"required":["diagram","steps"]}
+{"type":"object","properties":{"diagram":{"oneOf":[{"type":"object","properties":{"type":{"type":"string","const":"flow"},"config":{"type":"object","properties":{"direction":{"default":"LR","type":"string","enum":["LR","RL","TB","BT"]},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]},"shape":{"default":"box","type":"string","enum":["box","decision","start","end","store"]},"tone":{"type":"string","enum":["neutral","ok","error","warning"]},"detail":{"type":"string","minLength":1,"maxLength":120},"code":{"type":"boolean"}},"required":["id","label"]}},"edges":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}},"path":{"minItems":2,"maxItems":60,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}}},"required":["nodes","edges"]}},"required":["type","config"]},{"type":"object","properties":{"type":{"type":"string","const":"sequence"},"config":{"type":"object","properties":{"actors":{"minItems":2,"maxItems":8,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"messages":{"maxItems":60,"type":"array","items":{"type":"object","properties":{"from":{"type":"integer","minimum":0,"maximum":9007199254740991},"to":{"type":"integer","minimum":0,"maximum":9007199254740991},"text":{"type":"string","minLength":1,"maxLength":400},"reply":{"type":"boolean"}},"required":["from","to","text"]}}},"required":["actors","messages"]}},"required":["type","config"]}]},"steps":{"minItems":1,"maxItems":20,"type":"array","items":{"type":"object","properties":{"caption":{"type":"string","minLength":1,"maxLength":400},"nodes":{"default":[],"maxItems":60,"type":"array","items":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}},"messages":{"default":[],"maxItems":60,"type":"array","items":{"type":"integer","minimum":0,"maximum":9007199254740991}}},"required":["caption"]}}},"required":["diagram","steps"]}
 ```
 
 ## codeWalk

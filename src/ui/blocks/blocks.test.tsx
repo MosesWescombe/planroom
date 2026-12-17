@@ -780,7 +780,8 @@ describe('diagram rendering', () => {
 
     it('hover highlight: hovering a node fades all but it, its neighbours and the edges between them', () => {
         renderBlock({ id: 'f', type: 'flow', config: blockCatalog.flow.example });
-        const node = (label: string) => defined([...document.querySelectorAll('.dg-node')].find((g) => g.textContent === label));
+        const node = (label: string) =>
+            defined([...document.querySelectorAll('.dg-node')].find((g) => g.querySelector('tspan')?.textContent === label));
         fireEvent.mouseEnter(node('Client'));
         expect(document.querySelector('svg.diagram')).toHaveClass('has-focus');
         expect(node('Client')).toHaveClass('is-lit');
@@ -792,6 +793,79 @@ describe('diagram rendering', () => {
         ]);
         fireEvent.mouseLeave(node('Client'));
         expect(document.querySelector('svg.diagram')).not.toHaveClass('has-focus');
+    });
+
+    it('flow boxes say what they are: pills, a "?" check, toned outcomes with their word, code, detail and a traced path', () => {
+        renderBlock({
+            id: 'f',
+            type: 'flow',
+            config: {
+                direction: 'TB',
+                nodes: [
+                    { id: 's', label: 'issueCredential()', shape: 'start', code: true, detail: 'credentials.ts:42' },
+                    { id: 'd', label: 'Working credential?', shape: 'decision', emphasis: 'changed' },
+                    { id: 'x', label: 'Refuse: conflict', tone: 'error' },
+                    { id: 'e', label: 'Return the password', shape: 'end', tone: 'ok' }
+                ],
+                edges: [
+                    { from: 's', to: 'd' },
+                    { from: 'd', to: 'x', label: 'yes' },
+                    { from: 'd', to: 'e', label: 'no' }
+                ],
+                path: ['s', 'd', 'e']
+            }
+        });
+        const node = (label: string) =>
+            defined([...document.querySelectorAll('.dg-node')].find((g) => g.querySelector('tspan')?.textContent === label));
+        const svg = defined(document.querySelector('svg.diagram'));
+        expect(node('issueCredential()')).toHaveClass('is-start', 'is-traced');
+        expect(node('issueCredential()').querySelector('.is-code')).toHaveTextContent('issueCredential()');
+        expect(node('issueCredential()').querySelector('.dg-detail')).toHaveTextContent('credentials.ts:42');
+        expect(node('Working credential?').querySelector('.dg-mark-text')).toHaveTextContent('?');
+        expect(node('Working credential?').querySelector('.dg-tag')).toHaveTextContent('Changed');
+        expect(node('Refuse: conflict')).toHaveClass('is-error');
+        expect(node('Refuse: conflict')).not.toHaveClass('is-traced');
+        expect(node('Refuse: conflict').querySelector('.dg-tag')).toHaveTextContent('Error');
+        expect(node('Return the password')).toHaveClass('is-end', 'is-ok', 'is-traced');
+        // Dashes mean fallback only: no node or solid edge is drawn dashed.
+        expect(document.querySelector('.is-dashed')).toBeNull();
+        expect(svg).toHaveClass('has-path');
+        expect([...document.querySelectorAll('.dg-link')].map((link) => link.classList.contains('is-traced'))).toEqual([
+            true,
+            false,
+            true
+        ]);
+        expect(svg.getAttribute('aria-label')).toContain('Refuse: conflict (Error)');
+        expect(svg.getAttribute('aria-label')).toContain(
+            'traced path through issueCredential(), Working credential?, Return the password'
+        );
+        // Hovering takes over from the path until the pointer leaves.
+        fireEvent.mouseEnter(node('Refuse: conflict'));
+        expect(svg).toHaveClass('has-focus');
+        expect(svg).not.toHaveClass('has-path');
+        fireEvent.mouseLeave(node('Refuse: conflict'));
+        expect(svg).toHaveClass('has-path');
+    });
+
+    it('a long left-to-right chain wraps onto rows that fit the room it has, instead of scrolling sideways', () => {
+        measureAtOnce();
+        const width = vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(600);
+        const ids = ['a', 'b', 'c', 'd', 'e', 'f'];
+        renderBlock({
+            id: 'f',
+            type: 'flow',
+            config: {
+                nodes: ids.map((id) => ({ id, label: `step ${id} of the long chain`, code: true })),
+                edges: ids.slice(1).map((id, index) => ({ from: defined(ids[index]), to: id }))
+            }
+        });
+        const svg = defined(document.querySelector('svg.diagram'));
+        const [, , viewWidth] = (svg.getAttribute('viewBox') ?? '').split(' ').map(Number);
+        expect(viewWidth).toBeLessThanOrEqual(600);
+        const rows = new Set([...document.querySelectorAll('.dg-node rect')].map((rect) => rect.getAttribute('y')));
+        expect(rows.size).toBeGreaterThan(1);
+        expect(screen.queryByText('Scroll sideways, or open full screen to zoom')).toBeNull();
+        width.mockRestore();
     });
 
     it('sequence diagram: a long message wraps onto lines that make its row taller, not every column wider', () => {

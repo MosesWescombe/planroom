@@ -155,7 +155,7 @@ Change a slide only when it is wrong or the reviewer asked: they may already hav
   15 slides. For a large diff, keep that size and group slides by area rather than file by file.
 - **What it might impact** is one slide holding one `impactMap` block: 2 to 8 areas the change might reach beyond its
   diff (callers, data, config, deploys, other teams' services, on-call), each with a one-line `summary` of how the
-  change reaches it and up to four `blocks` that explain it: a `flow` or `sequence` of the path from the change, a
+  change reaches it and up to four `blocks` that explain it: a `pipeline`, `sequence` or `flow` of the path from the change, a
   `stepThrough` or an `html` visual to animate it, `code` for the caller or config it meets. Send those blocks with
   `doc.block.upsert`; they sit behind the map, not on a slide. The reviewer opens each area, reads it, and writes
   their questions and concerns under it, or adds an area you missed; moving on sends them to you. The aim is to help
@@ -165,7 +165,10 @@ Change a slide only when it is wrong or the reviewer asked: they may already hav
   problem became. They sent nothing? Say what you checked in each area anyway.
 - **A slide** is a title and blocks, laid out like a write-up section: a row of two or three ids sits side by side.
   Slide titles say the point ("Retries now stop at two"), not the topic.
-- **Show, don't tell**: a `flow`, `sequence` or `architecture` diagram for how it works, a `stepThrough` to walk a flow
+- **Show, don't tell**: pick a diagram by the shape of the content, with the table at the top of the block catalog:
+  `rules` for checks run in order, a `pipeline` for a straight chain of steps and its data, a `hub` for what uses a
+  thing and what it uses, a `journey` for the screens a person clicks through, a `sequence` or `architecture` diagram
+  for how it works, and a `flow` last, for a graph with real branches and joins; a `stepThrough` to walk a flow
   or sequence one step at a time, a `codeWalk` to follow the code itself through the functions it calls, a `compare`
   for before and after (diagrams, code or images), `code` in diff mode for the lines that matter. Before the detail of a concept the reviewer may not know, an `intuition`: its gist in plain
   words, made concrete with an everyday analogy, a picture or a small worked example, always with where it breaks
@@ -270,7 +273,7 @@ architecture node id, or a sequence actor), and a `draft`: the comment to post.
 - Give each finding the context a reader needs to judge it without opening the code in `blocks`: up to four inline
   blocks (`{ type, config, caption? }`, shapes in [the block catalog](references/blocks.md)). At least the lines it is
   about in a `code` block: an `excerpt`, which reads the worktree, or `diff` mode with the hunk where they changed. Add a
-  `compare` for a before and after, a `flow` or `sequence` for the path it breaks, or a `table` of the cases it misses,
+  `compare` for a before and after, a `sequence`, `pipeline` or `flow` for the path it breaks, `rules` for the checks it gets wrong, or a `table` of the cases it misses,
   when the text alone would not carry it. They show on the finding's card and are never posted.
 
 - Write `draft` in the Markdown Bitbucket and Azure DevOps both render: fenced code, tables, emphasis, lists and links. No raw HTML, no task

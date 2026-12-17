@@ -58,9 +58,13 @@ const DECK: AgentEvent[] = [
             config: {
                 nodes: [
                     { id: 'client', label: 'Client' },
-                    { id: 'retry', label: 'Retry' }
+                    { id: 'retry', label: 'Retry' },
+                    { id: 'queue', label: 'Queue' }
                 ],
-                edges: [{ from: 'client', to: 'retry' }]
+                edges: [
+                    { from: 'client', to: 'retry' },
+                    { from: 'retry', to: 'queue' }
+                ]
             }
         }
     },
@@ -569,6 +573,40 @@ describe('the kind gate', () => {
             });
         }
     );
+
+    it('refuses a flow of one or two boxes, or one highlighting more than two, and changes nothing', async () => {
+        const { call } = await connect({ kind: 'plan' });
+        await call('planroom_open', { changeId: 'add-x' });
+        const box = (id: string, emphasis?: 'new' | 'changed') => ({
+            id,
+            label: id.toUpperCase(),
+            ...(emphasis ? { emphasis } : {})
+        });
+        const tiny = { type: 'flow', config: { nodes: [box('a'), box('b')], edges: [{ from: 'a', to: 'b' }] } };
+        const loud = {
+            type: 'flow',
+            config: { nodes: [box('a', 'new'), box('b', 'changed'), box('c', 'new')], edges: [] }
+        };
+        const { isError, body } = await call('planroom_emit', {
+            events: [
+                { type: 'doc.block.upsert', block: { id: 'tiny', ...tiny } },
+                { type: 'comment.reply', threadId: 'C-1', text: 'x', blocks: [loud] }
+            ]
+        });
+        expect(isError).toBe(true);
+        expect(body.issues).toEqual([
+            {
+                path: 'events[0].block.config.nodes',
+                message: expect.stringMatching(/^a flow of 2 boxes says less than a sentence/)
+            },
+            {
+                path: 'events[1].blocks[0].config.nodes',
+                message: expect.stringMatching(/^3 boxes are highlighted; highlight at most 2/)
+            }
+        ]);
+        const { body: state } = await call('planroom_state', {});
+        expect(JSON.stringify(state)).not.toContain('"tiny"');
+    });
 
     it('a review refuses plan events and page requests', async () => {
         const { emit, page } = await branchReview();

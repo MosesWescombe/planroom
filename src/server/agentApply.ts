@@ -4,6 +4,7 @@ import {
     architectureConfig,
     checkBlockConfig,
     flowConfig,
+    flowStyleIssues,
     REVIEW_BLOCK_TYPES,
     sequenceConfig,
     stepThroughConfig,
@@ -256,7 +257,8 @@ function sentBlocks(events: AgentEvent[]): { path: string; type: string; config:
 
 /**
  * Reject a batch the session's kind cannot take: an event of another kind, a review-only block outside a review, a
- * your-take card of a kind the reviewer turned off, and in an ask, a question that belongs to a direction.
+ * your-take card of a kind the reviewer turned off, and in an ask, a question that belongs to a direction. Also reject
+ * a flow of one or two boxes, or one that highlights more than two.
  */
 function checkKind(kind: SessionKind, events: AgentEvent[], preferences: ReviewPreferences | undefined): void {
     const allowed = AGENT_EVENTS[kind];
@@ -278,6 +280,11 @@ function checkKind(kind: SessionKind, events: AgentEvent[], preferences: ReviewP
         return [];
     });
     for (const block of sentBlocks(events)) {
+        if (block.type === 'flow') {
+            const at = block.path.replace(/\.type$/, '.config');
+            for (const issue of flowStyleIssues(block.config))
+                issues.push({ path: `${at}.${issue.path}`, message: issue.message });
+        }
         if (kind !== 'review' && REVIEW_BLOCK_TYPES.has(block.type))
             issues.push({ path: block.path, message: `a ${block.type} block belongs to a review; this is ${KIND_NAMES[kind]}` });
         if (kind === 'review' && block.type === 'yourTake' && preferences) {

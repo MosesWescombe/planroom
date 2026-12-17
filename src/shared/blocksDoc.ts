@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { blockCatalog } from './blockCatalog.js';
-import { type BlockType, blockConfigSchemas, blockTypes, REVIEW_BLOCK_TYPES } from './blocks.js';
+import { type BlockType, blockConfigSchemas, blockTypes, FLOW_MAX_EMPHASIS, REVIEW_BLOCK_TYPES } from './blocks.js';
 import { CARD_BLOCK_TYPES, cardBlock, LAYOUTS, pitchCard } from './pitch.js';
 import { exampleCard, layoutGuide, pitchCatalog } from './pitchCatalog.js';
 import type { SessionKind } from './state.js';
@@ -56,6 +56,33 @@ function schemaOf(type: (typeof blockTypes)[number]): string {
 }
 
 /**
+ * Which diagram fits which shape of content, so a flow is not the default. Flow comes last: it is for a graph with
+ * real branches and joins, once no other shape fits.
+ */
+const DIAGRAM_PICKER = [
+    '## Pick a diagram by its shape',
+    '',
+    'Look at the shape of what you are showing, then take the first row that fits. Use `flow` only when nothing above it does.',
+    '',
+    '| The content is | Use |',
+    '| --- | --- |',
+    '| Checks run in order, where the first match decides (guard clauses, if / else-if, which status shows) | `rules` |',
+    '| One straight chain of steps, where the data after each step matters | `pipeline` |',
+    '| One thing, what uses it and what it uses (imports, callers, a shared helper) | `hub` |',
+    '| What a person sees and clicks, screen by screen | `journey` |',
+    '| Who calls whom, in order | `sequence` |',
+    '| Components inside boundaries | `architecture` |',
+    '| States something moves between | `state` |',
+    '| A path where the order the code runs in is the point | `stepThrough` |',
+    '| Before and after | `compare` |',
+    '| A graph with real branches and joins | `flow` |',
+    '',
+    `- Never draw a \`flow\` of one or two boxes: write a \`text\` or \`callout\` block instead. Highlight at most ${FLOW_MAX_EMPHASIS} boxes with`,
+    '  `emphasis`, the part the decision hinges on. `planroom_emit` refuses a batch that breaks either rule.',
+    ''
+];
+
+/**
  * The block catalog as the agent reads it: what each type is for, a config that
  * renders, and the exact config schema, all generated from the same zod schemas the
  * server validates with, so the reference cannot drift from the contract.
@@ -77,6 +104,7 @@ export function renderBlocksDoc(kind: SessionKind): string {
         "  with each field path. Fix it in place: re-send a write-up block with the same `id`, a question's context with `question.upsert`,",
         '  and a reply\'s blocks with `{ "type": "comment.edit", "messageId": "C-1.2", "blocks": [...] }`, the message id `blockProblems` names.',
         '',
+        ...DIAGRAM_PICKER,
         '## Contents',
         '',
         ...types.map((type) => `- [\`${type}\`](#${type.toLowerCase()}): ${blockCatalog[type].title}`),

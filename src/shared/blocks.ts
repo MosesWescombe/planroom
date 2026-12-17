@@ -171,15 +171,27 @@ const diagramEdge = z.object({
     style: z.enum(['solid', 'dashed']).default('solid')
 });
 
-/** `flow`: a directed graph of boxes and decisions whose edges name defined nodes. */
+/**
+ * A flow node: what kind of step it is (`shape`), how an outcome went (`tone`, neutral when unset), an optional muted
+ * second line (`detail`) and whether its label is code (`code`).
+ */
+const flowNode = diagramNode.extend({
+    shape: z.enum(['box', 'decision', 'start', 'end', 'store']).default('box'),
+    tone: z.enum(['neutral', 'ok', 'error', 'warning']).optional(),
+    detail: z.string().min(1).max(120).optional(),
+    code: z.boolean().optional()
+});
+
+/**
+ * `flow`: a directed graph of steps, checks, stores and ends whose edges name defined nodes. `path` traces a route:
+ * defined nodes, each joined to the next by an edge from it.
+ */
 export const flowConfig = z
     .object({
         direction: z.enum(['LR', 'RL', 'TB', 'BT']).default('LR'),
-        nodes: z
-            .array(diagramNode.extend({ shape: z.enum(['box', 'decision']).default('box') }))
-            .min(1)
-            .max(60),
-        edges: z.array(diagramEdge).max(120)
+        nodes: z.array(flowNode).min(1).max(60),
+        edges: z.array(diagramEdge).max(120),
+        path: z.array(recordId).min(2).max(60).optional()
     })
     .superRefine((config, ctx) => {
         checkUnique(
@@ -187,8 +199,55 @@ export const flowConfig = z
             'nodes',
             ctx
         );
-        checkEndpoints(config.edges, new Set(config.nodes.map((node) => node.id)), 'edges', ctx);
+        const known = new Set(config.nodes.map((node) => node.id));
+        checkEndpoints(config.edges, known, 'edges', ctx);
+        const joined = new Set(config.edges.map((edge) => JSON.stringify([edge.from, edge.to])));
+        config.path?.forEach((id, index) => {
+            if (!known.has(id)) {
+                ctx.addIssue({ code: 'custom', path: ['path', index], message: `node "${id}" is not defined` });
+                return;
+            }
+            const previous = index > 0 ? config.path?.[index - 1] : undefined;
+            if (previous !== undefined && known.has(previous) && !joined.has(JSON.stringify([previous, id]))) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['path', index],
+                    message: `no edge from "${previous}" to "${id}"; the path follows edges in their direction`
+                });
+            }
+        });
     });
+
+/** The fewest boxes a flow worth drawing has: one or two boxes say less than a sentence. */
+export const FLOW_MIN_NODES = 3;
+/** The most boxes one flow highlights, so the highlight points at the part the decision hinges on. */
+export const FLOW_MAX_EMPHASIS = 2;
+
+/**
+ * Why a flow should not be sent, beyond its schema: too few boxes, or too many highlighted. The server checks this
+ * only when the agent sends a block, never when the page draws one, so flows saved before still render. Paths are
+ * relative to `config`; a config that fails its schema has none here, since its schema issues come first.
+ */
+export function flowStyleIssues(config: unknown): Issue[] {
+    const parsed = flowConfig.safeParse(config);
+    if (!parsed.success) return [];
+    const { nodes } = parsed.data;
+    const issues: Issue[] = [];
+    if (nodes.length < FLOW_MIN_NODES) {
+        issues.push({
+            path: 'nodes',
+            message: `a flow of ${nodes.length} box${nodes.length === 1 ? '' : 'es'} says less than a sentence; use a text or callout block, or draw at least ${FLOW_MIN_NODES} boxes`
+        });
+    }
+    const highlighted = nodes.filter((node) => node.emphasis !== undefined).length;
+    if (highlighted > FLOW_MAX_EMPHASIS) {
+        issues.push({
+            path: 'nodes',
+            message: `${highlighted} boxes are highlighted; highlight at most ${FLOW_MAX_EMPHASIS}, the part the decision hinges on`
+        });
+    }
+    return issues;
+}
 
 /** `sequence`: messages between two to eight actors, each end an actor's index. */
 export const sequenceConfig = z
@@ -439,6 +498,168 @@ export const mindmapConfig = z
             ctx.addIssue({ code: 'custom', path: ['children'], message: `has ${count} nodes; at most ${MINDMAP_NODES}` });
         }
     });
+
+/** How an outcome landed: a success, an error, a warning, or neither. */
+const outcomeTone = z.enum(['neutral', 'ok', 'error', 'warning']);
+const RULES = 20;
+
+/**
+ * `rules`: checks run in order, where the first that matches decides the result, then an optional result for when none
+ * match and a step every path ends in.
+ */
+export const rulesConfig = z.object({
+    /** What runs the checks, shown above them, such as `issueCredential()` or "Which banner shows". */
+    subject: label.optional(),
+    rules: z
+        .array(
+            z.object({
+                when: label,
+                /** The condition as code, shown under `when`. */
+                code: z.string().min(1).max(400).optional(),
+                result: label,
+                tone: outcomeTone.default('neutral'),
+                change: change.optional()
+            })
+        )
+        .min(1)
+        .max(RULES),
+    otherwise: z.object({ result: label, tone: outcomeTone.default('neutral'), change: change.optional() }).optional(),
+    always: z.object({ result: label, tone: outcomeTone.default('neutral') }).optional()
+});
+export type RulesConfig = z.output<typeof rulesConfig>;
+
+const PIPELINE_STEPS = 16;
+
+/** `pipeline`: a straight chain of steps, top to bottom, with what the data looks like after each one. */
+export const pipelineConfig = z.object({
+    /** The data that goes into the first step. */
+    input: label.optional(),
+    steps: z
+        .array(
+            z.object({
+                label,
+                /** Draw `label` in code type: a function call or command rather than words. */
+                code: z.boolean().default(false),
+                does: label.optional(),
+                /** The data after this step, such as `Map<id, Dashboard>`. */
+                out: label.optional(),
+                /** A trap at this step, such as "A missing id gives undefined". */
+                warn: label.optional(),
+                change: change.optional()
+            })
+        )
+        .min(2)
+        .max(PIPELINE_STEPS)
+});
+export type PipelineConfig = z.output<typeof pipelineConfig>;
+
+const HUB_SIDE = 12;
+const hubNeighbour = z.object({ label, note: label.optional(), code: z.boolean().default(false), change: change.optional() });
+
+/** `hub`: one thing at the centre, with what uses it on one side and what it uses on the other. */
+export const hubConfig = z
+    .object({
+        center: z.object({ label, detail: label.optional(), code: z.boolean().default(false) }),
+        usedBy: z.array(hubNeighbour).max(HUB_SIDE).default([]),
+        uses: z.array(hubNeighbour).max(HUB_SIDE).default([]),
+        /** The headings over each side, "Used by" and "Uses" unless given. */
+        usedByLabel: label.optional(),
+        usesLabel: label.optional()
+    })
+    .superRefine((config, ctx) => {
+        if (config.usedBy.length === 0 && config.uses.length === 0) {
+            ctx.addIssue({ code: 'custom', path: ['uses'], message: 'give at least one neighbour in `usedBy` or `uses`' });
+        }
+    });
+export type HubConfig = z.output<typeof hubConfig>;
+
+const JOURNEY_STEPS = 10;
+
+/** What one journey step's screen shows: a heading, a few lines, a dialog, a toast, and its buttons. */
+const journeyScreen = z.object({
+    heading: label.optional(),
+    lines: z.array(label).max(4).default([]),
+    dialog: z.object({ title: label, lines: z.array(label).max(5).default([]) }).optional(),
+    toast: label.optional(),
+    buttons: z.array(label).max(4).default([]),
+    /** The button the person presses on this screen, outlined. It must be one of `buttons`. */
+    press: label.optional()
+});
+
+/**
+ * `journey`: what a person sees and clicks, screen by screen. A step moves on to `next`, or splits by the button
+ * pressed in `choices`. A journey only moves forward: no step leads back to itself or an earlier step.
+ */
+export const journeyConfig = z
+    .object({
+        steps: z
+            .array(
+                z.object({
+                    id: recordId,
+                    title: label,
+                    screen: journeyScreen,
+                    next: recordId.optional(),
+                    choices: z
+                        .array(z.object({ press: label, to: recordId }))
+                        .max(3)
+                        .optional()
+                })
+            )
+            .min(2)
+            .max(JOURNEY_STEPS)
+    })
+    .superRefine((config, ctx) => {
+        checkUnique(
+            config.steps.map((step) => step.id),
+            'steps',
+            ctx
+        );
+        const ids = new Set(config.steps.map((step) => step.id));
+        const targets = new Map<string, string[]>();
+        config.steps.forEach((step, index) => {
+            if (step.next !== undefined && step.choices !== undefined) {
+                ctx.addIssue({ code: 'custom', path: ['steps', index, 'next'], message: 'give `next` or `choices`, not both' });
+            }
+            const press = step.screen.press;
+            if (press !== undefined && !step.screen.buttons.includes(press)) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['steps', index, 'screen', 'press'],
+                    message: `"${press}" is not one of this screen's buttons`
+                });
+            }
+            const to = [
+                ...(step.next === undefined ? [] : [{ id: step.next, path: ['steps', index, 'next'] }]),
+                ...(step.choices ?? []).map((choice, at) => ({ id: choice.to, path: ['steps', index, 'choices', at, 'to'] }))
+            ];
+            for (const target of to) {
+                if (!ids.has(target.id)) {
+                    ctx.addIssue({ code: 'custom', path: target.path, message: `step "${target.id}" is not defined` });
+                }
+            }
+            targets.set(
+                step.id,
+                to.map((target) => target.id)
+            );
+        });
+        // Whether `from` reaches `goal`: a step that leads back to an earlier step closes a loop.
+        const reaches = (from: string, goal: string, seen: Set<string>): boolean => {
+            if (from === goal) return true;
+            if (seen.has(from)) return false;
+            seen.add(from);
+            return (targets.get(from) ?? []).some((next) => reaches(next, goal, seen));
+        };
+        config.steps.forEach((step, index) => {
+            if ((targets.get(step.id) ?? []).some((next) => reaches(next, step.id, new Set()))) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['steps', index],
+                    message: `step "${step.id}" leads back to itself; a journey only moves forward`
+                });
+            }
+        });
+    });
+export type JourneyConfig = z.output<typeof journeyConfig>;
 
 /** Diagram types a `compare` side can hold inline. */
 export const diagramTypes = ['flow', 'sequence', 'architecture', 'state'] as const;
@@ -1040,6 +1261,10 @@ export const blockConfigSchemas = {
     table: tableConfig,
     stats: statsConfig,
     flow: flowConfig,
+    rules: rulesConfig,
+    pipeline: pipelineConfig,
+    hub: hubConfig,
+    journey: journeyConfig,
     sequence: sequenceConfig,
     architecture: architectureConfig,
     state: stateConfig,
@@ -1105,6 +1330,10 @@ export const block = z.discriminatedUnion('type', [
     blockEnvelope.extend({ type: z.literal('table'), config: tableConfig }),
     blockEnvelope.extend({ type: z.literal('stats'), config: statsConfig }),
     blockEnvelope.extend({ type: z.literal('flow'), config: flowConfig }),
+    blockEnvelope.extend({ type: z.literal('rules'), config: rulesConfig }),
+    blockEnvelope.extend({ type: z.literal('pipeline'), config: pipelineConfig }),
+    blockEnvelope.extend({ type: z.literal('hub'), config: hubConfig }),
+    blockEnvelope.extend({ type: z.literal('journey'), config: journeyConfig }),
     blockEnvelope.extend({ type: z.literal('sequence'), config: sequenceConfig }),
     blockEnvelope.extend({ type: z.literal('architecture'), config: architectureConfig }),
     blockEnvelope.extend({ type: z.literal('state'), config: stateConfig }),

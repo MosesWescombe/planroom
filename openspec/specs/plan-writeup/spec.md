@@ -9,7 +9,8 @@ the app renders, and the user reviews it section by section, with history and un
 ### Requirement: Blocks render from typed configs only
 
 The write-up SHALL be a list of titled sections, each listing its blocks in order. The page SHALL render the block
-types `text`, `callout`, `checklist`, `table`, `stats`, `flow`, `sequence`, `architecture`, `state`, `schema`, `c4`,
+types `text`, `callout`, `checklist`, `table`, `stats`, `flow`, `rules`, `pipeline`, `hub`, `journey`, `sequence`,
+`architecture`, `state`, `schema`, `c4`,
 `mindmap`, `compare`, `timeline`, `gantt`, `bar`, `line`, `sankey`, `riskMatrix`, `optionMatrix`, `fileTree`, `code`,
 `image`, `mermaid`, `intuition` and `stepThrough`, each from its config with the app's own component. A review session
 SHALL also render `yourTake` and `html`, which MUST be refused in any other session. A `compare` side SHALL be a diagram,
@@ -133,6 +134,94 @@ zoom buttons, or + and − SHALL zoom, and a hint SHALL say so.
 
 - **WHEN** the agent sends a `yourTake` or `html` block in a planning or ask session
 - **THEN** the batch is refused naming the block type and the session kind
+
+### Requirement: Flow boxes say what they are
+
+A `flow` node SHALL draw by its `shape`: a start and an end as pills, a decision as a box with a "?" mark, and a store
+as a database. A node's `tone` (ok, error or warning) SHALL colour it, and an error or warning node SHALL also say so in
+a word. A node's `detail` SHALL show as a muted second line, and a `code` label SHALL show in code type. A node the
+change adds or changes SHALL carry the word "New" or "Changed", and only a fallback edge SHALL draw dashed. A flow's
+`path` SHALL name defined nodes, each joined to the next by an edge from it; its edges SHALL draw in the accent and the
+rest SHALL fade. A straight left-to-right or right-to-left chain wider than its card SHALL wrap onto more rows and never
+scroll sideways.
+
+#### Scenario: A traced decision flow
+
+- **WHEN** a `flow` block has a start, a decision, an error end with a `detail` line and an ok end, and a `path` from
+  the start through the decision to the ok end
+- **THEN** the page shows the start and both ends as pills, the decision with a "?" mark, the error end in red with the
+  word "Error" and its detail line, and the path in the accent with the error end faded
+
+### Requirement: Flows stay worth drawing
+
+The server MUST refuse an agent batch that sends a `flow` of one or two boxes, or a `flow` that highlights more than
+two boxes, naming each such flow's path and saying what to send instead. A flow saved before this rule SHALL still
+render. The block catalog SHALL open with a table that picks a diagram by the shape of the content, with `flow` last.
+
+#### Scenario: A two-box flow is refused
+
+- **WHEN** the agent sends a `flow` of two boxes in a write-up block
+- **THEN** the batch is refused with an issue at that block's `config.nodes` suggesting a text or callout block, and
+  nothing in the batch is applied
+
+### Requirement: Rules show ordered checks
+
+A `rules` block SHALL list its checks in order, numbered, each with its condition and its result, and SHALL say that
+the first match wins. A result SHALL show its tone (ok, error or warning) by colour and an icon or word, never colour
+alone. An `otherwise` result SHALL follow the numbered checks, and an `always` step SHALL close the list as the step
+every path ends in. A check the change adds, changes or removes SHALL be marked in words as well as colour.
+
+#### Scenario: Guard clauses as rules
+
+- **WHEN** a `rules` block gives three checks, an `otherwise` and an `always`
+- **THEN** the page shows checks 1 to 3 with their results, then "Otherwise" with its result, then the closing step
+
+### Requirement: Pipelines show the data between steps
+
+A `pipeline` block SHALL draw its steps top to bottom, each with its label (in code type when `code` is set) and what it
+does, and SHALL show the data after each step on the line to the next, with its `input` before the first step. A step's
+`warn` SHALL show beside that data with an icon and words, never colour alone. A step the change adds, changes or removes
+SHALL be marked in words as well as colour. A pipeline SHALL fit the width of its card and never scroll sideways: long
+labels wrap.
+
+#### Scenario: A chain of calls as a pipeline
+
+- **WHEN** a `pipeline` block gives three steps, each with `out`, and one step with `warn`
+- **THEN** the page shows the three steps in a column with each data shape between them and the warning beside its step
+
+### Requirement: A hub shows one thing and its neighbours
+
+A `hub` block SHALL draw its centre with what uses it on one side and what it uses on the other, each neighbour with its
+note, and arrows that run from the users into the centre and from the centre out to what it uses. A side with no
+neighbours SHALL be left out rather than drawn empty. A neighbour the change adds, changes or removes SHALL be marked in
+words as well as colour. On a narrow screen the sides SHALL stack above and below the centre.
+
+#### Scenario: Who uses a module
+
+- **WHEN** a `hub` block gives a centre, two `usedBy` and two `uses` neighbours
+- **THEN** the page shows the two users on the left, the centre, and the two it uses on the right
+
+#### Scenario: Only what the centre uses
+
+- **WHEN** a `hub` block gives a centre and three `uses` neighbours but no `usedBy`
+- **THEN** the page shows the centre and the three it uses, with no empty "Used by" column
+
+### Requirement: A journey shows screens and the buttons pressed
+
+A `journey` block SHALL draw each step as a small screen with its title, outlining the button pressed on it, with arrows
+from each step to the next. A step with `choices` SHALL split into the screens each button leads to, each labelled by
+its button. A block too narrow for its columns SHALL stack them top to bottom, each branch keeping its button's label,
+and never scroll sideways. A journey that leads back to an earlier step MUST be refused.
+
+#### Scenario: A choice splits the journey
+
+- **WHEN** a `journey` step offers Cancel and Upgrade as choices
+- **THEN** the page shows the two screens they lead to side by side or stacked, each labelled with its button
+
+#### Scenario: A journey on a phone
+
+- **WHEN** a three-step journey shows on a screen 390 pixels wide
+- **THEN** its steps stack top to bottom in step order, with no sideways scroll
 
 ### Requirement: Diagrams curve their edges and follow the pointer
 
