@@ -26,6 +26,10 @@ Send a block before, or in the same batch as, the slide that lists it. A block i
 - [`table`](#table): Table
 - [`stats`](#stats): Stat tiles
 - [`flow`](#flow): Flow
+- [`rules`](#rules): Rules
+- [`pipeline`](#pipeline): Pipeline
+- [`hub`](#hub): Hub
+- [`journey`](#journey): Journey
 - [`sequence`](#sequence): Sequence
 - [`architecture`](#architecture): Architecture
 - [`state`](#state): State machine
@@ -260,6 +264,229 @@ Config schema:
 
 ```json
 {"type":"object","properties":{"direction":{"default":"LR","type":"string","enum":["LR","RL","TB","BT"]},"nodes":{"minItems":1,"maxItems":60,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"emphasis":{"type":"string","enum":["new","changed"]},"shape":{"default":"box","type":"string","enum":["box","decision"]}},"required":["id","label"]}},"edges":{"maxItems":120,"type":"array","items":{"type":"object","properties":{"from":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"label":{"type":"string","minLength":1,"maxLength":400},"style":{"default":"solid","type":"string","enum":["solid","dashed"]}},"required":["from","to"]}}},"required":["nodes","edges"]}
+```
+
+## rules
+
+**Rules.** Checks run in order, where the first that matches decides the result: guard clauses, an if / else-if chain, which banner or status shows. Use it instead of a flow of yes/no diamonds or a chain of "else" arrows.
+
+- Each rule has `when` (the condition in words), an optional `code` for the condition as code, and `result` (what happens). The page numbers the rules and says the first match wins.
+- `tone` on a result: neutral | ok | error | warning. `change: "added" | "changed" | "removed"` marks what the change does to a rule.
+- `otherwise` is the result when no rule matches. `always` is a step every path ends in, such as "Return the password once".
+
+Example config:
+
+```json
+{
+  "subject": "What the limiter does with a request",
+  "rules": [
+    {
+      "when": "The key is on the allow list",
+      "code": "allowList.has(key)",
+      "result": "Pass through",
+      "tone": "ok"
+    },
+    {
+      "when": "Redis does not answer in 50 ms",
+      "result": "Fail open and page on-call",
+      "tone": "warning",
+      "change": "added"
+    },
+    {
+      "when": "The bucket is empty",
+      "code": "tokens === 0",
+      "result": "429 rate_limited",
+      "tone": "error"
+    }
+  ],
+  "otherwise": {
+    "result": "Take a token and pass",
+    "tone": "ok"
+  },
+  "always": {
+    "result": "Set the RateLimit headers"
+  }
+}
+```
+
+Config schema:
+
+```json
+{"type":"object","properties":{"subject":{"type":"string","minLength":1,"maxLength":400},"rules":{"minItems":1,"maxItems":20,"type":"array","items":{"type":"object","properties":{"when":{"type":"string","minLength":1,"maxLength":400},"code":{"type":"string","minLength":1,"maxLength":400},"result":{"type":"string","minLength":1,"maxLength":400},"tone":{"default":"neutral","type":"string","enum":["neutral","ok","error","warning"]},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["when","result"]}},"otherwise":{"type":"object","properties":{"result":{"type":"string","minLength":1,"maxLength":400},"tone":{"default":"neutral","type":"string","enum":["neutral","ok","error","warning"]},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["result"]},"always":{"type":"object","properties":{"result":{"type":"string","minLength":1,"maxLength":400},"tone":{"default":"neutral","type":"string","enum":["neutral","ok","error","warning"]}},"required":["result"]}},"required":["rules"]}
+```
+
+## pipeline
+
+**Pipeline.** A straight chain of steps, top to bottom, where what matters is the data after each step: a request through its middleware, a data job, a build. Use it instead of a flow whose boxes form one line.
+
+- A step has a `label`, with `code: true` to draw it in code type, and an optional `does` line. `out` is the data after the step; `input` is the data before the first.
+- `warn` flags a trap at a step, such as a value that can go missing. `change: "added" | "changed" | "removed"` marks what the change does to a step.
+
+Example config:
+
+```json
+{
+  "input": "HTTP request",
+  "steps": [
+    {
+      "label": "authenticate(req)",
+      "code": true,
+      "does": "Finds the API key",
+      "out": "req.key"
+    },
+    {
+      "label": "limiter.take(key)",
+      "code": true,
+      "does": "Takes a token from the key's bucket",
+      "out": "{ allowed, remaining }",
+      "change": "added",
+      "warn": "Fails open when Redis is down"
+    },
+    {
+      "label": "handler(req)",
+      "code": true,
+      "does": "Runs the route",
+      "out": "Response"
+    }
+  ]
+}
+```
+
+Config schema:
+
+```json
+{"type":"object","properties":{"input":{"type":"string","minLength":1,"maxLength":400},"steps":{"minItems":2,"maxItems":16,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"code":{"default":false,"type":"boolean"},"does":{"type":"string","minLength":1,"maxLength":400},"out":{"type":"string","minLength":1,"maxLength":400},"warn":{"type":"string","minLength":1,"maxLength":400},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["label"]}}},"required":["steps"]}
+```
+
+## hub
+
+**Hub.** One thing at the centre, with what uses it on one side and what it uses on the other: who imports a module or package, what a re-export or shared helper points at. Use it instead of a flow of arrows that all meet in one box.
+
+- `center` has a `label` and an optional `detail`. `usedBy` and `uses` list its neighbours, each with an optional `note`; give at least one.
+- `code: true` draws a label in code type. `change: "added" | "changed" | "removed"` marks what the change does to a neighbour. `usedByLabel` and `usesLabel` rename the sides.
+
+Example config:
+
+```json
+{
+  "center": {
+    "label": "limiter.ts",
+    "detail": "Token bucket per key",
+    "code": true
+  },
+  "usedBy": [
+    {
+      "label": "gateway/proxy.ts",
+      "code": true,
+      "note": "every request",
+      "change": "added"
+    },
+    {
+      "label": "admin/keys.ts",
+      "code": true,
+      "note": "resets a bucket"
+    }
+  ],
+  "uses": [
+    {
+      "label": "Redis",
+      "note": "Lua script"
+    },
+    {
+      "label": "plans.ts",
+      "code": true,
+      "note": "limit per plan"
+    }
+  ]
+}
+```
+
+Config schema:
+
+```json
+{"type":"object","properties":{"center":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"detail":{"type":"string","minLength":1,"maxLength":400},"code":{"default":false,"type":"boolean"}},"required":["label"]},"usedBy":{"default":[],"maxItems":12,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"note":{"type":"string","minLength":1,"maxLength":400},"code":{"default":false,"type":"boolean"},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["label"]}},"uses":{"default":[],"maxItems":12,"type":"array","items":{"type":"object","properties":{"label":{"type":"string","minLength":1,"maxLength":400},"note":{"type":"string","minLength":1,"maxLength":400},"code":{"default":false,"type":"boolean"},"change":{"type":"string","enum":["added","changed","removed"]}},"required":["label"]}},"usedByLabel":{"type":"string","minLength":1,"maxLength":400},"usesLabel":{"type":"string","minLength":1,"maxLength":400}},"required":["center"]}
+```
+
+## journey
+
+**Journey.** What a person sees and clicks, screen by screen: a sign-up, a save that can be refused, a settings change. Each step draws a small wireframe with the pressed button outlined. Use it instead of a flow of boxes such as "Modal opens".
+
+- A step has an `id`, a `title` and a `screen`: an optional `heading`, up to four `lines`, a `dialog` with a `title` and `lines`, a `toast`, and `buttons`. `press` outlines the button the person presses; it must be one of `buttons`.
+- A step moves on with `next`, or splits with `choices`, each a `press` and the step it goes `to`. A journey only moves forward: describe a return in a step's title rather than linking back.
+
+Example config:
+
+```json
+{
+  "steps": [
+    {
+      "id": "keys",
+      "title": "Open API keys",
+      "screen": {
+        "heading": "API keys",
+        "lines": [
+          "Production key"
+        ],
+        "buttons": [
+          "Raise limit"
+        ],
+        "press": "Raise limit"
+      },
+      "next": "ask"
+    },
+    {
+      "id": "ask",
+      "title": "Choose a plan",
+      "screen": {
+        "dialog": {
+          "title": "Raise your limit",
+          "lines": [
+            "Team: 600 a minute",
+            "Business: 3,000 a minute"
+          ]
+        },
+        "buttons": [
+          "Cancel",
+          "Upgrade"
+        ]
+      },
+      "choices": [
+        {
+          "press": "Cancel",
+          "to": "stay"
+        },
+        {
+          "press": "Upgrade",
+          "to": "done"
+        }
+      ]
+    },
+    {
+      "id": "stay",
+      "title": "Nothing changes",
+      "screen": {
+        "heading": "API keys",
+        "lines": [
+          "Still 60 a minute"
+        ]
+      }
+    },
+    {
+      "id": "done",
+      "title": "Limit raised",
+      "screen": {
+        "heading": "API keys",
+        "toast": "Limit raised to 600 a minute"
+      }
+    }
+  ]
+}
+```
+
+Config schema:
+
+```json
+{"type":"object","properties":{"steps":{"minItems":2,"maxItems":10,"type":"array","items":{"type":"object","properties":{"id":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"title":{"type":"string","minLength":1,"maxLength":400},"screen":{"type":"object","properties":{"heading":{"type":"string","minLength":1,"maxLength":400},"lines":{"default":[],"maxItems":4,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"dialog":{"type":"object","properties":{"title":{"type":"string","minLength":1,"maxLength":400},"lines":{"default":[],"maxItems":5,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}}},"required":["title"]},"toast":{"type":"string","minLength":1,"maxLength":400},"buttons":{"default":[],"maxItems":4,"type":"array","items":{"type":"string","minLength":1,"maxLength":400}},"press":{"type":"string","minLength":1,"maxLength":400}}},"next":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"},"choices":{"maxItems":3,"type":"array","items":{"type":"object","properties":{"press":{"type":"string","minLength":1,"maxLength":400},"to":{"type":"string","minLength":1,"maxLength":120,"pattern":"^[A-Za-z0-9][\\w.:-]*$"}},"required":["press","to"]}}},"required":["id","title","screen"]}}},"required":["steps"]}
 ```
 
 ## sequence

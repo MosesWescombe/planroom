@@ -94,6 +94,104 @@ export const blockCatalog: Record<BlockType, CatalogEntry> = {
             ]
         }
     },
+    rules: {
+        title: 'Rules',
+        use: 'Checks run in order, where the first that matches decides the result: guard clauses, an if / else-if chain, which banner or status shows. Use it instead of a flow of yes/no diamonds or a chain of "else" arrows.',
+        notes: [
+            'Each rule has `when` (the condition in words), an optional `code` for the condition as code, and `result` (what happens). The page numbers the rules and says the first match wins.',
+            '`tone` on a result: neutral | ok | error | warning. `change: "added" | "changed" | "removed"` marks what the change does to a rule.',
+            '`otherwise` is the result when no rule matches. `always` is a step every path ends in, such as "Return the password once".'
+        ],
+        example: {
+            subject: 'What the limiter does with a request',
+            rules: [
+                { when: 'The key is on the allow list', code: 'allowList.has(key)', result: 'Pass through', tone: 'ok' },
+                {
+                    when: 'Redis does not answer in 50 ms',
+                    result: 'Fail open and page on-call',
+                    tone: 'warning',
+                    change: 'added'
+                },
+                { when: 'The bucket is empty', code: 'tokens === 0', result: '429 rate_limited', tone: 'error' }
+            ],
+            otherwise: { result: 'Take a token and pass', tone: 'ok' },
+            always: { result: 'Set the RateLimit headers' }
+        }
+    },
+    pipeline: {
+        title: 'Pipeline',
+        use: 'A straight chain of steps, top to bottom, where what matters is the data after each step: a request through its middleware, a data job, a build. Use it instead of a flow whose boxes form one line.',
+        notes: [
+            'A step has a `label`, with `code: true` to draw it in code type, and an optional `does` line. `out` is the data after the step; `input` is the data before the first.',
+            '`warn` flags a trap at a step, such as a value that can go missing. `change: "added" | "changed" | "removed"` marks what the change does to a step.'
+        ],
+        example: {
+            input: 'HTTP request',
+            steps: [
+                { label: 'authenticate(req)', code: true, does: 'Finds the API key', out: 'req.key' },
+                {
+                    label: 'limiter.take(key)',
+                    code: true,
+                    does: "Takes a token from the key's bucket",
+                    out: '{ allowed, remaining }',
+                    change: 'added',
+                    warn: 'Fails open when Redis is down'
+                },
+                { label: 'handler(req)', code: true, does: 'Runs the route', out: 'Response' }
+            ]
+        }
+    },
+    hub: {
+        title: 'Hub',
+        use: 'One thing at the centre, with what uses it on one side and what it uses on the other: who imports a module or package, what a re-export or shared helper points at. Use it instead of a flow of arrows that all meet in one box.',
+        notes: [
+            '`center` has a `label` and an optional `detail`. `usedBy` and `uses` list its neighbours, each with an optional `note`; give at least one.',
+            '`code: true` draws a label in code type. `change: "added" | "changed" | "removed"` marks what the change does to a neighbour. `usedByLabel` and `usesLabel` rename the sides.'
+        ],
+        example: {
+            center: { label: 'limiter.ts', detail: 'Token bucket per key', code: true },
+            usedBy: [
+                { label: 'gateway/proxy.ts', code: true, note: 'every request', change: 'added' },
+                { label: 'admin/keys.ts', code: true, note: 'resets a bucket' }
+            ],
+            uses: [
+                { label: 'Redis', note: 'Lua script' },
+                { label: 'plans.ts', code: true, note: 'limit per plan' }
+            ]
+        }
+    },
+    journey: {
+        title: 'Journey',
+        use: 'What a person sees and clicks, screen by screen: a sign-up, a save that can be refused, a settings change. Each step draws a small wireframe with the pressed button outlined. Use it instead of a flow of boxes such as "Modal opens".',
+        notes: [
+            'A step has an `id`, a `title` and a `screen`: an optional `heading`, up to four `lines`, a `dialog` with a `title` and `lines`, a `toast`, and `buttons`. `press` outlines the button the person presses; it must be one of `buttons`.',
+            "A step moves on with `next`, or splits with `choices`, each a `press` and the step it goes `to`. A journey only moves forward: describe a return in a step's title rather than linking back."
+        ],
+        example: {
+            steps: [
+                {
+                    id: 'keys',
+                    title: 'Open API keys',
+                    screen: { heading: 'API keys', lines: ['Production key'], buttons: ['Raise limit'], press: 'Raise limit' },
+                    next: 'ask'
+                },
+                {
+                    id: 'ask',
+                    title: 'Choose a plan',
+                    screen: {
+                        dialog: { title: 'Raise your limit', lines: ['Team: 600 a minute', 'Business: 3,000 a minute'] },
+                        buttons: ['Cancel', 'Upgrade']
+                    },
+                    choices: [
+                        { press: 'Cancel', to: 'stay' },
+                        { press: 'Upgrade', to: 'done' }
+                    ]
+                },
+                { id: 'stay', title: 'Nothing changes', screen: { heading: 'API keys', lines: ['Still 60 a minute'] } },
+                { id: 'done', title: 'Limit raised', screen: { heading: 'API keys', toast: 'Limit raised to 600 a minute' } }
+            ]
+        }
+    },
     sequence: {
         title: 'Sequence',
         use: 'Who calls whom, in what order.',

@@ -440,6 +440,168 @@ export const mindmapConfig = z
         }
     });
 
+/** How an outcome landed: a success, an error, a warning, or neither. */
+const outcomeTone = z.enum(['neutral', 'ok', 'error', 'warning']);
+const RULES = 20;
+
+/**
+ * `rules`: checks run in order, where the first that matches decides the result, then an optional result for when none
+ * match and a step every path ends in.
+ */
+export const rulesConfig = z.object({
+    /** What runs the checks, shown above them, such as `issueCredential()` or "Which banner shows". */
+    subject: label.optional(),
+    rules: z
+        .array(
+            z.object({
+                when: label,
+                /** The condition as code, shown under `when`. */
+                code: z.string().min(1).max(400).optional(),
+                result: label,
+                tone: outcomeTone.default('neutral'),
+                change: change.optional()
+            })
+        )
+        .min(1)
+        .max(RULES),
+    otherwise: z.object({ result: label, tone: outcomeTone.default('neutral'), change: change.optional() }).optional(),
+    always: z.object({ result: label, tone: outcomeTone.default('neutral') }).optional()
+});
+export type RulesConfig = z.output<typeof rulesConfig>;
+
+const PIPELINE_STEPS = 16;
+
+/** `pipeline`: a straight chain of steps, top to bottom, with what the data looks like after each one. */
+export const pipelineConfig = z.object({
+    /** The data that goes into the first step. */
+    input: label.optional(),
+    steps: z
+        .array(
+            z.object({
+                label,
+                /** Draw `label` in code type: a function call or command rather than words. */
+                code: z.boolean().default(false),
+                does: label.optional(),
+                /** The data after this step, such as `Map<id, Dashboard>`. */
+                out: label.optional(),
+                /** A trap at this step, such as "A missing id gives undefined". */
+                warn: label.optional(),
+                change: change.optional()
+            })
+        )
+        .min(2)
+        .max(PIPELINE_STEPS)
+});
+export type PipelineConfig = z.output<typeof pipelineConfig>;
+
+const HUB_SIDE = 12;
+const hubNeighbour = z.object({ label, note: label.optional(), code: z.boolean().default(false), change: change.optional() });
+
+/** `hub`: one thing at the centre, with what uses it on one side and what it uses on the other. */
+export const hubConfig = z
+    .object({
+        center: z.object({ label, detail: label.optional(), code: z.boolean().default(false) }),
+        usedBy: z.array(hubNeighbour).max(HUB_SIDE).default([]),
+        uses: z.array(hubNeighbour).max(HUB_SIDE).default([]),
+        /** The headings over each side, "Used by" and "Uses" unless given. */
+        usedByLabel: label.optional(),
+        usesLabel: label.optional()
+    })
+    .superRefine((config, ctx) => {
+        if (config.usedBy.length === 0 && config.uses.length === 0) {
+            ctx.addIssue({ code: 'custom', path: ['uses'], message: 'give at least one neighbour in `usedBy` or `uses`' });
+        }
+    });
+export type HubConfig = z.output<typeof hubConfig>;
+
+const JOURNEY_STEPS = 10;
+
+/** What one journey step's screen shows: a heading, a few lines, a dialog, a toast, and its buttons. */
+const journeyScreen = z.object({
+    heading: label.optional(),
+    lines: z.array(label).max(4).default([]),
+    dialog: z.object({ title: label, lines: z.array(label).max(5).default([]) }).optional(),
+    toast: label.optional(),
+    buttons: z.array(label).max(4).default([]),
+    /** The button the person presses on this screen, outlined. It must be one of `buttons`. */
+    press: label.optional()
+});
+
+/**
+ * `journey`: what a person sees and clicks, screen by screen. A step moves on to `next`, or splits by the button
+ * pressed in `choices`. A journey only moves forward: no step leads back to itself or an earlier step.
+ */
+export const journeyConfig = z
+    .object({
+        steps: z
+            .array(
+                z.object({
+                    id: recordId,
+                    title: label,
+                    screen: journeyScreen,
+                    next: recordId.optional(),
+                    choices: z
+                        .array(z.object({ press: label, to: recordId }))
+                        .max(3)
+                        .optional()
+                })
+            )
+            .min(2)
+            .max(JOURNEY_STEPS)
+    })
+    .superRefine((config, ctx) => {
+        checkUnique(
+            config.steps.map((step) => step.id),
+            'steps',
+            ctx
+        );
+        const ids = new Set(config.steps.map((step) => step.id));
+        const targets = new Map<string, string[]>();
+        config.steps.forEach((step, index) => {
+            if (step.next !== undefined && step.choices !== undefined) {
+                ctx.addIssue({ code: 'custom', path: ['steps', index, 'next'], message: 'give `next` or `choices`, not both' });
+            }
+            const press = step.screen.press;
+            if (press !== undefined && !step.screen.buttons.includes(press)) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['steps', index, 'screen', 'press'],
+                    message: `"${press}" is not one of this screen's buttons`
+                });
+            }
+            const to = [
+                ...(step.next === undefined ? [] : [{ id: step.next, path: ['steps', index, 'next'] }]),
+                ...(step.choices ?? []).map((choice, at) => ({ id: choice.to, path: ['steps', index, 'choices', at, 'to'] }))
+            ];
+            for (const target of to) {
+                if (!ids.has(target.id)) {
+                    ctx.addIssue({ code: 'custom', path: target.path, message: `step "${target.id}" is not defined` });
+                }
+            }
+            targets.set(
+                step.id,
+                to.map((target) => target.id)
+            );
+        });
+        // Whether `from` reaches `goal`: a step that leads back to an earlier step closes a loop.
+        const reaches = (from: string, goal: string, seen: Set<string>): boolean => {
+            if (from === goal) return true;
+            if (seen.has(from)) return false;
+            seen.add(from);
+            return (targets.get(from) ?? []).some((next) => reaches(next, goal, seen));
+        };
+        config.steps.forEach((step, index) => {
+            if ((targets.get(step.id) ?? []).some((next) => reaches(next, step.id, new Set()))) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['steps', index],
+                    message: `step "${step.id}" leads back to itself; a journey only moves forward`
+                });
+            }
+        });
+    });
+export type JourneyConfig = z.output<typeof journeyConfig>;
+
 /** Diagram types a `compare` side can hold inline. */
 export const diagramTypes = ['flow', 'sequence', 'architecture', 'state'] as const;
 export type DiagramType = (typeof diagramTypes)[number];
@@ -1040,6 +1202,10 @@ export const blockConfigSchemas = {
     table: tableConfig,
     stats: statsConfig,
     flow: flowConfig,
+    rules: rulesConfig,
+    pipeline: pipelineConfig,
+    hub: hubConfig,
+    journey: journeyConfig,
     sequence: sequenceConfig,
     architecture: architectureConfig,
     state: stateConfig,
@@ -1105,6 +1271,10 @@ export const block = z.discriminatedUnion('type', [
     blockEnvelope.extend({ type: z.literal('table'), config: tableConfig }),
     blockEnvelope.extend({ type: z.literal('stats'), config: statsConfig }),
     blockEnvelope.extend({ type: z.literal('flow'), config: flowConfig }),
+    blockEnvelope.extend({ type: z.literal('rules'), config: rulesConfig }),
+    blockEnvelope.extend({ type: z.literal('pipeline'), config: pipelineConfig }),
+    blockEnvelope.extend({ type: z.literal('hub'), config: hubConfig }),
+    blockEnvelope.extend({ type: z.literal('journey'), config: journeyConfig }),
     blockEnvelope.extend({ type: z.literal('sequence'), config: sequenceConfig }),
     blockEnvelope.extend({ type: z.literal('architecture'), config: architectureConfig }),
     blockEnvelope.extend({ type: z.literal('state'), config: stateConfig }),

@@ -31,8 +31,12 @@ import {
     SequenceBlock,
     StateBlock
 } from './diagrams';
+import { HubBlock } from './hub';
 import { ImpactMapBlock } from './impact';
+import { JourneyBlock } from './journey';
+import { PipelineBlock } from './pipeline';
 import { HtmlBlock, IntuitionBlock, StepThroughBlock, YourTakeBlock } from './review';
+import { RulesBlock } from './rules';
 
 /**
  * Where a block sits: the write-up and a review's slides own interactive blocks; question context, replies and history
@@ -60,6 +64,10 @@ export const renderers: { [T in BlockType]: Renderer<T> } = {
     table: TableBlock,
     stats: StatsBlock,
     flow: FlowBlock,
+    rules: RulesBlock,
+    pipeline: PipelineBlock,
+    hub: HubBlock,
+    journey: JourneyBlock,
     sequence: SequenceBlock,
     architecture: ArchitectureBlock,
     state: StateBlock,
@@ -128,6 +136,10 @@ const NOUNS: Partial<Record<string, string>> = {
     riskMatrix: 'matrix',
     optionMatrix: 'matrix',
     flow: 'diagram',
+    rules: 'list of rules',
+    pipeline: 'pipeline',
+    hub: 'diagram',
+    journey: 'journey',
     sequence: 'diagram',
     architecture: 'diagram',
     state: 'diagram',

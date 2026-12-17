@@ -3342,6 +3342,11 @@ button.rail-strip-item {
     color: var(--ink-2);
 }
 
+/* Rules block: its styles live here. */
+.rules-block {
+    display: grid;
+}
+
 .checklist {
     display: flex;
     flex-direction: column;
@@ -3415,6 +3420,11 @@ button.rail-strip-item {
     text-transform: inherit;
 }
 
+/* Pipeline block: its styles live here. */
+.pipeline-block {
+    display: grid;
+}
+
 .stats {
     display: grid;
     gap: 1px;
@@ -3449,6 +3459,11 @@ button.rail-strip-item {
 .stat-label {
     font-size: var(--text-sm);
     color: var(--ink-2);
+}
+
+/* Hub block: its styles live here. */
+.hub-block {
+    display: grid;
 }
 
 .timeline {
@@ -3515,6 +3530,11 @@ button.rail-strip-item {
 }
 
 /* The fileTree block: a tree from the folder the files share, one line per file, folders foldable and counted. */
+/* Journey block: its styles live here. */
+.journey-block {
+    display: grid;
+}
+
 .file-tree {
     display: flex;
     flex-direction: column;

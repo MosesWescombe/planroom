@@ -19,6 +19,18 @@ const broken: Record<BlockType, { config: Record<string, unknown>; path: string 
         },
         path: 'edges[1].to'
     },
+    rules: { config: { rules: [{ when: 'Always', result: 'Pass', tone: 'great' }] }, path: 'rules[0].tone' },
+    pipeline: { config: { steps: [{ label: 'Only one' }] }, path: 'steps' },
+    hub: { config: { center: { label: 'limiter.ts' } }, path: 'uses' },
+    journey: {
+        config: {
+            steps: [
+                { id: 'a', title: 'A', screen: {}, next: 'b' },
+                { id: 'b', title: 'B', screen: {}, next: 'ghost' }
+            ]
+        },
+        path: 'steps[1].next'
+    },
     sequence: { config: { actors: ['A', 'B'], messages: [{ from: 5, to: 1, text: 'hi' }] }, path: 'messages[0].from' },
     architecture: {
         config: { groups: [{ label: 'G', nodes: ['a', 'ghost'] }], nodes: [{ id: 'a', label: 'A' }], links: [] },
@@ -114,8 +126,8 @@ const broken: Record<BlockType, { config: Record<string, unknown>; path: string 
 };
 
 describe('block catalog', () => {
-    it('has the handoff catalog of 18 types, text, the schema, c4, mindmap, gantt and sankey diagrams, and the review blocks', () => {
-        expect(blockTypes).toHaveLength(30);
+    it('has the handoff catalog of 18 types, text, the schema, c4, mindmap, gantt and sankey diagrams, rules, pipeline, hub and journey, and the review blocks', () => {
+        expect(blockTypes).toHaveLength(34);
         expect(Object.keys(blockCatalog).sort()).toEqual([...blockTypes].sort());
     });
 
