@@ -58,6 +58,8 @@
     --radius-pill: 999px;
     /* Elevations, lowest first, in the theme's shadow colour. --shadow-up lifts a bar pinned to the bottom of a pane. */
     --shadow-sm: 0 1px 2px var(--shadow);
+    /* Lifts a card off the ground: question cards, the document, findings and the understanding card. */
+    --shadow-card: 0 1px 2px var(--shadow-soft), 0 2px 6px var(--shadow-soft);
     --shadow-md: 0 4px 12px var(--shadow);
     --shadow-lg: 0 8px 24px var(--shadow);
     --shadow-up: 0 -8px 24px var(--shadow);
@@ -679,7 +681,7 @@ input[type="checkbox"] {
     min-width: 0;
     height: var(--tabs);
     padding: 0 var(--space-4) 0 var(--space-2);
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--divider);
     background: var(--surface);
 }
 
@@ -1035,9 +1037,11 @@ input[type="checkbox"] {
     display: flex;
     flex-direction: column;
     min-height: 0;
-    border-right: 1px solid var(--line);
+    border-right: 1px solid var(--divider);
     overflow-y: auto;
-    background: var(--paper);
+    background: var(--rail);
+    /* A hover or current row on the rail lifts to its own tone, since the page's raised tone is close to the rail's. */
+    --raised: var(--rail-raised);
 }
 
 /* On a wide screen the rail's head and splitter stay put while its contents scroll. */
@@ -1067,7 +1071,7 @@ input[type="checkbox"] {
     flex-shrink: 0;
     height: var(--tabs);
     padding: 0 var(--space-2_5) 0 var(--space-5);
-    border-bottom: 1px solid var(--line);
+    border-bottom: 1px solid var(--divider);
 }
 
 .rail-wrap.is-collapsed {
@@ -1221,7 +1225,7 @@ input[type="checkbox"] {
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
-    border-left: 1px solid var(--line);
+    border-left: 1px solid var(--divider);
     background: var(--surface);
     min-height: 0;
 }
@@ -2252,6 +2256,7 @@ button.rail-strip-item {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
 }
 
 .understanding-text {
@@ -2310,6 +2315,7 @@ button.rail-strip-item {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-card);
     scroll-margin-top: var(--space-4);
 }
 
@@ -5657,6 +5663,7 @@ button.rail-strip-item {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius-xl);
+    box-shadow: var(--shadow-card);
 }
 
 .doc-head {
@@ -7540,6 +7547,7 @@ button.nav-item {
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);
     background: var(--surface);
+    box-shadow: var(--shadow-card);
     scroll-margin-top: var(--space-4);
 }
 
@@ -9374,7 +9382,7 @@ button.nav-item {
     flex-shrink: 0;
     padding: var(--space-3) var(--space-4);
     border-top: 1px solid var(--line);
-    background: var(--paper);
+    background: var(--rail);
 }
 
 .quiz-button {

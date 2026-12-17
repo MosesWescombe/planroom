@@ -167,6 +167,18 @@ danger colours, keeping the agent's colours for the agent's activity.
 - **WHEN** a proposal's validation fails while the agent is editing a section
 - **THEN** the failed check shows in the danger colour, and the agent's edit marker keeps the agent's colour
 
+### Requirement: Layered surfaces
+
+The page SHALL give each layer its own tone so its parts stand apart: the ground, the navigator, the top row and side
+panel, and the cards. In the light theme the cards SHALL be white with a soft shadow on a grey ground, the navigator
+SHALL be a step darker than the ground, and a firmer border SHALL divide the panes. The navigator's hover and current
+rows SHALL keep a tone of their own against it.
+
+#### Scenario: Question cards on the light theme
+
+- **WHEN** the user opens the questions in the light theme
+- **THEN** each question card shows as a white card with a shadow on a grey ground, beside a darker navigator
+
 ### Requirement: Narrow layout
 
 Below 960 CSS pixels wide the page SHALL switch to a single column with the navigator and the side panel as drawers,

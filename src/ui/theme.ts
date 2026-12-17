@@ -2,11 +2,17 @@ import { useEffect, useState } from 'react';
 import { readSetting, writeSetting } from './local';
 
 /**
- * The page's design tokens, one set per theme. Light is the handoff's palette; dark
- * is designed to the same roles. Every token becomes a CSS custom property on the
+ * The page's design tokens, one set per theme. Dark is designed to the same roles
+ * as light. Every token becomes a CSS custom property on the
  * root (`accentSoft` -> `--accent-soft`), and `TEXT_PAIRS` lists every text colour on
  * every background it is used on, for the WCAG AA contrast test. `NON_TEXT_PAIRS` does
  * the same for borders, rings and chart marks, which need 3:1.
+ *
+ * Light is Graphite layers: each layer has its own tone, so the ground (`paper`), the
+ * navigator (`rail`), the panes and the white cards stand apart, with `divider` between
+ * panes and a soft `shadowSoft` lift on cards. `railRaised` is the rail's own raised
+ * tone, for its hover and current rows. In dark, `rail`, `railRaised` and `divider`
+ * match `paper`, `raised` and `line`.
  *
  * The agent tokens mark the agent's activity only. Errors, failed checks and blockers
  * use the danger tokens; `dangerInk` is text on a `danger` fill. Chart series differ
@@ -14,21 +20,24 @@ import { readSetting, writeSetting } from './local';
  */
 export const themes = {
     light: {
-        paper: '#F6F4EE',
-        surface: '#FFFEFB',
-        sunken: '#EFECE4',
-        raised: '#E9E5DB',
-        line: '#E2DDD2',
-        lineStrong: '#CFC8BA',
-        fieldBorder: '#8A8376',
-        ink: '#1D1C1A',
-        ink2: '#4A4740',
-        muted: '#68645B',
-        accent: '#2B5A8C',
-        accentSoft: '#E6EDF5',
-        accentWash: '#F2F6FA',
-        accentText: '#1F4670',
-        onAccent: '#FFFEFB',
+        paper: '#F0F0F2',
+        surface: '#FFFFFF',
+        sunken: '#F6F6F7',
+        raised: '#E6E6E8',
+        rail: '#E7E7E9',
+        railRaised: '#FFFFFF',
+        line: '#DBDBDE',
+        lineStrong: '#BABABF',
+        divider: '#CFCFD3',
+        fieldBorder: '#7E7E8B',
+        ink: '#18181B',
+        ink2: '#3F3F46',
+        muted: '#5E5E64',
+        accent: '#184EAA',
+        accentSoft: '#E1EAFA',
+        accentWash: '#F0F4FC',
+        accentText: '#133D86',
+        onAccent: '#FFFFFF',
         agent: '#A5561A',
         agentDot: '#C77B3A',
         agentSoft: '#F8EBDD',
@@ -46,7 +55,8 @@ export const themes = {
         commentFocusLine: '#8A6510',
         selection: '#CFE0F3',
         closed: '#8A857B',
-        shadow: 'rgba(29, 28, 26, 0.08)',
+        shadow: 'rgba(20, 20, 26, 0.10)',
+        shadowSoft: 'rgba(20, 20, 26, 0.06)',
         scrim: 'rgba(29, 28, 26, 0.45)',
         series1: '#2B5A8C',
         series2: '#2F7F73',
@@ -72,8 +82,11 @@ export const themes = {
         surface: '#1E1D1A',
         sunken: '#282622',
         raised: '#302E29',
+        rail: '#161513',
+        railRaised: '#302E29',
         line: '#37342F',
         lineStrong: '#4C4942',
+        divider: '#37342F',
         fieldBorder: '#7A766D',
         ink: '#EEEAE2',
         ink2: '#CBC5B9',
@@ -101,6 +114,7 @@ export const themes = {
         selection: '#27466B',
         closed: '#8E897F',
         shadow: 'rgba(0, 0, 0, 0.35)',
+        shadowSoft: 'rgba(0, 0, 0, 0.25)',
         scrim: 'rgba(0, 0, 0, 0.6)',
         series1: '#7EA8D8',
         series2: '#5FBFB0',
@@ -153,6 +167,16 @@ export const TEXT_PAIRS: readonly (readonly [Token, Token])[] = [
     ['muted', 'surface'],
     ['muted', 'sunken'],
     ['muted', 'raised'],
+    ['ink', 'rail'],
+    ['ink2', 'rail'],
+    ['muted', 'rail'],
+    ['accent', 'rail'],
+    ['accentText', 'rail'],
+    ['success', 'rail'],
+    ['danger', 'rail'],
+    ['ink', 'railRaised'],
+    ['ink2', 'railRaised'],
+    ['accentText', 'railRaised'],
     ['accent', 'paper'],
     ['accent', 'surface'],
     ['accentText', 'accentSoft'],
@@ -200,6 +224,8 @@ export const NON_TEXT_PAIRS: readonly (readonly [Token, Token])[] = [
     ['fieldBorder', 'surface'],
     ['fieldBorder', 'paper'],
     ['fieldBorder', 'sunken'],
+    ['fieldBorder', 'rail'],
+    ['accent', 'rail'],
     ['accent', 'surface'],
     ['accent', 'paper'],
     ['accent', 'sunken'],
