@@ -77,9 +77,13 @@ export const blockCatalog: Record<BlockType, CatalogEntry> = {
         title: 'Flow',
         use: 'Request paths, pipelines, decision branches. You give nodes and edges; the page lays them out.',
         notes: [
-            'direction: LR | RL | TB | BT',
-            'A node with `emphasis: "new"` or `"changed"` is painted in the accent style: use it for the part the decision hinges on.',
-            '`shape: "decision"` draws a diamond. An edge with `style: "dashed"` is a fallback path; label it.'
+            'direction: LR | RL | TB | BT. A long straight LR or RL chain wraps onto more rows to fit the page.',
+            '`shape`: box (default) | decision (a check, marked "?") | start | end (pills) | store (a database).',
+            '`tone` on an outcome: neutral (default) | ok | error | warning. Error and warning nodes also carry the word.',
+            '`detail`: a short muted second line, such as a file and line. `code: true` sets the label in the mono font.',
+            'A node with `emphasis: "new"` is painted in the accent style, `"changed"` gets an accent outline; both carry the word. Use it for the part the decision hinges on.',
+            '`path`: node ids to trace, each joined to the next by an edge from it. The path draws in the accent and the rest fades.',
+            'An edge with `style: "dashed"` is a fallback path; label it.'
         ],
         example: {
             direction: 'LR',

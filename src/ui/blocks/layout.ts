@@ -8,8 +8,13 @@ import type { BlockConfigs, MindmapBranch } from '../../shared/blocks';
  */
 
 export type NodeTone = 'plain' | 'new' | 'changed' | 'removed' | 'fallback' | 'external';
-/** `table` is a schema table with its column rows; `person`, `database` and `queue` are C4 element shapes. */
-export type NodeShape = 'box' | 'decision' | 'pill' | 'table' | 'person' | 'database' | 'queue';
+/**
+ * `table` is a schema table with its column rows; `person`, `database` and `queue` are C4 element shapes, the database
+ * also a flow's store. `start` and `end` are a flow's pills: a start is filled, an end has a heavier outline.
+ */
+export type NodeShape = 'box' | 'decision' | 'pill' | 'start' | 'end' | 'table' | 'person' | 'database' | 'queue';
+/** How a flow outcome went, drawn in the success, danger or warning colours. */
+export type NodeOutcome = 'ok' | 'error' | 'warning';
 
 /** A schema table's column as its node draws it. */
 export interface TableRow {
@@ -37,6 +42,14 @@ export interface LaidNode {
     detail?: string[];
     /** A schema table's columns, drawn as rows under its name. */
     rows?: TableRow[];
+    /** How an outcome went, for a flow node with a tone. */
+    outcome?: NodeOutcome;
+    /** Words under the label that say what colour alone would, such as "New" or "Error". */
+    tags?: string[];
+    /** The label is code, drawn in the mono font. */
+    code?: boolean;
+    /** On a flow's traced path. */
+    traced?: boolean;
 }
 
 export interface LaidEdge {
@@ -50,6 +63,8 @@ export interface LaidEdge {
     tone: 'plain' | 'fallback' | 'new' | 'removed';
     /** Schema relations mark how many sit at each end. */
     ends?: { start: EndMark; end: EndMark };
+    /** On a flow's traced path. */
+    traced?: boolean;
 }
 
 export interface LaidGroup {
@@ -66,6 +81,8 @@ export interface Layout {
     nodes: LaidNode[];
     edges: LaidEdge[];
     groups: LaidGroup[];
+    /** A flow's traced path, in order, for describing it. */
+    path?: string[];
 }
 
 export interface GraphInput {
@@ -78,6 +95,8 @@ export interface GraphInput {
         strong?: boolean;
         detail?: string[];
         rows?: TableRow[];
+        outcome?: NodeOutcome;
+        code?: boolean;
     }[];
     edges: {
         from: string;
@@ -91,6 +110,8 @@ export interface GraphInput {
         toRow?: number;
     }[];
     groups?: { label: string; nodes: string[] }[];
+    /** A flow's traced path: node ids, each joined to the next by an edge. */
+    path?: string[];
 }
 
 /** Approximate advance width of a 12-13px sans character; labels are measured, not rendered. */
@@ -98,8 +119,13 @@ const CHAR_WIDTH = 7;
 /** The same for the 11px detail text, and for 11px monospace. */
 const SMALL_CHAR_WIDTH = 6.2;
 const MONO_CHAR_WIDTH = 6.7;
+/** The same for a 13px monospace label. */
+const CODE_CHAR_WIDTH = 7.9;
 const LINE_HEIGHT = 16;
 const DETAIL_HEIGHT = 14;
+/** The tag line under a label, and the room a decision's "?" mark takes at its left. */
+const TAG_HEIGHT = 14;
+const DECISION_MARK = 30;
 const MAX_LINE = 24;
 /** A sequence message wraps at about this many characters, so a long one makes its row taller, not every column wider. */
 const MESSAGE_LINE = 28;
@@ -172,25 +198,35 @@ function rowWidth(row: TableRow, nameAt: number): number {
     return nameAt + row.name.length * CHAR_WIDTH + (row.type ? 14 + row.type.length * MONO_CHAR_WIDTH : 0) + 10;
 }
 
+/** Whether a shape draws as a pill: a state, or a flow's start or end. */
+export const isPill = (shape: NodeShape) => shape === 'pill' || shape === 'start' || shape === 'end';
+
+/** The height of a node's text block: its label lines, then its detail lines and tag line, each set off by 4px. */
+export function textHeight(node: Pick<LaidNode, 'lines' | 'detail' | 'tags'>): number {
+    const detail = node.detail?.length ?? 0;
+    const tags = node.tags?.length ? 1 : 0;
+    return node.lines.length * LINE_HEIGHT + detail * DETAIL_HEIGHT + (detail ? 4 : 0) + tags * TAG_HEIGHT + (tags ? 4 : 0);
+}
+
 /**
- * The box a node needs: its label lines, then any detail lines or table rows. Pills have a wider minimum, diamonds
- * need room around the text, and a C4 person or database needs room for its head or lid.
+ * The box a node needs: its label lines, then any detail lines, tag line or table rows. Pills have a wider minimum, a
+ * decision needs room for its "?" mark, and a C4 person or database needs room for its head or lid.
  */
-function sizeOf(
-    lines: string[],
-    shape: NodeShape,
-    detail: string[] = [],
-    rows: TableRow[] = []
-): { width: number; height: number } {
+function sizeOf(node: Pick<LaidNode, 'lines' | 'shape' | 'detail' | 'tags' | 'rows' | 'code'>): {
+    width: number;
+    height: number;
+} {
+    const { lines, shape, detail = [], rows = [] } = node;
     const longest = Math.max(...lines.map((line) => line.length));
     if (shape === 'table') {
         const width = Math.max(120, longest * CHAR_WIDTH + 28, ...rows.map((row) => rowWidth(row, rowNameAt(rows))));
         return { width, height: TABLE.head + rows.length * TABLE.row + TABLE.foot };
     }
-    const detailWidth = Math.max(0, ...detail.map((line) => line.length * SMALL_CHAR_WIDTH + 28));
-    const width = Math.max(shape === 'pill' ? 96 : 84, longest * CHAR_WIDTH + 32, detailWidth);
-    const height = 24 + lines.length * LINE_HEIGHT + detail.length * DETAIL_HEIGHT + (detail.length ? 4 : 0);
-    if (shape === 'decision') return { width: width + 28, height: height + 22 };
+    const small = [...detail, (node.tags ?? []).join(' · ')];
+    const smallWidth = Math.max(0, ...small.map((line) => line.length * SMALL_CHAR_WIDTH + 28));
+    const width = Math.max(isPill(shape) ? 96 : 84, longest * (node.code ? CODE_CHAR_WIDTH : CHAR_WIDTH) + 32, smallWidth);
+    const height = 24 + textHeight(node);
+    if (shape === 'decision') return { width: width + DECISION_MARK, height };
     if (shape === 'person') return { width: Math.max(width, 120), height: height + C4_SHAPE.head };
     if (shape === 'database') return { width, height: height + C4_SHAPE.lid * 2 };
     if (shape === 'queue') return { width: width + C4_SHAPE.lid * 2, height };
@@ -217,25 +253,67 @@ function attachToRow(node: LaidNode, row: number, toward: { x: number; y: number
  */
 const inDagre = (id: string) => `n:${id}`;
 
+type NodeMeta = Omit<LaidNode, 'id' | 'x' | 'y' | 'width' | 'height'>;
+
+/** The tag words a node carries: its emphasis, then a bad outcome, so neither relies on colour alone. */
+const TONE_TAGS: Partial<Record<NodeTone, string>> = { new: 'New', changed: 'Changed' };
+const OUTCOME_TAGS: Partial<Record<NodeOutcome, string>> = { error: 'Error', warning: 'Warning' };
+
+/** A traced path's nodes, and its steps as `[from, to]` keys, for marking what it passes through. */
+interface Trace {
+    nodes: ReadonlySet<string>;
+    steps: ReadonlySet<string>;
+}
+
+/** The nodes and steps of a graph's traced path; both empty when it has none. */
+function traceOf(input: Pick<GraphInput, 'path'>): Trace {
+    const path = input.path ?? [];
+    return { nodes: new Set(path), steps: new Set(path.slice(1).map((id, index) => JSON.stringify([path[index], id]))) };
+}
+
+/** A node's look before it is placed: its wrapped label, shape, tone and the optional parts it draws. */
+function nodeMeta(node: GraphInput['nodes'][number], trace: Trace): NodeMeta {
+    const shape = node.shape ?? 'box';
+    const tone = node.tone ?? 'plain';
+    // A table's name is one line: its rows set the width anyway. Its rows show what changed, so it takes no tags.
+    const lines = shape === 'table' ? [node.label] : wrapLabel(node.label);
+    const tags =
+        shape === 'table' ? [] : [TONE_TAGS[tone], node.outcome && OUTCOME_TAGS[node.outcome]].filter((tag) => tag !== undefined);
+    return {
+        lines,
+        shape,
+        tone,
+        ...(node.strong ? { strong: true } : {}),
+        ...(node.detail?.length ? { detail: node.detail } : {}),
+        ...(node.rows ? { rows: node.rows } : {}),
+        ...(node.outcome ? { outcome: node.outcome } : {}),
+        ...(tags.length ? { tags } : {}),
+        ...(node.code ? { code: true } : {}),
+        ...(trace.nodes.has(node.id) ? { traced: true } : {})
+    };
+}
+
+/** An edge's look, wherever it is placed: dashes, tone, end marks and whether it is traced. */
+function edgeMeta(edge: GraphInput['edges'][number], trace: Trace): Pick<LaidEdge, 'dashed' | 'tone' | 'ends' | 'traced'> {
+    return {
+        dashed: Boolean(edge.dashed),
+        tone: edge.tone ?? (edge.dashed ? 'fallback' : 'plain'),
+        ...(edge.ends ? { ends: edge.ends } : {}),
+        ...(trace.steps.has(JSON.stringify([edge.from, edge.to])) ? { traced: true } : {})
+    };
+}
+
 /** Place a graph's nodes, edges and groups with dagre, shifted so the drawing starts at a small margin. */
 export function layoutGraph(input: GraphInput): Layout {
     const graph = new dagre.graphlib.Graph({ compound: true, multigraph: true });
     graph.setGraph({ rankdir: input.direction, nodesep: 28, ranksep: 48, edgesep: 12, marginx: 12, marginy: 12 });
     graph.setDefaultEdgeLabel(() => ({}));
-    const meta = new Map<string, Omit<LaidNode, 'id' | 'x' | 'y' | 'width' | 'height'>>();
+    const trace = traceOf(input);
+    const meta = new Map<string, NodeMeta>();
     for (const node of input.nodes) {
-        const shape = node.shape ?? 'box';
-        // A table's name is one line: its rows set the width anyway.
-        const lines = shape === 'table' ? [node.label] : wrapLabel(node.label);
-        meta.set(node.id, {
-            lines,
-            shape,
-            tone: node.tone ?? 'plain',
-            ...(node.strong ? { strong: true } : {}),
-            ...(node.detail?.length ? { detail: node.detail } : {}),
-            ...(node.rows ? { rows: node.rows } : {})
-        });
-        graph.setNode(inDagre(node.id), sizeOf(lines, shape, node.detail, node.rows));
+        const info = nodeMeta(node, trace);
+        meta.set(node.id, info);
+        graph.setNode(inDagre(node.id), sizeOf(info));
     }
     input.groups?.forEach((group, index) => {
         const id = `__group${index}`;
@@ -276,9 +354,7 @@ export function layoutGraph(input: GraphInput): Layout {
             points,
             ...(edge.label ? { label: edge.label } : {}),
             ...(edge.label && placed.x !== undefined && placed.y !== undefined ? { labelAt: { x: placed.x, y: placed.y } } : {}),
-            dashed: Boolean(edge.dashed),
-            tone: edge.tone ?? (edge.dashed ? 'fallback' : 'plain'),
-            ...(edge.ends ? { ends: edge.ends } : {})
+            ...edgeMeta(edge, trace)
         });
     });
     const groups: LaidGroup[] = (input.groups ?? []).flatMap((group, index) => {
@@ -296,6 +372,11 @@ export function layoutGraph(input: GraphInput): Layout {
         ];
     });
 
+    return framed(nodes, edges, groups, input.path);
+}
+
+/** Shift a drawing so it starts at a small margin, and measure it, edge labels and groups included. */
+function framed(nodes: LaidNode[], edges: LaidEdge[], groups: LaidGroup[], path?: string[]): Layout {
     const box = { minX: Infinity, minY: Infinity, maxX: -Infinity, maxY: -Infinity };
     const extend = (x: number, y: number) => {
         box.minX = Math.min(box.minX, x);
@@ -330,7 +411,8 @@ export function layoutGraph(input: GraphInput): Layout {
             points: edge.points.map((point) => ({ x: point.x + dx, y: point.y + dy })),
             ...(edge.labelAt ? { labelAt: { x: edge.labelAt.x + dx, y: edge.labelAt.y + dy } } : {})
         })),
-        groups: groups.map((group) => ({ ...group, x: group.x + dx, y: group.y + dy }))
+        groups: groups.map((group) => ({ ...group, x: group.x + dx, y: group.y + dy })),
+        ...(path?.length ? { path } : {})
     };
 }
 
@@ -350,23 +432,172 @@ export function compareTones(
     return tones;
 }
 
-/** A `flow` config as layout input. `tones`, for a compare side, override each node's emphasis. */
+/** The shape each flow node shape draws as: a store is a database cylinder. */
+const FLOW_SHAPES = { box: 'box', decision: 'decision', start: 'start', end: 'end', store: 'database' } as const;
+
+/** A `flow` config as layout input, its traced path included. `tones`, for a compare side, override each node's emphasis. */
 export function flowGraph(config: BlockConfigs['flow'], tones?: Map<string, NodeTone>): GraphInput {
     return {
         direction: config.direction,
         nodes: config.nodes.map((node) => ({
             id: node.id,
             label: node.label,
-            shape: node.shape === 'decision' ? 'decision' : 'box',
-            tone: tones?.get(node.id) ?? node.emphasis ?? 'plain'
+            shape: FLOW_SHAPES[node.shape],
+            tone: tones?.get(node.id) ?? node.emphasis ?? 'plain',
+            ...(node.tone && node.tone !== 'neutral' ? { outcome: node.tone } : {}),
+            ...(node.detail ? { detail: wrapLabel(node.detail, 32, 2) } : {}),
+            ...(node.code ? { code: true } : {})
         })),
         edges: config.edges.map((edge) => ({
             from: edge.from,
             to: edge.to,
             ...(edge.label ? { label: edge.label } : {}),
             dashed: edge.style === 'dashed'
-        }))
+        })),
+        ...(config.path ? { path: config.path } : {})
     };
+}
+
+/**
+ * The node ids of a graph that is one straight chain, in order: every node has at most one edge in and one out, and
+ * following them from the only node with none in visits every node once. Undefined for anything else.
+ */
+export function chainOrder(input: Pick<GraphInput, 'nodes' | 'edges'>): string[] | undefined {
+    if (input.nodes.length < 2 || input.edges.length !== input.nodes.length - 1) return undefined;
+    const next = new Map<string, string>();
+    const entered = new Set<string>();
+    for (const edge of input.edges) {
+        if (edge.from === edge.to || next.has(edge.from) || entered.has(edge.to)) return undefined;
+        next.set(edge.from, edge.to);
+        entered.add(edge.to);
+    }
+    const heads = input.nodes.filter((node) => !entered.has(node.id));
+    if (heads.length !== 1) return undefined;
+    const order = [heads[0]!.id];
+    for (let id = next.get(order[0]!); id !== undefined; id = next.get(id)) order.push(id);
+    return order.length === input.nodes.length ? order : undefined;
+}
+
+/** Room around a wrapped chain's rows, between its nodes, and between its rows for the edge that turns the corner. */
+const CHAIN = { margin: 4, gap: 48, rowGap: 56 };
+
+/** How wide an edge label is drawn, as dagre is told it. */
+const labelWidth = (label: string) => label.length * 6.4 + 8;
+
+/** Split item widths, kept in order with `gaps[i]` between items i and i + 1, into rows no wider than `room`. */
+function packRows(widths: readonly number[], gaps: readonly number[], room: number): number[][] {
+    const rows: number[][] = [];
+    let row: number[] = [];
+    let used = 0;
+    widths.forEach((width, index) => {
+        const gap = row.length ? gaps[index - 1]! : 0;
+        if (row.length && used + gap + width > room) {
+            rows.push(row);
+            row = [];
+            used = 0;
+        }
+        used += (row.length ? gap : 0) + width;
+        row.push(index);
+    });
+    rows.push(row);
+    return rows;
+}
+
+/**
+ * Lay a straight left-to-right or right-to-left chain out in rows no wider than `room`, read in its direction, so a
+ * long chain wraps instead of scrolling. The rows are balanced: as few as fit, then as even as they go. The edge from
+ * one row's last node runs down into the gap, across, and down into the next row's first node. Undefined when the
+ * graph is not such a chain.
+ */
+export function wrapChain(input: GraphInput, room: number): Layout | undefined {
+    if (input.direction !== 'LR' && input.direction !== 'RL') return undefined;
+    const order = chainOrder(input);
+    if (!order) return undefined;
+    const byId = new Map(input.nodes.map((node) => [node.id, node]));
+    const trace = traceOf(input);
+    const metas = order.map((id) => nodeMeta(byId.get(id)!, trace));
+    const sizes = metas.map(sizeOf);
+    const edgeAfter = new Map(input.edges.map((edge, index) => [edge.from, { edge, index }]));
+    const gaps = order.slice(0, -1).map((id) => Math.max(CHAIN.gap, labelWidth(edgeAfter.get(id)?.edge.label ?? '') + 24));
+    const widths = sizes.map((size) => size.width);
+    const inner = room - 2 * CHAIN.margin;
+    const count = packRows(widths, gaps, inner).length;
+    // The narrowest row width that still packs into as many rows: the rows come out as even as they can.
+    let low = Math.max(...widths);
+    let high = Math.max(low, inner);
+    while (high - low > 1) {
+        const middle = Math.floor((low + high) / 2);
+        if (packRows(widths, gaps, middle).length <= count) high = middle;
+        else low = middle;
+    }
+    const rows = packRows(widths, gaps, packRows(widths, gaps, low).length <= count ? low : high);
+
+    const nodes: LaidNode[] = [];
+    let top = 0;
+    rows.forEach((row, rowIndex) => {
+        const height = Math.max(...row.map((index) => sizes[index]!.height));
+        let x = 0;
+        for (const index of row) {
+            if (index !== row[0]) x += gaps[index - 1]!;
+            const size = sizes[index]!;
+            nodes[index] = { id: order[index]!, x: x + size.width / 2, y: top + height / 2, ...size, ...metas[index]! };
+            x += size.width;
+        }
+        top += height + (rowIndex < rows.length - 1 ? CHAIN.rowGap : 0);
+    });
+    // Right to left reads each row from the right: mirror the drawing.
+    const span = Math.max(...nodes.map((node) => node.x + node.width / 2));
+    if (input.direction === 'RL') for (const node of nodes) node.x = span - node.x;
+    const rowOf = new Map(rows.flatMap((row, rowIndex) => row.map((index) => [order[index]!, rowIndex] as const)));
+
+    const placed = new Map(nodes.map((node) => [node.id, node]));
+    const edges: LaidEdge[] = input.edges.map((edge, index) => {
+        const from = placed.get(edge.from)!;
+        const to = placed.get(edge.to)!;
+        let points: { x: number; y: number }[];
+        if (rowOf.get(edge.from) === rowOf.get(edge.to)) {
+            const side = input.direction === 'LR' ? 1 : -1;
+            points = [
+                { x: from.x + (side * from.width) / 2, y: from.y },
+                { x: to.x - (side * to.width) / 2, y: to.y }
+            ];
+        } else {
+            const bottom = from.y + from.height / 2;
+            const nextTop = to.y - to.height / 2;
+            const rowBottom = Math.max(
+                ...nodes.filter((node) => rowOf.get(node.id) === rowOf.get(edge.from)).map((node) => node.y + node.height / 2)
+            );
+            const turn = (rowBottom + nextTop) / 2;
+            points = [
+                { x: from.x, y: bottom },
+                { x: from.x, y: turn },
+                { x: (from.x + to.x) / 2, y: turn },
+                { x: to.x, y: turn },
+                { x: to.x, y: nextTop }
+            ];
+        }
+        const middle =
+            points.length === 2 ? { x: (points[0]!.x + points[1]!.x) / 2, y: (points[0]!.y + points[1]!.y) / 2 } : points[2]!;
+        return {
+            id: `e${index}`,
+            from: edge.from,
+            to: edge.to,
+            points,
+            ...(edge.label ? { label: edge.label, labelAt: middle } : {}),
+            ...edgeMeta(edge, trace)
+        };
+    });
+    return framed(nodes, edges, [], input.path);
+}
+
+/**
+ * Lay out a flow with dagre, unless it is a straight left-to-right or right-to-left chain wider than `room`: that
+ * wraps onto rows that fit. Without a `room`, as when it is not measured yet, it never wraps.
+ */
+export function layoutFlow(input: GraphInput, room?: number): Layout {
+    const layout = layoutGraph(input);
+    if (room === undefined || room <= 0 || layout.width <= room) return layout;
+    return wrapChain(input, room) ?? layout;
 }
 
 /**

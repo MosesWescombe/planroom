@@ -4340,6 +4340,10 @@ button.rail-strip-item {
     fill: var(--agent);
 }
 
+.dg-arrow.is-traced {
+    fill: var(--accent);
+}
+
 .dg-shape {
     fill: var(--surface);
     stroke: var(--ink);
@@ -4357,9 +4361,14 @@ button.rail-strip-item {
     stroke-width: 2.2;
 }
 
-.dg-node.is-new .dg-shape,
-.dg-node.is-changed .dg-shape {
+.dg-node.is-new .dg-shape {
     fill: var(--accent-soft);
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+/* Changed keeps its own fill and takes the accent outline and a "Changed" tag, never dashes: dashes mean fallback. */
+.dg-node.is-changed .dg-shape {
     stroke: var(--accent);
     stroke-width: 2;
 }
@@ -4369,10 +4378,6 @@ button.rail-strip-item {
 .dg-node.is-new .dg-table-rule,
 .dg-node.is-changed .dg-table-rule {
     stroke: var(--accent);
-}
-
-.dg-node.is-changed .dg-shape {
-    stroke-dasharray: 5 3;
 }
 
 .dg-node.is-removed .dg-shape {
@@ -4397,6 +4402,91 @@ button.rail-strip-item {
 
 .dg-node.is-actor .dg-shape {
     fill: var(--paper);
+}
+
+/* A decision's "?" mark. */
+.dg-mark {
+    fill: var(--sunken);
+    stroke: var(--ink-2);
+    stroke-width: 1.2;
+}
+
+.dg-mark-text {
+    font-size: var(--text-sm);
+    font-weight: 700;
+    fill: var(--ink-2);
+}
+
+.dg-node.is-new .dg-mark,
+.dg-node.is-changed .dg-mark {
+    fill: var(--accent-soft);
+    stroke: var(--accent);
+}
+
+.dg-node.is-new .dg-mark-text,
+.dg-node.is-changed .dg-mark-text {
+    fill: var(--accent);
+}
+
+/* A flow outcome's tone, in the success, danger and warning colours over their soft fills. */
+.dg-node.is-ok .dg-shape {
+    fill: color-mix(in srgb, var(--success) 12%, var(--surface));
+    stroke: var(--success);
+    stroke-width: 1.6;
+}
+
+.dg-node.is-error .dg-shape {
+    fill: var(--danger-soft);
+    stroke: var(--danger);
+    stroke-width: 1.6;
+}
+
+.dg-node.is-warning .dg-shape {
+    fill: color-mix(in srgb, var(--warning) 14%, var(--surface));
+    stroke: var(--warning);
+    stroke-width: 1.6;
+}
+
+.dg-node.is-ok .dg-detail,
+.dg-node.is-error .dg-detail,
+.dg-node.is-warning .dg-detail {
+    fill: var(--ink-2);
+}
+
+.dg-rule {
+    fill: none;
+    stroke-width: 3;
+    stroke-linecap: round;
+}
+
+.dg-node.is-error .dg-rule {
+    stroke: var(--danger);
+}
+
+.dg-node.is-warning .dg-rule {
+    stroke: var(--warning);
+}
+
+/* An emphasised outcome keeps its tone's fill, with the accent outline that marks it new or changed. */
+.dg-node.is-new:is(.is-ok, .is-error, .is-warning) .dg-shape,
+.dg-node.is-changed:is(.is-ok, .is-error, .is-warning) .dg-shape {
+    stroke: var(--accent);
+    stroke-width: 2;
+}
+
+/* A flow's start is a filled pill, in the accent when it is new or changed; its end has a heavier outline. */
+.dg-node.is-start .dg-shape {
+    fill: var(--ink);
+    stroke: var(--ink);
+}
+
+.dg-node.is-start:is(.is-new, .is-changed) .dg-shape {
+    fill: var(--accent);
+    stroke: var(--accent);
+}
+
+.dg-node.is-end .dg-shape {
+    stroke-width: 2;
 }
 
 /* A table node's rows sit on a white body, so tone fills stay in the outline only. */
@@ -4489,15 +4579,50 @@ button.rail-strip-item {
     opacity: 0.22;
 }
 
+/* A traced path dims what is off it, less than a hover does, since it is always on. */
+.diagram.has-path .dg-node:not(.is-traced),
+.diagram.has-path .dg-link:not(.is-traced) {
+    opacity: 0.45;
+}
+
+.dg-link.is-traced .dg-edge {
+    stroke: var(--accent);
+    stroke-width: 2.8;
+}
+
+.dg-edge-label.is-traced {
+    fill: var(--accent-text);
+    font-weight: 600;
+}
+
 .dg-label {
     font-size: var(--text-base);
     fill: var(--ink);
 }
 
-.dg-node.is-new .dg-label,
-.dg-node.is-changed .dg-label {
+.dg-node.is-new .dg-label {
     fill: var(--accent-text);
     font-weight: 600;
+}
+
+.dg-label .is-code {
+    font-family: var(--font-mono);
+}
+
+/* The words under a label that say what colour alone would: New, Changed, Error, Warning. */
+.dg-tag {
+    font-size: var(--text-xs);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    fill: var(--accent-text);
+}
+
+.dg-node.is-error .dg-tag {
+    fill: var(--danger);
+}
+
+.dg-node.is-warning .dg-tag {
+    fill: var(--warning);
 }
 
 .dg-node.is-removed .dg-label,
@@ -4507,6 +4632,32 @@ button.rail-strip-item {
 
 .dg-node.is-strong .dg-label {
     font-weight: 600;
+}
+
+/* An outcome's label is in its tone's colour, even when it is new; a start's is on its fill. */
+.dg-node.is-ok .dg-label {
+    fill: var(--success);
+    font-weight: 600;
+}
+
+.dg-node.is-error .dg-label {
+    fill: var(--danger);
+    font-weight: 600;
+}
+
+.dg-node.is-warning .dg-label {
+    fill: var(--warning);
+    font-weight: 600;
+}
+
+.dg-node.is-start .dg-label,
+.dg-node.is-start .dg-detail,
+.dg-node.is-start .dg-tag {
+    fill: var(--surface);
+}
+
+.dg-node.is-start:is(.is-new, .is-changed) :is(.dg-label, .dg-detail, .dg-tag) {
+    fill: var(--on-accent);
 }
 
 .dg-edge {

@@ -171,15 +171,27 @@ const diagramEdge = z.object({
     style: z.enum(['solid', 'dashed']).default('solid')
 });
 
-/** `flow`: a directed graph of boxes and decisions whose edges name defined nodes. */
+/**
+ * A flow node: what kind of step it is (`shape`), how an outcome went (`tone`, neutral when unset), an optional muted
+ * second line (`detail`) and whether its label is code (`code`).
+ */
+const flowNode = diagramNode.extend({
+    shape: z.enum(['box', 'decision', 'start', 'end', 'store']).default('box'),
+    tone: z.enum(['neutral', 'ok', 'error', 'warning']).optional(),
+    detail: z.string().min(1).max(120).optional(),
+    code: z.boolean().optional()
+});
+
+/**
+ * `flow`: a directed graph of steps, checks, stores and ends whose edges name defined nodes. `path` traces a route:
+ * defined nodes, each joined to the next by an edge from it.
+ */
 export const flowConfig = z
     .object({
         direction: z.enum(['LR', 'RL', 'TB', 'BT']).default('LR'),
-        nodes: z
-            .array(diagramNode.extend({ shape: z.enum(['box', 'decision']).default('box') }))
-            .min(1)
-            .max(60),
-        edges: z.array(diagramEdge).max(120)
+        nodes: z.array(flowNode).min(1).max(60),
+        edges: z.array(diagramEdge).max(120),
+        path: z.array(recordId).min(2).max(60).optional()
     })
     .superRefine((config, ctx) => {
         checkUnique(
@@ -187,7 +199,23 @@ export const flowConfig = z
             'nodes',
             ctx
         );
-        checkEndpoints(config.edges, new Set(config.nodes.map((node) => node.id)), 'edges', ctx);
+        const known = new Set(config.nodes.map((node) => node.id));
+        checkEndpoints(config.edges, known, 'edges', ctx);
+        const joined = new Set(config.edges.map((edge) => JSON.stringify([edge.from, edge.to])));
+        config.path?.forEach((id, index) => {
+            if (!known.has(id)) {
+                ctx.addIssue({ code: 'custom', path: ['path', index], message: `node "${id}" is not defined` });
+                return;
+            }
+            const previous = index > 0 ? config.path?.[index - 1] : undefined;
+            if (previous !== undefined && known.has(previous) && !joined.has(JSON.stringify([previous, id]))) {
+                ctx.addIssue({
+                    code: 'custom',
+                    path: ['path', index],
+                    message: `no edge from "${previous}" to "${id}"; the path follows edges in their direction`
+                });
+            }
+        });
     });
 
 /** `sequence`: messages between two to eight actors, each end an actor's index. */
