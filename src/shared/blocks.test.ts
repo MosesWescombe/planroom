@@ -268,6 +268,40 @@ describe('the diagram and chart schemas', () => {
         expect(checkBlockConfig('compare', { left: code, right: chart }).ok).toBe(false);
     });
 
+    it('a flow path names defined nodes, each joined to the next by an edge from it', () => {
+        const flow = (path: string[]) =>
+            checkBlockConfig('flow', {
+                nodes: [
+                    { id: 's', label: 'Start', shape: 'start' },
+                    { id: 'd', label: 'Valid?', shape: 'decision' },
+                    { id: 'x', label: 'Refuse', shape: 'end', tone: 'error', detail: '409 conflict' },
+                    { id: 'e', label: 'Done', shape: 'end', tone: 'ok', code: true }
+                ],
+                edges: [
+                    { from: 's', to: 'd' },
+                    { from: 'd', to: 'x', label: 'no' },
+                    { from: 'd', to: 'e', label: 'yes' }
+                ],
+                path
+            });
+        expect(flow(['s', 'd', 'e'])).toMatchObject({ ok: true, config: { path: ['s', 'd', 'e'] } });
+        // Against an edge's direction, past a missing node, and between nodes no edge joins.
+        const check = flow(['d', 's', 'q', 'x', 'e']);
+        expect(check.ok ? [] : check.issues).toEqual([
+            { path: 'path[1]', message: 'no edge from "d" to "s"; the path follows edges in their direction' },
+            { path: 'path[2]', message: 'node "q" is not defined' },
+            { path: 'path[4]', message: 'no edge from "x" to "e"; the path follows edges in their direction' }
+        ]);
+    });
+
+    it('a flow node shape and tone come from their lists', () => {
+        const check = checkBlockConfig('flow', {
+            nodes: [{ id: 'a', label: 'A', shape: 'circle', tone: 'danger' }],
+            edges: []
+        });
+        expect(check.ok ? [] : check.issues.map((issue) => issue.path)).toEqual(['nodes[0].shape', 'nodes[0].tone']);
+    });
+
     it('a step-through lights flow nodes by id and sequence messages by index, never the other', () => {
         const sequence = { type: 'sequence', config: blockCatalog.sequence.example };
         const check = checkBlockConfig('stepThrough', {

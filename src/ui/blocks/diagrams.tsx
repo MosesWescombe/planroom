@@ -1,4 +1,4 @@
-import { type ReactNode, useMemo, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type BlockConfigs, checkBlockConfig, type DiagramType, diagramTypes } from '../../shared/blocks';
 import { useRecord } from '../store';
 import type { BlockProps } from './Block';
@@ -10,9 +10,11 @@ import {
     compareTones,
     curvePath,
     flowGraph,
+    isPill,
     type LaidEdge,
     type LaidNode,
     type Layout,
+    layoutFlow,
     layoutGraph,
     layoutMindmap,
     layoutSequence,
@@ -23,7 +25,8 @@ import {
     type SequenceLayout,
     schemaGraph,
     stateGraph,
-    TABLE
+    TABLE,
+    textHeight
 } from './layout';
 import { type Pins, usePins } from './pins';
 import { FigureScroll } from './scroller';
@@ -34,6 +37,7 @@ let diagramCount = 0;
 interface MarkerIds {
     plain: string;
     fallback: string;
+    traced: string;
     one: string;
     many: string;
 }
@@ -48,40 +52,34 @@ function useMarkerIds(): MarkerIds {
     return {
         plain: `${ref.current}-arrow`,
         fallback: `${ref.current}-arrow-fallback`,
+        traced: `${ref.current}-arrow-traced`,
         one: `${ref.current}-one`,
         many: `${ref.current}-many`
     };
 }
 
 /**
- * The marks a diagram's edges end in: the plain and fallback arrowheads, and a schema relation's bar for "one" and
- * crow's foot for "many". Each points along its edge, so one shape serves either end.
+ * The marks a diagram's edges end in: the plain, fallback and traced arrowheads, and a schema relation's bar for "one"
+ * and crow's foot for "many". Each points along its edge, so one shape serves either end.
  */
 function Markers({ ids }: { ids: MarkerIds }) {
     return (
         <defs>
-            <marker
-                id={ids.plain}
-                viewBox="0 0 10 10"
-                refX="9"
-                refY="5"
-                markerWidth="7"
-                markerHeight="7"
-                orient="auto-start-reverse"
-            >
-                <path d="M0 0L10 5L0 10z" className="dg-arrow" />
-            </marker>
-            <marker
-                id={ids.fallback}
-                viewBox="0 0 10 10"
-                refX="9"
-                refY="5"
-                markerWidth="7"
-                markerHeight="7"
-                orient="auto-start-reverse"
-            >
-                <path d="M0 0L10 5L0 10z" className="dg-arrow is-fallback" />
-            </marker>
+            {(['plain', 'fallback', 'traced'] as const).map((kind) => (
+                <marker
+                    key={kind}
+                    id={ids[kind]}
+                    viewBox="0 0 10 10"
+                    refX="9"
+                    refY="5"
+                    // A traced edge is thicker, and a marker scales with the stroke, so its head is drawn smaller.
+                    markerWidth={kind === 'traced' ? 4.5 : 7}
+                    markerHeight={kind === 'traced' ? 4.5 : 7}
+                    orient="auto-start-reverse"
+                >
+                    <path d="M0 0L10 5L0 10z" className={`dg-arrow${kind === 'plain' ? '' : ` is-${kind}`}`} />
+                </marker>
+            ))}
             <marker
                 id={ids.one}
                 viewBox="0 0 12 12"
@@ -121,10 +119,16 @@ function neighbours(layout: Layout, id: string): Set<string> {
 /** Where an edge's line ends: an arrowhead, or for a schema relation the mark of how many sit at each end. */
 function edgeMarkers(edge: LaidEdge, ids: MarkerIds): { markerStart?: string; markerEnd: string } {
     if (edge.ends) return { markerStart: `url(#${ids[edge.ends.start]})`, markerEnd: `url(#${ids[edge.ends.end]})` };
-    return { markerEnd: `url(#${edge.tone === 'fallback' ? ids.fallback : ids.plain})` };
+    return { markerEnd: `url(#${edge.traced ? ids.traced : edge.tone === 'fallback' ? ids.fallback : ids.plain})` };
 }
 
-/** A node's outline: a box, pill, diamond, or a C4 person (a head over a box), database (a cylinder) or queue. */
+/** The room a decision's "?" mark takes at its left, matching the layout's. */
+const DECISION_MARK = 30;
+
+/**
+ * A node's outline: a box, pill, a decision (a box with a "?" mark), or a C4 person (a head over a box), database (a
+ * cylinder) or queue. A box with a bad outcome has a rule down its left side.
+ */
 function NodeShapeOf({ node }: { node: LaidNode }) {
     const left = node.x - node.width / 2;
     const top = node.y - node.height / 2;
@@ -132,13 +136,21 @@ function NodeShapeOf({ node }: { node: LaidNode }) {
     const bottom = top + node.height;
     const lid = C4_SHAPE.lid;
     switch (node.shape) {
-        case 'decision':
+        case 'decision': {
+            const mark = { x: left + DECISION_MARK / 2 + 2, size: 9 };
             return (
-                <polygon
-                    className="dg-shape"
-                    points={`${node.x},${top} ${right},${node.y} ${node.x},${bottom} ${left},${node.y}`}
-                />
+                <>
+                    <rect className="dg-shape" x={left} y={top} width={node.width} height={node.height} rx={8} />
+                    <polygon
+                        className="dg-mark"
+                        points={`${mark.x},${node.y - mark.size} ${mark.x + mark.size},${node.y} ${mark.x},${node.y + mark.size} ${mark.x - mark.size},${node.y}`}
+                    />
+                    <text className="dg-mark-text" x={mark.x} y={node.y + 4} textAnchor="middle">
+                        ?
+                    </text>
+                </>
             );
+        }
         case 'person':
             return (
                 <>
@@ -179,42 +191,56 @@ function NodeShapeOf({ node }: { node: LaidNode }) {
         }
         default:
             return (
-                <rect
-                    className="dg-shape"
-                    x={left}
-                    y={top}
-                    width={node.width}
-                    height={node.height}
-                    rx={node.shape === 'pill' ? node.height / 2 : 8}
-                />
+                <>
+                    <rect
+                        className="dg-shape"
+                        x={left}
+                        y={top}
+                        width={node.width}
+                        height={node.height}
+                        rx={isPill(node.shape) ? node.height / 2 : 8}
+                    />
+                    {node.shape === 'box' && (node.outcome === 'error' || node.outcome === 'warning') && (
+                        <path className="dg-rule" d={`M${left + 4},${top + 7} V${bottom - 7}`} />
+                    )}
+                </>
             );
     }
 }
 
-/** A node's label lines, then its smaller detail lines, centred in the body of its shape. */
+/**
+ * A node's label lines, then its smaller detail lines and its tag line, centred in the body of its shape: past the
+ * "?" mark for a decision.
+ */
 function NodeText({ node }: { node: LaidNode }) {
     const detail = node.detail ?? [];
     const head = node.shape === 'person' ? C4_SHAPE.head : 0;
     const centre = node.y + head / 2;
-    const height = node.lines.length * 16 + detail.length * 14 + (detail.length ? 4 : 0);
-    const first = centre - height / 2 + 12;
+    const x = node.x + (node.shape === 'decision' ? DECISION_MARK / 2 : 0);
+    const first = centre - textHeight(node) / 2 + 12;
+    const afterDetail = first + node.lines.length * 16 + (detail.length ? 4 + detail.length * 14 : 0);
     return (
         <text textAnchor="middle" className="dg-label">
             {node.lines.map((line, index) => (
-                <tspan key={`l${index}`} x={node.x} y={first + index * 16}>
+                <tspan key={`l${index}`} x={x} y={first + index * 16} className={node.code ? 'is-code' : undefined}>
                     {line}
                 </tspan>
             ))}
             {detail.map((line, index) => (
                 <tspan
                     key={`d${index}`}
-                    x={node.x}
+                    x={x}
                     y={first + node.lines.length * 16 + 4 + index * 14}
                     className={index === 0 ? 'dg-detail is-kind' : 'dg-detail'}
                 >
                     {line}
                 </tspan>
             ))}
+            {node.tags && (
+                <tspan x={x} y={afterDetail + 2} className="dg-tag">
+                    {node.tags.join(' · ')}
+                </tspan>
+            )}
         </text>
     );
 }
@@ -267,13 +293,18 @@ function TableNode({ node }: { node: LaidNode }) {
     );
 }
 
-/** A laid-out graph in words, for screen readers: its nodes, then each edge with its label. */
+/**
+ * A laid-out graph in words, for screen readers: its nodes with their tags, then each edge with its label, then the
+ * traced path.
+ */
 function describeGraph(layout: Layout): string {
     const labels = new Map(layout.nodes.map((node) => [node.id, node.lines.join(' ')]));
     const parts = layout.edges.map(
         (edge) => `${labels.get(edge.from)} to ${labels.get(edge.to)}${edge.label ? ` (${edge.label})` : ''}`
     );
-    return `Diagram of ${layout.nodes.map((node) => node.lines.join(' ')).join(', ')}${parts.length ? `; ${parts.join('; ')}` : ''}`;
+    const nodes = layout.nodes.map((node) => `${node.lines.join(' ')}${node.tags ? ` (${node.tags.join(', ')})` : ''}`);
+    const traced = (layout.path ?? []).map((id) => labels.get(id));
+    return `Diagram of ${nodes.join(', ')}${parts.length ? `; ${parts.join('; ')}` : ''}${traced.length ? `; traced path through ${traced.join(', ')}` : ''}`;
 }
 
 /** A finding's badge at the top right of a node or actor: the count, its titles on hover, and a click to the findings. */
@@ -299,7 +330,7 @@ function PinBadge({ x, y, pin }: { x: number; y: number; pin: { count: number; l
 /**
  * Draw a laid-out graph in the handoff's diagram vocabulary, edges curved through dagre's points. Hovering a node
  * fades everything but it, its neighbours and the edges between them; a step-through's `highlight` does the same for
- * its step's nodes. `pins` badge the nodes findings sit on.
+ * its step's nodes. Otherwise a traced path dims what is off it. `pins` badge the nodes findings sit on.
  */
 export function GraphDiagram({
     layout,
@@ -316,10 +347,11 @@ export function GraphDiagram({
     const [focus, setFocus] = useState<string>();
     const hovered = useMemo(() => (focus === undefined ? undefined : neighbours(layout, focus)), [layout, focus]);
     const lit = hovered ?? highlight;
+    const traced = !lit && Boolean(layout.path?.length);
     return (
         <FigureScroll width={layout.width}>
             <svg
-                className={`diagram${lit ? ' has-focus' : ''}`}
+                className={`diagram${lit ? ' has-focus' : traced ? ' has-path' : ''}`}
                 viewBox={`0 0 ${layout.width} ${layout.height}`}
                 style={{ maxWidth: layout.width }}
                 role="img"
@@ -337,7 +369,7 @@ export function GraphDiagram({
                 {layout.edges.map((edge) => (
                     <g
                         key={edge.id}
-                        className={`dg-link${
+                        className={`dg-link${edge.traced ? ' is-traced' : ''}${
                             hovered
                                 ? edge.from === focus || edge.to === focus
                                     ? ' is-lit'
@@ -357,7 +389,7 @@ export function GraphDiagram({
                                 x={edge.labelAt.x}
                                 y={edge.labelAt.y + 4}
                                 textAnchor="middle"
-                                className={`dg-edge-label${edge.tone === 'fallback' ? ' is-fallback' : ''}`}
+                                className={`dg-edge-label${edge.tone === 'fallback' ? ' is-fallback' : ''}${edge.traced ? ' is-traced' : ''}`}
                             >
                                 {edge.label}
                             </text>
@@ -367,7 +399,11 @@ export function GraphDiagram({
                 {layout.nodes.map((node) => (
                     <g
                         key={node.id}
-                        className={`dg-node is-${node.tone}${node.strong ? ' is-strong' : ''}${node.shape === 'table' ? ' is-table' : ''}${lit?.has(node.id) ? ' is-lit' : ''}`}
+                        className={`dg-node is-${node.tone}${node.strong ? ' is-strong' : ''}${
+                            node.shape === 'table' || node.shape === 'start' || node.shape === 'end' || node.shape === 'decision'
+                                ? ` is-${node.shape}`
+                                : ''
+                        }${node.outcome ? ` is-${node.outcome}` : ''}${node.traced ? ' is-traced' : ''}${lit?.has(node.id) ? ' is-lit' : ''}`}
                         onMouseEnter={() => setFocus(node.id)}
                         onMouseLeave={() => setFocus(undefined)}
                     >
@@ -492,10 +528,35 @@ export function SequenceDiagram({
     );
 }
 
-/** A `flow` block, laid out once per config. */
+/**
+ * The width of the element `ref` points at, to the pixel, kept up to date as it resizes. Undefined until it is
+ * measured, and where nothing measures it, as in jsdom.
+ */
+function useWidth(ref: RefObject<HTMLElement | null>): number | undefined {
+    const [width, setWidth] = useState<number>();
+    useLayoutEffect(() => {
+        const element = ref.current;
+        if (!element || typeof ResizeObserver === 'undefined') return undefined;
+        const measure = () => setWidth(element.clientWidth > 0 ? Math.floor(element.clientWidth) : undefined);
+        measure();
+        const observer = new ResizeObserver(measure);
+        observer.observe(element);
+        return () => observer.disconnect();
+    }, [ref]);
+    return width;
+}
+
+/** A `flow` block, laid out once per config and width: a long straight chain wraps onto rows that fit. */
 export function FlowBlock({ id, config }: BlockProps<'flow'>) {
-    const layout = useMemo(() => layoutGraph(flowGraph(config)), [config]);
-    return <GraphDiagram layout={layout} pins={usePins(id)} />;
+    const ref = useRef<HTMLDivElement>(null);
+    const room = useWidth(ref);
+    const graph = useMemo(() => flowGraph(config), [config]);
+    const layout = useMemo(() => layoutFlow(graph, room), [graph, room]);
+    return (
+        <div ref={ref} className="flow-room">
+            <GraphDiagram layout={layout} pins={usePins(id)} />
+        </div>
+    );
 }
 
 /** A `state` block, laid out once per config. */

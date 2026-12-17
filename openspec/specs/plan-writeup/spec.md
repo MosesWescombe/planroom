@@ -135,6 +135,23 @@ zoom buttons, or + and − SHALL zoom, and a hint SHALL say so.
 - **WHEN** the agent sends a `yourTake` or `html` block in a planning or ask session
 - **THEN** the batch is refused naming the block type and the session kind
 
+### Requirement: Flow boxes say what they are
+
+A `flow` node SHALL draw by its `shape`: a start and an end as pills, a decision as a box with a "?" mark, and a store
+as a database. A node's `tone` (ok, error or warning) SHALL colour it, and an error or warning node SHALL also say so in
+a word. A node's `detail` SHALL show as a muted second line, and a `code` label SHALL show in code type. A node the
+change adds or changes SHALL carry the word "New" or "Changed", and only a fallback edge SHALL draw dashed. A flow's
+`path` SHALL name defined nodes, each joined to the next by an edge from it; its edges SHALL draw in the accent and the
+rest SHALL fade. A straight left-to-right or right-to-left chain wider than its card SHALL wrap onto more rows and never
+scroll sideways.
+
+#### Scenario: A traced decision flow
+
+- **WHEN** a `flow` block has a start, a decision, an error end with a `detail` line and an ok end, and a `path` from
+  the start through the decision to the ok end
+- **THEN** the page shows the start and both ends as pills, the decision with a "?" mark, the error end in red with the
+  word "Error" and its detail line, and the path in the accent with the error end faded
+
 ### Requirement: Rules show ordered checks
 
 A `rules` block SHALL list its checks in order, numbered, each with its condition and its result, and SHALL say that
