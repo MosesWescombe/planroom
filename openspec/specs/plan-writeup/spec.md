@@ -163,12 +163,19 @@ labels wrap.
 ### Requirement: A hub shows one thing and its neighbours
 
 A `hub` block SHALL draw its centre with what uses it on one side and what it uses on the other, each neighbour with its
-note. On a narrow screen the sides SHALL stack above and below the centre.
+note, and arrows that run from the users into the centre and from the centre out to what it uses. A side with no
+neighbours SHALL be left out rather than drawn empty. A neighbour the change adds, changes or removes SHALL be marked in
+words as well as colour. On a narrow screen the sides SHALL stack above and below the centre.
 
 #### Scenario: Who uses a module
 
 - **WHEN** a `hub` block gives a centre, two `usedBy` and two `uses` neighbours
 - **THEN** the page shows the two users on the left, the centre, and the two it uses on the right
+
+#### Scenario: Only what the centre uses
+
+- **WHEN** a `hub` block gives a centre and three `uses` neighbours but no `usedBy`
+- **THEN** the page shows the centre and the three it uses, with no empty "Used by" column
 
 ### Requirement: A journey shows screens and the buttons pressed
 
