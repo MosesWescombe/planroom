@@ -52,6 +52,8 @@ the same thing.
   more when the concept has more than one moving part:
   - a `flow`, `sequence` or `architecture` diagram of how it works, or a `stepThrough` to walk one a step at a time;
   - a `state` diagram when something moves between states;
+  - `rules` for checks run in order, a `pipeline` for a straight chain of steps and its data, a `hub` for what uses a
+    thing and what it uses, a `journey` for the screens a person clicks through;
   - a `compare` of the old behaviour and the new, as two diagrams;
   - a `table` of cases, inputs and outcomes;
   - an `intuition`, first, when the concept is new: its gist in plain words, made concrete with an everyday analogy

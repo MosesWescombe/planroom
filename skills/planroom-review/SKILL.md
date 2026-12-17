@@ -165,7 +165,9 @@ Change a slide only when it is wrong or the reviewer asked: they may already hav
   problem became. They sent nothing? Say what you checked in each area anyway.
 - **A slide** is a title and blocks, laid out like a write-up section: a row of two or three ids sits side by side.
   Slide titles say the point ("Retries now stop at two"), not the topic.
-- **Show, don't tell**: a `flow`, `sequence` or `architecture` diagram for how it works, a `stepThrough` to walk a flow
+- **Show, don't tell**: a `flow`, `sequence` or `architecture` diagram for how it works, `rules` for checks run in
+  order, a `pipeline` for a straight chain of steps and its data, a `hub` for what uses a thing and what it uses, a
+  `journey` for the screens a person clicks through, a `stepThrough` to walk a flow
   or sequence one step at a time, a `codeWalk` to follow the code itself through the functions it calls, a `compare`
   for before and after (diagrams, code or images), `code` in diff mode for the lines that matter. Before the detail of a concept the reviewer may not know, an `intuition`: its gist in plain
   words, made concrete with an everyday analogy, a picture or a small worked example, always with where it breaks

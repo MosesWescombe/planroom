@@ -266,8 +266,9 @@ one to fill a heading.
   each one's `topic`, the answer and a link to it, kept in step with every answer. Never write a decisions table or
   section yourself. `planroom_state` returns the rows as `decisions`.
 - Every block is a typed config; read [references/blocks.md](references/blocks.md) before emitting one. Prose is a
-  `text` block. Never send HTML. Pick the diagram that fits: `flow`, `sequence`, `architecture`, `state`, `schema`
-  for tables and migrations, `c4` for a system's context or containers, `mindmap` for scope, `gantt` for a dated or
+  `text` block. Never send HTML. Pick the diagram that fits: `flow`, `sequence`, `architecture`, `state`, `rules`
+  for checks run in order, `pipeline` for a straight chain of steps and the data between them, `hub` for what uses a
+  thing and what it uses, `journey` for the screens a person clicks through, `schema` for tables and migrations, `c4` for a system's context or containers, `mindmap` for scope, `gantt` for a dated or
   sized schedule (`timeline` for plain ordered steps), `sankey` for volumes that split and merge.
 - Where the order the code runs in is the point, as in how a request reaches the new code or how a retry loops, add a
   `codeWalk` (`technical: true`): the path followed a step at a time through the functions it calls, each step in

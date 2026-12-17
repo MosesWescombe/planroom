@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { type ReactElement, useId } from 'react';
 import type { HubConfig } from '../../shared/blocks';
 import type { BlockProps } from './Block';
 
@@ -6,6 +6,21 @@ import type { BlockProps } from './Block';
 const CHANGES = { added: 'New', changed: 'Changed', removed: 'Removed' } as const;
 
 type Neighbour = HubConfig['uses'][number];
+
+/**
+ * A code name with soft breaks after `/`, `.`, `_`, `(` and `,` and between camelCase humps, so a narrow card breaks
+ * `notifyRolloutPaused` as `notifyRollout` / `Paused` rather than mid-word.
+ */
+export function breakCode(name: string): (string | ReactElement)[] {
+    return name
+        .split(/(?<=[/._(,])|(?<=[a-z0-9])(?=[A-Z])/)
+        .flatMap((part, index) => (index === 0 ? [part] : [<wbr key={index} />, part]));
+}
+
+/** A label as text, with soft breaks when it is code. */
+function labelOf(label: string, code: boolean): string | (string | ReactElement)[] {
+    return code ? breakCode(label) : label;
+}
 
 /** One side of the hub: its heading, then its neighbours as a list labelled by that heading. */
 function Side({ side, heading, neighbours }: { side: 'users' | 'uses'; heading: string; neighbours: Neighbour[] }) {
@@ -21,7 +36,9 @@ function Side({ side, heading, neighbours }: { side: 'users' | 'uses'; heading: 
                         key={`${index}-${neighbour.label}`}
                         className={`hub-node${neighbour.change ? ` is-${neighbour.change}` : ''}`}
                     >
-                        <span className={`hub-label${neighbour.code ? ' is-code' : ''}`}>{neighbour.label}</span>
+                        <span className={`hub-label${neighbour.code ? ' is-code' : ''}`}>
+                            {labelOf(neighbour.label, neighbour.code)}
+                        </span>
                         {neighbour.note && <span className="hub-note">{neighbour.note}</span>}
                         {neighbour.change && <span className="hub-change">{CHANGES[neighbour.change]}</span>}
                     </li>
@@ -44,7 +61,9 @@ export function HubBlock({ config }: BlockProps<'hub'>) {
             <div className={`hub${users ? ' has-users' : ''}${uses ? ' has-uses' : ''}`}>
                 {users && <Side side="users" heading={config.usedByLabel ?? 'Used by'} neighbours={config.usedBy} />}
                 <div className="hub-center">
-                    <span className={`hub-center-label${config.center.code ? ' is-code' : ''}`}>{config.center.label}</span>
+                    <span className={`hub-center-label${config.center.code ? ' is-code' : ''}`}>
+                        {labelOf(config.center.label, config.center.code)}
+                    </span>
                     {config.center.detail && <span className="hub-detail">{config.center.detail}</span>}
                 </div>
                 {uses && <Side side="uses" heading={config.usesLabel ?? 'Uses'} neighbours={config.uses} />}

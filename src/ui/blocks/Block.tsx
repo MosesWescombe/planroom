@@ -111,7 +111,8 @@ const ZOOMS: ReadonlySet<string> = new Set<BlockType>([
     'image',
     'mermaid',
     'stepThrough',
-    'compare'
+    'compare',
+    'journey'
 ]);
 
 /** A block as the page holds it: the agent's envelope, and the server's verdict when its config failed. */

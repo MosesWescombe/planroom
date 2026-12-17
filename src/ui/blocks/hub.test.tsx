@@ -2,7 +2,7 @@ import { cleanup, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { blockCatalog } from '../../shared/blockCatalog';
 import { hubConfig } from '../../shared/blocks';
-import { HubBlock } from './hub';
+import { breakCode, HubBlock } from './hub';
 
 /** Render a hub from a config as an agent writes it, defaults filled in by the schema. */
 function renderHub(config: unknown) {
@@ -27,6 +27,13 @@ describe('the hub block', () => {
         expect(labels('Uses')).toEqual(['Redis', 'plans.ts']);
         expect(screen.getByText('every request')).toBeInTheDocument();
         expect(screen.getByText('Redis')).not.toHaveClass('is-code');
+    });
+
+    it('breaks code names between camelCase humps and after path separators, never inside a word', () => {
+        const parts = (name: string) => breakCode(name).filter((part) => typeof part === 'string');
+        expect(parts('notifyRolloutPaused')).toEqual(['notify', 'Rollout', 'Paused']);
+        expect(parts('support/index.ts')).toEqual(['support/', 'index.', 'ts']);
+        expect(parts('getHTTP2Client(id)')).toEqual(['get', 'HTTP2', 'Client(', 'id)']);
     });
 
     it('takes renamed headings for both sides', () => {
