@@ -614,6 +614,25 @@ describe('quiz me', () => {
 });
 
 describe('findings', () => {
+    it('keeps one manual test card a round: a second is refused, the same id updates, a withdrawn one makes room', async () => {
+        const { emit, session } = await branchReview();
+        await emit(DECK);
+        expect((await emit([manual()])).isError).toBe(false);
+        const second = await emit([manual('I-10')]);
+        expect(second.body.issues[0]).toMatchObject({
+            path: 'events[0].item.id',
+            message: 'round 1 already has the manual test card I-9; update that one'
+        });
+        expect(session().current.items['I-10']).toBeUndefined();
+        expect((await emit([manual('I-9', 'Worth checking by hand:\n\n1. Open the page.')])).isError).toBe(false);
+        expect(session().current.items['I-9']).toMatchObject({
+            version: 2,
+            draft: 'Worth checking by hand:\n\n1. Open the page.'
+        });
+        await emit([{ type: 'item.withdraw', id: 'I-9', reason: 'Nothing left to check by hand.' }]);
+        expect((await emit([manual('I-10')])).isError).toBe(false);
+    });
+
     it('refuses an anchor outside the diff and a pin on a node the diagram lacks', async () => {
         const { emit } = await branchReview();
         await emit(DECK);
@@ -779,6 +798,25 @@ function issueItem() {
     return event.item;
 }
 
+/** The round's manual test card, anchored to nothing. */
+function manual(
+    id = 'I-9',
+    draft = 'Worth checking by hand before merging:\n\n1. Run the retry against the real API.'
+): AgentEvent {
+    return {
+        type: 'item.upsert',
+        item: {
+            id,
+            kind: 'manual',
+            title: 'Manual tests to check',
+            body: 'Checks worth doing once to prove this change, not worth running in the suite.',
+            dimension: 'tests',
+            confidence: 0.7,
+            draft
+        }
+    };
+}
+
 describe('posting', () => {
     it('posts drafts from the previewed bodies, the summary last, then tasks, and links to Bitbucket', async () => {
         const server = await prReview();
@@ -823,6 +861,27 @@ describe('posting', () => {
         const round = currentRound(defined(server.session().current.review));
         expect(round.postedAt).toBeDefined();
         expect(reviewStage(server.session().current)).toBe('posted');
+    });
+
+    it('posts an agreed manual test card on the pull request as a whole, before the summary', async () => {
+        const server = await prReview();
+        expect((await server.emit([...DECK, issue(), manual(), { type: 'deck.publish' }])).isError).toBe(false);
+        await finishWalkthrough(server.emit, server.page);
+        await server.page({ type: 'item.react', itemId: 'I-1', verdict: 'agree' });
+        await server.page({ type: 'item.react', itemId: 'I-9', verdict: 'agree' });
+        await server.emit([{ type: 'summary.draft', text: 'Good change.' }]);
+        await server.page({ type: 'comments.open' });
+
+        await server.page({ type: 'comments.post' });
+        await server.session().settled();
+
+        expect(server.fake.created.map((comment) => comment.anchor)).toEqual([
+            { file: 'src/retry.ts', side: 'new', start: 2, end: 2 },
+            undefined,
+            undefined
+        ]);
+        expect(server.fake.created[1]?.body).toMatch(/^Worth checking by hand before merging:/);
+        expect(server.fake.created[2]?.body).toMatch(/^Good change\./);
     });
 
     it('records each id as it lands, lists a failure, and a retry sends only that one', async () => {

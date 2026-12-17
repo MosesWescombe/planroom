@@ -91,6 +91,22 @@ function item(id: string, fields: Partial<ItemRecord> = {}): ItemRecord {
     };
 }
 
+/** The round's manual test card: no anchor, severity, likelihood or impact. */
+function manualCard(id = 'I-9'): ItemRecord {
+    return {
+        id,
+        kind: 'manual',
+        title: 'Manual tests to check',
+        body: 'Worth doing once to prove the change.',
+        dimension: 'tests',
+        confidence: 0.7,
+        draft: 'Worth checking by hand:\n\n1. Open the **retry** page and see the cap.',
+        round: 1,
+        version: 1,
+        updatedAt: NOW
+    };
+}
+
 /** The deck every test starts from: a slide per chapter, a flow, a step-through and a predict card. */
 const BLOCKS: BlockRecord[] = [
     blockRecord('why-text', 'text', { body: 'Retries ran without a cap.' }),
@@ -912,6 +928,26 @@ describe('the findings', () => {
         expect(instance(section.getByText('Your comment').closest('details'), HTMLDetailsElement).open).toBe(true);
     });
 
+    it('shows the manual test card with its label, its checks and no line, keeps it off the matrix and heat map, and reacts to it', async () => {
+        render(<App store={storeWith(reviewView({ round: DONE, items: [item('I-1'), manualCard()] }))} />);
+        await userEvent.click(screen.getByRole('button', { name: /Review/ }));
+        const card = within(instance(document.getElementById('item-I-9'), HTMLElement));
+        expect(card.getByText('Manual tests', { selector: '.badge-kind' })).toBeInTheDocument();
+        expect(card.getByText('The checks')).toBeInTheDocument();
+        expect(card.getByRole('listitem')).toHaveTextContent('Open the retry page and see the cap.');
+        expect(card.getByText('retry', { selector: 'strong' })).toBeInTheDocument();
+        expect(document.querySelector('#item-I-9 .finding-anchor')).toBeNull();
+        const matrix = instance(document.querySelector('[data-block-type="riskMatrix"]'), HTMLElement);
+        expect(matrix).toHaveTextContent('I-1');
+        expect(matrix).not.toHaveTextContent('I-9');
+        expect(screen.getByText('1 finding')).toBeInTheDocument();
+        const chips = within(screen.getByRole('group', { name: 'Show only' }));
+        await userEvent.click(chips.getByRole('button', { name: /Manual tests/ }));
+        expect([...document.querySelectorAll('.finding')].map((finding) => finding.id)).toEqual(['item-I-9']);
+        await userEvent.click(card.getByRole('button', { name: 'Agree' }));
+        expect(posted).toEqual([{ type: 'item.react', itemId: 'I-9', verdict: 'agree' }]);
+    });
+
     it('says the review found nothing once the agent reports it done, and groups the diff into folders', async () => {
         const store = storeWith(reviewView({ round: DONE }));
         render(<App store={store} />);
@@ -1023,6 +1059,22 @@ describe('the comments', () => {
             { type: 'comment.choose', key: 'item:I-2', unsigned: true },
             { type: 'comment.choose', key: 'item:I-2', task: true }
         ]);
+    });
+
+    it('shows an agreed manual test card as a comment on the pull request, before the summary', async () => {
+        await comments({
+            items: [item('I-1'), manualCard()],
+            reactions: { 'I-1': { verdict: 'agree' }, 'I-9': { verdict: 'agree' } },
+            round: { ...DONE, previewing: true, summary: { draft: 'Looks good.' } }
+        });
+        expect(
+            within(screen.getByRole('navigation', { name: 'Comments' }))
+                .getAllByRole('link')
+                .map((entry) => entry.textContent)
+        ).toContain('Manual tests to check');
+        expect(instance(screen.getByText(/Open the/).closest('.bb-card'), HTMLElement)).toHaveAttribute('id', 'comment-item:I-9');
+        const order = [...document.querySelectorAll('[id^="comment-"]')].map((card) => card.id);
+        expect(order).toEqual(['comment-item:I-1', 'comment-item:I-9', 'comment-summary']);
     });
 
     it('makes each comment body a target the reviewer can select and comment on', async () => {

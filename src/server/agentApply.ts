@@ -641,6 +641,19 @@ function applyReviewEvent(
                 );
                 return;
             }
+            if (item.kind === 'manual') {
+                const other = Object.values(draft.state.items).find(
+                    (candidate) =>
+                        candidate.round === round.n &&
+                        candidate.kind === 'manual' &&
+                        !candidate.withdrawn &&
+                        candidate.id !== item.id
+                );
+                if (other) {
+                    fail(index, '.item.id', `round ${round.n} already has the manual test card ${other.id}; update that one`);
+                    return;
+                }
+            }
             const files = new Set(round.files.flatMap((file) => [file.path, ...(file.from ? [file.from] : [])]));
             if (item.anchor && !files.has(item.anchor.file)) {
                 fail(index, '.item.anchor.file', `${item.anchor.file} is not in round ${round.n}'s diff`);

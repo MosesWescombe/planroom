@@ -34,6 +34,20 @@ Every comment SHALL come from a reaction to a finding, from a comment the review
 - **WHEN** the reviewer edits a comment, switches to the Review tab and comes back
 - **THEN** the edit is open again with the typed text, and Escape asks before discarding it
 
+### Requirement: An agreed manual test card posts on the pull request as a whole
+
+An agreed or reworded manual test card SHALL become a comment on the pull request as a whole, on no file or line, like a follow-up with no lines. The preview SHALL show it after every comment on a file and before the summary, and Post SHALL send it in that order, so the summary still posts last.
+
+#### Scenario: Manual test card posted
+
+- **WHEN** the reviewer agrees with an issue on `src/retry.ts` line 2 and with the manual test card, and the round has a summary
+- **THEN** Post sends the issue's comment on its line, then the manual test card's draft on the pull request with no file or line, then the summary
+
+#### Scenario: Manual test card rejected
+
+- **WHEN** the reviewer rejects the manual test card
+- **THEN** the preview has no comment for it
+
 ### Requirement: The preview shows what Bitbucket will render
 
 Each comment SHALL be drawn as a Bitbucket-style card anchored to its diff lines. The preview SHALL render only the Markdown subset Bitbucket supports: fenced code, tables, emphasis, lists and links, with no raw HTML, no task lists and no suggestion blocks. The agent SHALL draft within that subset and put suggested fixes in fenced code blocks.

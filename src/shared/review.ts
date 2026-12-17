@@ -131,10 +131,10 @@ export const SEVERITIES = ['blocker', 'important', 'minor'] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
 /**
- * A finding's kind: an `issue` (a bug, risk or missing test), a design `opinion`, a `question` for the author, or in a
- * later round a `followup` reply on an earlier comment.
+ * A finding's kind: an `issue` (a bug, risk or missing unit test), a design `opinion`, a `question` for the author, in a
+ * later round a `followup` reply on an earlier comment, or the round's one `manual` card of manual tests to check.
  */
-export const ITEM_KINDS = ['issue', 'opinion', 'question', 'followup'] as const;
+export const ITEM_KINDS = ['issue', 'opinion', 'question', 'followup', 'manual'] as const;
 export type ItemKind = (typeof ITEM_KINDS)[number];
 
 const level = z.number().int().min(1).max(3);
@@ -174,7 +174,8 @@ const ITEM_NEEDS: Record<ItemKind, readonly (keyof z.infer<typeof itemFields>)[]
     issue: ['anchor', 'severity', 'evidence', 'suggestion', 'likelihood', 'impact'],
     opinion: ['anchor', 'reasoning', 'alternative'],
     question: ['anchor'],
-    followup: ['replyTo']
+    followup: ['replyTo'],
+    manual: []
 };
 
 /** What the agent sends for a finding. Every field its kind needs is required, and an anchor names its lines. */
@@ -182,6 +183,17 @@ export const itemContent = itemFields.superRefine((item, ctx) => {
     for (const field of ITEM_NEEDS[item.kind])
         if (item[field] === undefined)
             ctx.addIssue({ code: 'custom', path: [field], message: `an ${item.kind} needs \`${field}\`` });
+    if (item.kind === 'manual') {
+        if (item.anchor)
+            ctx.addIssue({
+                code: 'custom',
+                path: ['anchor'],
+                message: 'a manual test card is about the whole change, so it has no anchor'
+            });
+        if (item.dimension !== undefined && item.dimension !== 'tests')
+            ctx.addIssue({ code: 'custom', path: ['dimension'], message: 'a manual test card has dimension `tests`' });
+        return;
+    }
     if (item.anchor && item.anchor.start === undefined && item.kind !== 'followup')
         ctx.addIssue({ code: 'custom', path: ['anchor', 'start'], message: 'a finding names its lines' });
 });

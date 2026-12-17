@@ -48,7 +48,8 @@ export const KIND_NAMES: Record<ItemKind, string> = {
     issue: 'Issue',
     opinion: 'Design opinion',
     question: 'Question for the author',
-    followup: 'Follow-up'
+    followup: 'Follow-up',
+    manual: 'Manual tests'
 };
 
 /** How an earlier comment stands now, as its badge says. */
@@ -489,6 +490,7 @@ const Finding = memo(function Finding({ id, fold, focused }: { id: string; fold?
                     <div className="prose">
                         <Markdown source={item.body} />
                     </div>
+                    {item.kind === 'manual' && <Part label="The checks" text={item.draft} />}
                     {item.blocks && item.blocks.length > 0 && (
                         <ContextFold label="Context" className="finding-part">
                             {item.blocks.map((block, index) => (
@@ -682,8 +684,10 @@ function Derived({ id, type, config, caption }: { id: string; type: string; conf
 function Views({ round, items }: { round: RoundRecord; items: ItemRecord[] }) {
     const views = useSelector((view) => view.preferences?.views, deepEqual);
     const issues = items.filter((item) => item.kind === 'issue');
-    const kinds: ItemKind[] = ['issue', 'opinion', 'question', 'followup'];
-    const shownKinds = kinds.filter((kind) => kind !== 'followup' || items.some((item) => item.kind === kind));
+    // A follow-up or a manual test card is charted only when the round has one.
+    const shownKinds = ITEM_KINDS.filter(
+        (kind) => (kind !== 'followup' && kind !== 'manual') || items.some((item) => item.kind === kind)
+    );
     const charts = views?.charts !== false && items.length > 0;
     const matrix = views?.matrix !== false && issues.some((item) => item.likelihood && item.impact);
     return (

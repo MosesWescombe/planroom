@@ -52,11 +52,21 @@ Look only at your dimension, or at every one but `plans` for `all`:
   inject a fake), and `alternative` shows the shape of the fix in a few lines and what it gives up. Make it an `issue`
   only when the cost is already real in the diff, such as a copy that has already drifted. Name the pattern or
   principle in the `title`. Report nothing that is only a matter of taste.
-- **tests**: behaviour the change adds or alters with no test that would fail if it broke. Make it `important` when
-  the untested behaviour is core to the change or could fail quietly, and `minor` when the test would be nice to have
-  but the change is safe without it. The page tells the reviewer they may reject a minor test to keep the change
-  smaller, so do not inflate a nice-to-have test to `important`. End a minor test's `draft` with its own line telling
-  the author the same: the test is optional, and they may skip it to keep the change smaller.
+- **tests**: behaviour the change adds or alters with no test that would fail if it broke. Class each missing test
+  as one of two kinds:
+  - A **unit test**: an automated test that belongs in the suite, because the behaviour can break again later.
+    Report it as an `issue`. Make it `important` when the untested behaviour is core to the change or could fail
+    quietly, and `minor` when the test would be nice to have but the change is safe without it. The page tells the
+    reviewer they may reject a minor test to keep the change smaller, so do not inflate a nice-to-have test to
+    `important`. End a minor test's `draft` with its own line telling the author the same: the test is optional, and
+    they may skip it to keep the change smaller.
+  - A **manual test**: a check worth doing once to prove this change works, but not worth running again and again.
+    For example: how a screen looks or reads, a migration or backfill run once against real data, a call to a real
+    external service, a deploy or config step, or behaviour that needs real hardware, a real browser or a real account.
+    A manual test is not a finding. Put it in your `manualTests` list (see below).
+
+  Leave out any check that will obviously pass: one the type checker, an existing test or the code itself already
+  makes certain.
 - **plans**: only when asked for it by name, for the plan files you are given: an OpenSpec change (`openspec/changes/<id>/`
   with `proposal.md`, `design.md`, `tasks.md` and `specs/**/spec.md`), a Markdown plan (`agent-plans/` or the repo's
   plans folder), an ADR, RFC or design doc. Grill each one as a sceptical reviewer would, against itself and the code:
@@ -83,6 +93,11 @@ would read it, in the Markdown Bitbucket and Azure DevOps both render (fenced co
 HTML, task lists or suggestion blocks), with any fix in a fenced code block, and no sign-off. Report nothing you cannot point at in the code; an empty
 list is a fine answer.
 
+When you review `tests` (alone or under `all`), also reply with a separate `manualTests` list, apart from the
+findings. Each entry is `{ "check", "how", "expect", "why" }`: `check` is what to try, `how` the steps, `expect` what
+should happen, and `why` what it proves that a unit test would not. A manual test has no anchor. An empty list is a
+fine answer.
+
 ## Verifying
 
 You are given findings from other reviewers. For each, try to refute it from the code: find the guard, the caller that
@@ -91,3 +106,6 @@ goes against, a second case or user that already justifies the abstraction, or t
 enough. Keep it only if you cannot, and give it a `confidence` from 0 to 1 for how
 sure the code makes you. Reply with the kept findings as JSON, each with its `confidence`, and one line per dropped
 finding saying what refuted it.
+
+When you are also given `manualTests`, drop each check that will obviously pass or that an existing test already
+covers. Reply with the kept checks as a `manualTests` list, and one line per dropped check saying why.

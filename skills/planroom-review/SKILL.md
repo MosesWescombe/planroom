@@ -114,6 +114,11 @@ only the review (step 2) beside it. With agent review only, run step 2 alone.
 
    Send each plan finding with `dimension: "plans"`. With both strengths at `none`, the page says no AI review was run.
 
+   A reviewer of `tests` (alone or under `all`) classes each missing test as a unit test, which it reports as an
+   `issue`, or a manual test, which it reports apart in a `manualTests` list (`{ check, how, expect, why }`, anchored
+   to nothing). Pass each reviewer's `manualTests` to its verifier with its findings. They become the round's one
+   [manual test card](#findings).
+
    A verifier is told to refute rather than find: keep only what it confirms, with its confidence. Report progress:
    `deck.progress { review: "3 of 5 reviewers done" }`. When the last finding is sent, or the review found none, send
    `deck.progress { reviewed: true }` so the page stops saying you are reviewing.
@@ -250,15 +255,16 @@ rest when they post.
 
 ## Findings
 
-Every finding is an `item.upsert`, one of three kinds:
+Every finding is an `item.upsert`, one of four kinds:
 
-- **`issue`**: a bug, risk or missing test, with `severity` (`blocker`, `important`, `minor`), `evidence`, a
+- **`issue`**: a bug, risk or missing unit test, with `severity` (`blocker`, `important`, `minor`), `evidence`, a
   `suggestion`, and a `likelihood` and `impact` from 1 to 3 for the risk matrix.
 - **`opinion`**: a design judgement, with your `reasoning` and the `alternative` you weighed.
 - **`question`**: something the code does not explain, for the author.
+- **`manual`**: the round's one card of manual tests to check (below). It has no `anchor`.
 
-Each has an `anchor` (`{ file, side: "new" | "old", start, end? }`, a file of the round's diff), its `dimension`, the
-verify pass's `confidence` from 0 to 1, optionally the `diagram` node it is about (`{ block, node }`: a flow or
+Each has an `anchor` (`{ file, side: "new" | "old", start, end? }`, a file of the round's diff; none on a `manual`
+card), its `dimension`, the verify pass's `confidence` from 0 to 1, optionally the `diagram` node it is about (`{ block, node }`: a flow or
 architecture node id, or a sequence actor), and a `draft`: the comment to post.
 
 - Give each finding the context a reader needs to judge it without opening the code in `blocks`: up to four inline
@@ -273,6 +279,23 @@ architecture node id, or a sequence actor), and a `draft`: the comment to post.
   or skip the walkthrough; with the read-through alone they show at once, under their lines; with agent review only
   they show at once on the Review tab.
 - Withdraw one with `item.withdraw { id, reason }` before the reviewer reacts to it.
+
+### The manual test card
+
+A manual test is a check worth doing once to prove this change works, but not worth running in the suite. The
+reviewers report these in `manualTests`, apart from their findings.
+
+1. Collect every reviewer's `manualTests`, after the verify pass.
+2. Merge the duplicates.
+3. Drop each check that will obviously pass: one the type checker, an existing test or the code already makes certain.
+4. Send what is left as ONE `item.upsert` with `kind: "manual"`, `dimension: "tests"`, no `anchor`, and a title such
+   as "Manual tests to check". Its `body` says why these checks are worth doing by hand. Its `draft` is the comment
+   to post: a short opening line, then a numbered list of the checks, each with what to try, how, and what should
+   happen. Use no task lists. With no check left, send no card.
+
+When a later reviewer reports more checks, update the same card (same `id`). Do not add another: the server keeps one
+live `manual` card a round and refuses a second. The reviewer reacts to it like any finding, and an agreed card posts
+on the pull request as a whole, before the summary.
 
 ## Handling events
 

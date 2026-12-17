@@ -146,7 +146,8 @@ change too, which agent review only needs. Your choice is kept as the next revie
    with the read-through. The findings stay hidden until you finish the walkthrough or skip to them, and with the
    read-through alone they show at once, under their lines on its pages too. Agree, reword or reject each one, a reason for a rejection optional, or argue in its thread first. J and K move between them and A, W and R react; chips filter them. They
    show as cards, beside their lines in the diff, as pins on the deck's diagrams, as charts, a file heat map and a risk
-   matrix.
+   matrix. A missing test the suite should keep is a finding; a check worth doing once by hand, such as how a screen
+   looks or a run against real data, goes on one "Manual tests" card, which posts on the pull request as a whole.
 
    ![The Review tab: eight verified findings, all reacted to, by severity, kind, likelihood and impact, and by file](docs/screenshots/review-findings.png)
 

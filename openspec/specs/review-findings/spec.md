@@ -51,7 +51,7 @@ As a round opens, the page SHALL ask the reviewer to start its review, offering 
 
 ### Requirement: A finding is an issue, a design opinion or a question
 
-Every finding SHALL be one of three kinds. An issue SHALL carry a severity of blocker, important or minor, evidence, a suggested fix, and a likelihood and impact for the risk matrix. A design opinion SHALL carry the agent's reasoning and the alternative it weighed. A question for the author SHALL be something the code does not explain. Every finding SHALL have an anchor of a file plus a new-file or old-file line range, an optional link to a node in the deck's diagrams, up to four context blocks from the block catalog that show what a reader needs to judge it, and a drafted comment in Bitbucket's Markdown subset. A finding's title SHALL render as inline Markdown, a link shown as its text, and as plain text with its marks dropped where a label shows text only, as on the risk matrix and a diagram pin. Context blocks SHALL show on the finding's card and SHALL never be posted.
+Every finding SHALL be one of three kinds. An issue SHALL carry a severity of blocker, important or minor, evidence, a suggested fix, and a likelihood and impact for the risk matrix. A design opinion SHALL carry the agent's reasoning and the alternative it weighed. A question for the author SHALL be something the code does not explain. The round's manual test card, described in its own requirement, is a further kind. Every finding but the manual test card SHALL have an anchor of a file plus a new-file or old-file line range, an optional link to a node in the deck's diagrams, up to four context blocks from the block catalog that show what a reader needs to judge it, and a drafted comment in Bitbucket's Markdown subset. A finding's title SHALL render as inline Markdown, a link shown as its text, and as plain text with its marks dropped where a label shows text only, as on the risk matrix and a diagram pin. Context blocks SHALL show on the finding's card and SHALL never be posted.
 
 #### Scenario: Issue fields
 
@@ -72,6 +72,54 @@ Every finding SHALL be one of three kinds. An issue SHALL carry a severity of bl
 
 - **WHEN** the agent upserts a finding whose anchor names a file not in the diff
 - **THEN** the call is refused naming the anchor
+
+### Requirement: A missing test is a unit test or a manual test
+
+The tests reviewer SHALL class each missing test as a unit test or a manual test. A unit test is an automated test that belongs in the suite because the behaviour can break again later, and SHALL be reported as an issue finding, important or minor as before. A manual test is a check worth doing once to prove the change works but not worth running continuously, such as how a screen looks or reads, a migration or backfill run once against real data, a call to a real external service, a deploy or config step, or behaviour that needs real hardware, a real browser or a real account. A manual test SHALL NOT be a finding: the reviewer SHALL report it apart, in a `manualTests` list, each with what to try, how, what should happen and what it proves that a unit test would not, anchored to nothing. The reviewer SHALL leave out any check that will obviously pass, one the type checker, an existing test or the code itself already makes certain, and the verify pass SHALL drop any manual check that will obviously pass or that an existing test already covers.
+
+#### Scenario: Regression-prone behaviour
+
+- **WHEN** the change adds a retry cap with no test that would fail if the cap broke
+- **THEN** the tests reviewer reports an issue finding for the missing unit test
+
+#### Scenario: Check worth doing once
+
+- **WHEN** the change adds a backfill that runs once against production data
+- **THEN** the tests reviewer reports a manual test for it in `manualTests`, and no finding
+
+#### Scenario: Obvious check left out
+
+- **WHEN** a check would only confirm what the type checker already makes certain
+- **THEN** it is neither a finding nor a manual test
+
+### Requirement: Each round has at most one manual test card
+
+The agent SHALL collect every reviewer's manual tests after the verify pass, merge duplicates, drop any that will obviously pass, and send what is left as one finding of kind `manual`, dimension tests, with no anchor, or send none when no check is left. Its draft SHALL be the comment to post: a short opening line and a numbered list of the checks, each with what to try, how and what should happen. The server SHALL refuse a `manual` finding with an anchor, and SHALL refuse a second live `manual` finding in a round under a new id, naming the card that round already has, so later checks update the same card. A withdrawn card SHALL make room for a new one. The Review tab SHALL show the card with the kind label "Manual tests", its checks rendered as Markdown and no line link, and SHALL offer Agree, Reword and Reject, their keys and a kind filter chip for it as for any finding. The card SHALL stay out of the risk matrix, the file heat map's counts and the read-through.
+
+#### Scenario: Second card refused
+
+- **WHEN** round 1 has the manual test card I-7 and the agent upserts another `manual` finding I-8
+- **THEN** the call is refused with "round 1 already has the manual test card I-7; update that one"
+
+#### Scenario: Same card updated
+
+- **WHEN** the agent upserts the manual test card I-7 again with another check added
+- **THEN** I-7 takes the new draft at its next version
+
+#### Scenario: Anchored card refused
+
+- **WHEN** the agent upserts a `manual` finding with an anchor
+- **THEN** the call is refused because a manual test card is about the whole change
+
+#### Scenario: Card on the Review tab
+
+- **WHEN** a round has an issue and the manual test card
+- **THEN** the card shows labelled "Manual tests" with its numbered checks and no line link, the risk matrix shows only the issue, and the heat map counts only the issue
+
+#### Scenario: Nothing left to check
+
+- **WHEN** every manual test the reviewers reported will obviously pass
+- **THEN** the agent sends no manual test card
 
 ### Requirement: Findings stay hidden until the walkthrough is done
 

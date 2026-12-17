@@ -13,6 +13,7 @@ import {
     hasReadthrough,
     type ItemRecord,
     inNoteOrder,
+    itemContent,
     placeComment,
     placement,
     type ReviewParts,
@@ -144,6 +145,27 @@ describe('the comments a round posts', () => {
         expect(deriveComments(deleted, 1).map((comment) => comment.key)).toEqual(['item:I-1']);
     });
 
+    it('posts an agreed manual test card on the pull request as a whole, after the line comments and before the summary', () => {
+        const state = parts(
+            {
+                items: {
+                    'I-1': item('I-1'),
+                    'I-2': item('I-2', { kind: 'manual', dimension: 'tests', anchor: undefined, draft: '1. Open the page.' })
+                },
+                reactions: {
+                    'I-1': { verdict: 'agree', itemVersion: 1, at: NOW },
+                    'I-2': { verdict: 'agree', itemVersion: 1, at: NOW }
+                }
+            },
+            { summary: { draft: 'Looks good.' } }
+        );
+        const comments = deriveComments(state, 1);
+        expect(comments.map((comment) => comment.key)).toEqual(['item:I-1', 'item:I-2', 'summary']);
+        expect(comments[1]).toMatchObject({ source: 'agree', body: `1. Open the page.\n\n${SIGN_OFF_MARKDOWN}` });
+        expect(comments[1]?.anchor).toBeUndefined();
+        expect(comments[1]?.placed).toBeUndefined();
+    });
+
     it("places a range on Bitbucket's last line and a line off its diff on the file, and leaves both as they are where any line takes a comment", () => {
         const hunk = { oldStart: 9, oldCount: 3, newStart: 9, newCount: 3 };
         const index = lineIndex.parse({
@@ -202,6 +224,31 @@ describe('the comments a round posts', () => {
         expect(commentsMarkdown('Feature', deriveComments(state, 1))).toBe(
             `## Review: Feature\n\n### src/retry.ts:10\n\n${DRAFT}\n\n${SIGN_OFF_MARKDOWN}\n`
         );
+    });
+});
+
+describe('a finding as the agent sends it', () => {
+    const manual = {
+        id: 'I-9',
+        kind: 'manual',
+        title: 'Manual tests to check',
+        body: 'Checks worth doing once.',
+        dimension: 'tests',
+        confidence: 0.7,
+        draft: '1. Open the page.'
+    };
+
+    it('takes a manual test card with no anchor and refuses one with an anchor or another dimension', () => {
+        expect(itemContent.safeParse(manual).success).toBe(true);
+        const anchored = itemContent.safeParse({ ...manual, anchor: { file: 'src/retry.ts', side: 'new', start: 1 } });
+        expect(anchored.error?.issues).toEqual([
+            expect.objectContaining({
+                path: ['anchor'],
+                message: 'a manual test card is about the whole change, so it has no anchor'
+            })
+        ]);
+        const other = itemContent.safeParse({ ...manual, dimension: 'correctness' });
+        expect(other.error?.issues).toEqual([expect.objectContaining({ path: ['dimension'] })]);
     });
 });
 
