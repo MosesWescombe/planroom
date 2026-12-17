@@ -5,6 +5,7 @@ import { setPrinting } from './hooks';
 import { applyPageWidth, readPageWidth } from './pageWidth';
 import { ViewStore } from './store';
 import { applyTheme, readPreference, resolveTheme } from './theme';
+import { setServerVersion } from './version';
 import './app.css';
 
 // Apply the theme and width before the first paint, so a dark-mode page never flashes light and nothing reflows.
@@ -25,6 +26,7 @@ window.addEventListener('afterprint', () => {
 const store = new ViewStore();
 openStream({
     onMessage: (message) => {
+        if (message.type === 'browse' || message.type === 'snapshot') setServerVersion(message.version);
         if (message.type === 'browse') store.browse();
         else if (message.type === 'snapshot') store.snapshot(message.view);
         else store.apply(message.patches);

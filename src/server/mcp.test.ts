@@ -536,7 +536,7 @@ describe('the plan browser from a Claude session', () => {
         const reader = defined((await fetch(`${opened.url}api/stream`)).body).getReader();
         let received = '';
         while (!received.includes('"type":"browse"')) received += new TextDecoder().decode((await reader.read()).value);
-        expect(received).toContain('{"type":"browse"}');
+        expect(received).toContain('{"type":"browse","version":"0.0.0-test"}');
         await reader.cancel();
         expect((await fetch(`${opened.url}api/events`, { method: 'POST' })).status).toBe(404);
 

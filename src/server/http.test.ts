@@ -53,11 +53,11 @@ const isObject = (value: unknown) => typeof value === 'object' && value !== null
 
 /** A stream frame: its envelope is checked, and the view or patches it carries are taken as the server's own types. */
 const streamMessage = z.discriminatedUnion('type', [
-    z.object({ type: z.literal('snapshot'), view: z.custom<View>(isObject) }),
+    z.object({ type: z.literal('snapshot'), view: z.custom<View>(isObject), version: z.string().optional() }),
     z.object({ type: z.literal('patch'), patches: z.array(z.custom<Patch>(isObject)) }),
     z.object({ type: z.literal('closed') }),
     z.object({ type: z.literal('reload') }),
-    z.object({ type: z.literal('browse') })
+    z.object({ type: z.literal('browse'), version: z.string().optional() })
 ]);
 
 /** Read server-sent messages from a stream until `done` says enough have arrived. */
@@ -87,7 +87,7 @@ async function readStream(
     return messages;
 }
 
-async function served(registryFile?: string) {
+async function served(registryFile?: string, version?: string) {
     const h = await harness();
     // Under a dot directory, as a global install is (`~/.nvm/...`): serving must not take it for a hidden file.
     const uiDir = join(await tempRepo(), '.install', 'ui');
@@ -98,7 +98,8 @@ async function served(registryFile?: string) {
         uiDir,
         repoRoot,
         openPlan: () => Promise.reject(new Error('plan switching is covered in mcp.test.ts')),
-        ...(registryFile ? { registryFile } : {})
+        ...(registryFile ? { registryFile } : {}),
+        ...(version ? { version } : {})
     });
     onCleanup(() => pages.close());
     const url = pages.add(h.session);
@@ -199,6 +200,14 @@ describe('the event stream', () => {
         onCleanup(async () => controller.abort());
         const [snapshot] = await readStream(`${url}api/stream`, (messages) => messages.length > 0, controller.signal);
         expect(snapshot?.type === 'snapshot' && Object.keys(snapshot.view.questions)).toEqual(['Q-12', 'Q-13']);
+    });
+
+    it("sends the server's Planroom version with the snapshot, so a page from another build can say so", async () => {
+        const { url } = await served(undefined, '9.9.9');
+        const controller = new AbortController();
+        onCleanup(async () => controller.abort());
+        const [snapshot] = await readStream(`${url}api/stream`, (messages) => messages.length > 0, controller.signal);
+        expect(snapshot).toMatchObject({ type: 'snapshot', version: '9.9.9' });
     });
 
     it('tells an open page its session closed when the session stops being served', async () => {

@@ -412,6 +412,7 @@ export function createPlanroom(options: PlanroomOptions): Planroom {
         (pages ??= await startPageServer({
             uiDir: options.uiDir,
             repoRoot: options.repoRoot,
+            version: options.version,
             openPlan: (id) => serially(() => switchPlan(id)),
             ...(options.registryFile ? { registryFile: options.registryFile } : {})
         }));

@@ -77,6 +77,19 @@ info notice MAY go by itself.
 - **THEN** after 15 seconds the banner says Planroom isn't answering and how to reopen the plan, Send is disabled, and
   the message stays in its box
 
+### Requirement: A page and server from different versions say so
+
+The page server SHALL send its Planroom version with every snapshot and browse frame. When that version differs from
+the version the page was built from, the page SHALL show a banner naming both versions, saying some actions may fail,
+and telling the user to reconnect Planroom with `/mcp` and reopen the page. A server that sends no version SHALL show
+no banner.
+
+#### Scenario: An old server serves the upgraded page
+
+- **WHEN** Planroom is upgraded while a Claude session's 1.12.0 server keeps running, and it serves the 1.13.0 page
+- **THEN** the page says it is 1.13.0 while its server runs 1.12.0, that some actions may fail, and to reconnect with
+  `/mcp` and reopen the page
+
 ### Requirement: The side panel collapses
 
 The activity and comments panel SHALL collapse to an icon strip showing activity with a dot while it holds changes

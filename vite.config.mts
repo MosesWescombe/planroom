@@ -1,13 +1,17 @@
+import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vitest/config';
 
 const root = fileURLToPath(new URL('.', import.meta.url));
+const { version }: { version: string } = JSON.parse(readFileSync(`${root}package.json`, 'utf8'));
 
 export default defineConfig({
     root: `${root}src/ui`,
     base: './',
     plugins: [react({ jsxRuntime: 'automatic' })],
+    // The page's own version, compared with its server's so a page and server from different builds say so.
+    define: { __PLANROOM_VERSION__: JSON.stringify(version) },
     build: {
         outDir: `${root}dist/ui`,
         emptyOutDir: true,

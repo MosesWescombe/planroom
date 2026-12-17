@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useConnection } from './store';
+import { PAGE_VERSION, useServerVersion, versionsDiffer } from './version';
 
 /** How long the page may be without its server before it says so, rather than "Reconnecting…" for ever. */
 export const STALL_MS = 15_000;
@@ -37,6 +38,22 @@ export function NotAnswering({ changeId }: { changeId?: string | undefined }) {
         <div className="banner banner-warning" role="alert">
             Planroom isn't answering. Your text is kept. If the Claude session ended, ask Claude to reopen{' '}
             {changeId ? <code>{changeId}</code> : 'this page'}.
+        </div>
+    );
+}
+
+/**
+ * The banner when the page and its server come from different Planroom versions: after an upgrade, a server that was
+ * already running keeps its old code but serves the new page, so some of the page's requests can fail. Reconnecting
+ * starts a server on the new code.
+ */
+export function VersionMismatch() {
+    const server = useServerVersion();
+    if (!versionsDiffer(server)) return null;
+    return (
+        <div className="banner banner-warning" role="alert">
+            This page is Planroom {PAGE_VERSION}, but its server still runs {server}, so some actions may fail. Reconnect Planroom
+            with <code>/mcp</code> in Claude Code, then ask Claude to reopen this page.
         </div>
     );
 }

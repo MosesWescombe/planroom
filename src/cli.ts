@@ -143,6 +143,7 @@ async function open(changeId: string | undefined): Promise<void> {
         repoRoot,
         registryFile: registry,
         readOnly: true,
+        version,
         openPlan: async (id) => pages.add(await PlanViewer.open(repoRoot, id, false, plansRoot))
     });
     closeAll = () => pages.close();

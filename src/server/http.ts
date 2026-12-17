@@ -82,6 +82,8 @@ export interface PageServerOptions {
     registryFile?: string;
     /** Whether `openPlan` shows plans read-only, as the standalone browser does; the plan list says so. */
     readOnly?: boolean;
+    /** Planroom's version, sent with each snapshot so a page built from another version can say so. */
+    version?: string;
 }
 
 /** One token's page: a plan, or the plan browser when `plan` is unset. */
@@ -223,7 +225,8 @@ export async function startPageServer(options: PageServerOptions): Promise<PageS
         res.writeHead(200, { 'Content-Type': 'text/event-stream', Connection: 'keep-alive', 'X-Accel-Buffering': 'no' });
         const send = (message: StreamMessage) => res.write(`data: ${JSON.stringify(message)}\n\n`);
         res.write('retry: 1000\n\n');
-        send(entry.plan ? { type: 'snapshot', view: entry.plan.view() } : { type: 'browse' });
+        const version = options.version ? { version: options.version } : {};
+        send(entry.plan ? { type: 'snapshot', view: entry.plan.view(), ...version } : { type: 'browse', ...version });
         const unsubscribe = entry.plan?.subscribe((patches) => send({ type: 'patch', patches }));
         const heartbeat = setInterval(() => res.write(': ping\n\n'), HEARTBEAT_MS);
         heartbeat.unref();

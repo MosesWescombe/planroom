@@ -233,9 +233,13 @@ export interface PlanListing {
  * `closed`: Planroom stopped serving this session, so the page must not reconnect. `reload`: the page now serves
  * another session, which the page loads afresh. `browse`: the page is the plan browser, showing no plan.
  */
+/**
+ * One frame of the page's event stream. A snapshot and a browse frame carry the server's Planroom `version`, so a page
+ * built from a newer or older checkout than its running server can say so.
+ */
 export type StreamMessage =
-    | { type: 'snapshot'; view: View }
+    | { type: 'snapshot'; view: View; version?: string }
     | { type: 'patch'; patches: Patch[] }
     | { type: 'closed' }
     | { type: 'reload' }
-    | { type: 'browse' };
+    | { type: 'browse'; version?: string };

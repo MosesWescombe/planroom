@@ -3,7 +3,7 @@ import { type PagePhase, pagePhase } from '../../shared/derive';
 import { Annotate } from '../annotate/Annotate';
 import { Ask } from '../ask/Ask';
 import { CommentLayer } from '../comments/CommentLayer';
-import { NotAnswering } from '../connection';
+import { NotAnswering, VersionMismatch } from '../connection';
 import { DirectionSwitcher, DirectionsPhase, Interrogate } from '../interrogate/Interrogate';
 import { Pitch } from '../pitch/Pitch';
 import { Proposal } from '../proposal/Proposal';
@@ -255,6 +255,7 @@ export function Shell() {
             <SkipLink />
             <TopBar />
             <NotAnswering changeId={changeId} />
+            <VersionMismatch />
             {tab === 'directions' && <DirectionSwitcher />}
             <Accepted />
             {review && <EarlierRound />}
