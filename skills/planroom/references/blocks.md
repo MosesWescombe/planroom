@@ -407,7 +407,7 @@ Config schema:
 
 **Journey.** What a person sees and clicks, screen by screen: a sign-up, a save that can be refused, a settings change. Each step draws a small wireframe with the pressed button outlined. Use it instead of a flow of boxes such as "Modal opens".
 
-- A step has an `id`, a `title` and a `screen`: an optional `heading`, up to four `lines`, a `dialog` with a `title` and `lines`, a `toast`, and `buttons`. `press` outlines the button the person presses; it must be one of `buttons`.
+- A step has an `id`, a `title` and a `screen`: an optional `heading`, up to four `lines`, a `dialog` with a `title` and `lines`, a `toast`, and `buttons`. `press` outlines the button the person presses; it must be one of `buttons`. With a `dialog`, the buttons show inside it.
 - A step moves on with `next`, or splits with `choices`, each a `press` and the step it goes `to`. A journey only moves forward: describe a return in a step's title rather than linking back.
 
 Example config:
