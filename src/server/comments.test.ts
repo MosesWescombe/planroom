@@ -147,7 +147,17 @@ describe('comments', () => {
 
     it('reply with a diagram: stored on the message, and a block that fails its schema is reported', async () => {
         const { session } = await withComment();
-        const flow = { type: 'flow', config: { nodes: [{ id: 'a', label: 'Request' }], edges: [] } };
+        const flow = {
+            type: 'flow',
+            config: {
+                nodes: [
+                    { id: 'a', label: 'Request' },
+                    { id: 'b', label: 'Limiter' },
+                    { id: 'c', label: 'Handler' }
+                ],
+                edges: []
+            }
+        };
         const result = await session.emit({
             events: [
                 {

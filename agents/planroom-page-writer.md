@@ -33,7 +33,7 @@ the same thing.
     {
         "id": "retry-limit",
         "summary": "A send now retries as many times as its policy says. Before, it always tried three times.",
-        "blocks": [{ "type": "flow", "config": { "nodes": [], "edges": [] }, "caption": "How a send retries" }],
+        "blocks": [{ "type": "rules", "config": { "rules": [] }, "caption": "When a send retries" }],
         "pieces": [
             {
                 "id": "send",
@@ -50,10 +50,12 @@ the same thing.
   has not seen the change follows. Say what changed in behaviour, not which lines moved. Markdown.
 - **`blocks`** under the summary explain the concept the way a slide would. Give every concept page at least one, and
   more when the concept has more than one moving part:
-  - a `flow`, `sequence` or `architecture` diagram of how it works, or a `stepThrough` to walk one a step at a time;
-  - a `state` diagram when something moves between states;
-  - `rules` for checks run in order, a `pipeline` for a straight chain of steps and its data, a `hub` for what uses a
-    thing and what it uses, a `journey` for the screens a person clicks through;
+  - a diagram picked by the shape of the content, with the table at the top of the block catalog: `rules` for checks
+    run in order, a `pipeline` for a straight chain of steps and its data, a `hub` for what uses a thing and what it
+    uses, a `journey` for the screens a person clicks through, a `sequence` or `architecture` diagram of how it works,
+    a `state` diagram when something moves between states, and a `flow` last, for a graph with real branches and joins.
+    Never draw a flow of one or two boxes;
+  - a `stepThrough` to walk a flow or sequence a step at a time;
   - a `compare` of the old behaviour and the new, as two diagrams;
   - a `table` of cases, inputs and outcomes;
   - an `intuition`, first, when the concept is new: its gist in plain words, made concrete with an everyday analogy
@@ -67,7 +69,7 @@ the same thing.
   or two short sentences. For a repeat, say what the edit is and point at any place flagged as differing. For moved
   code, say where it went and why, and what changed on the way.
 - **`blocks`** on a piece: up to four, shown between its note and its code, when the piece is an idea of its own the
-  page's diagrams do not already show: its own small flow, a before and after, a table of its cases.
+  page's diagrams do not already show: its own small diagram, a before and after, a table of its cases.
 - **`related`**: up to six pieces of code the reader needs beside the piece, folded until opened: a caller, a
   definition, a config, a test. Each is a `file` and `lines` range in the worktree, with a short `note`.
 - **`walk`**: only for a page the brief asks a code walk of, a `codeWalk` config (shape in `references/blocks.md`):

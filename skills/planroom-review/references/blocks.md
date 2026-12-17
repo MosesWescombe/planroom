@@ -18,6 +18,26 @@ Send a block before, or in the same batch as, the slide that lists it. A block i
   with each field path. Fix it in place: re-send a write-up block with the same `id`, a question's context with `question.upsert`,
   and a reply's blocks with `{ "type": "comment.edit", "messageId": "C-1.2", "blocks": [...] }`, the message id `blockProblems` names.
 
+## Pick a diagram by its shape
+
+Look at the shape of what you are showing, then take the first row that fits. Use `flow` only when nothing above it does.
+
+| The content is | Use |
+| --- | --- |
+| Checks run in order, where the first match decides (guard clauses, if / else-if, which status shows) | `rules` |
+| One straight chain of steps, where the data after each step matters | `pipeline` |
+| One thing, what uses it and what it uses (imports, callers, a shared helper) | `hub` |
+| What a person sees and clicks, screen by screen | `journey` |
+| Who calls whom, in order | `sequence` |
+| Components inside boundaries | `architecture` |
+| States something moves between | `state` |
+| A path where the order the code runs in is the point | `stepThrough` |
+| Before and after | `compare` |
+| A graph with real branches and joins | `flow` |
+
+- Never draw a `flow` of one or two boxes: write a `text` or `callout` block instead. Highlight at most 2 boxes with
+  `emphasis`, the part the decision hinges on. `planroom_emit` refuses a batch that breaks either rule.
+
 ## Contents
 
 - [`text`](#text): Text
@@ -220,7 +240,7 @@ Config schema:
 
 ## flow
 
-**Flow.** Request paths, pipelines, decision branches. You give nodes and edges; the page lays them out.
+**Flow.** A graph with real branches and joins, once no other diagram fits: ordered checks are `rules`, a straight chain is a `pipeline`, what uses a thing is a `hub`, screens a person clicks through are a `journey`. You give nodes and edges; the page lays them out. A flow needs at least three boxes and highlights at most two; the server refuses others.
 
 - direction: LR | RL | TB | BT. A long straight LR or RL chain wraps onto more rows to fit the page.
 - `shape`: box (default) | decision (a check, marked "?") | start | end (pills) | store (a database).

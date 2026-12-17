@@ -402,7 +402,17 @@ describe('reading', () => {
                             id: 'send',
                             note: 'The loop.',
                             blocks: [
-                                { type: 'flow', config: { nodes: [{ id: 'a', label: 'Send' }], edges: [] } },
+                                {
+                                    type: 'flow',
+                                    config: {
+                                        nodes: [
+                                            { id: 'a', label: 'Send' },
+                                            { id: 'b', label: 'Retry' },
+                                            { id: 'c', label: 'Queue' }
+                                        ],
+                                        edges: []
+                                    }
+                                },
                                 { type: 'bar', config: {} }
                             ],
                             related: [{ file: 'src/many.ts', lines: '1-3' }]

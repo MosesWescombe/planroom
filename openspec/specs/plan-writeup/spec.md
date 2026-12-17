@@ -152,6 +152,18 @@ scroll sideways.
 - **THEN** the page shows the start and both ends as pills, the decision with a "?" mark, the error end in red with the
   word "Error" and its detail line, and the path in the accent with the error end faded
 
+### Requirement: Flows stay worth drawing
+
+The server MUST refuse an agent batch that sends a `flow` of one or two boxes, or a `flow` that highlights more than
+two boxes, naming each such flow's path and saying what to send instead. A flow saved before this rule SHALL still
+render. The block catalog SHALL open with a table that picks a diagram by the shape of the content, with `flow` last.
+
+#### Scenario: A two-box flow is refused
+
+- **WHEN** the agent sends a `flow` of two boxes in a write-up block
+- **THEN** the batch is refused with an issue at that block's `config.nodes` suggesting a text or callout block, and
+  nothing in the batch is applied
+
 ### Requirement: Rules show ordered checks
 
 A `rules` block SHALL list its checks in order, numbered, each with its condition and its result, and SHALL say that

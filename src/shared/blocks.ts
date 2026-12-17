@@ -218,6 +218,37 @@ export const flowConfig = z
         });
     });
 
+/** The fewest boxes a flow worth drawing has: one or two boxes say less than a sentence. */
+export const FLOW_MIN_NODES = 3;
+/** The most boxes one flow highlights, so the highlight points at the part the decision hinges on. */
+export const FLOW_MAX_EMPHASIS = 2;
+
+/**
+ * Why a flow should not be sent, beyond its schema: too few boxes, or too many highlighted. The server checks this
+ * only when the agent sends a block, never when the page draws one, so flows saved before still render. Paths are
+ * relative to `config`; a config that fails its schema has none here, since its schema issues come first.
+ */
+export function flowStyleIssues(config: unknown): Issue[] {
+    const parsed = flowConfig.safeParse(config);
+    if (!parsed.success) return [];
+    const { nodes } = parsed.data;
+    const issues: Issue[] = [];
+    if (nodes.length < FLOW_MIN_NODES) {
+        issues.push({
+            path: 'nodes',
+            message: `a flow of ${nodes.length} box${nodes.length === 1 ? '' : 'es'} says less than a sentence; use a text or callout block, or draw at least ${FLOW_MIN_NODES} boxes`
+        });
+    }
+    const highlighted = nodes.filter((node) => node.emphasis !== undefined).length;
+    if (highlighted > FLOW_MAX_EMPHASIS) {
+        issues.push({
+            path: 'nodes',
+            message: `${highlighted} boxes are highlighted; highlight at most ${FLOW_MAX_EMPHASIS}, the part the decision hinges on`
+        });
+    }
+    return issues;
+}
+
 /** `sequence`: messages between two to eight actors, each end an actor's index. */
 export const sequenceConfig = z
     .object({

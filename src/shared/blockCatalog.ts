@@ -75,7 +75,7 @@ export const blockCatalog: Record<BlockType, CatalogEntry> = {
     },
     flow: {
         title: 'Flow',
-        use: 'Request paths, pipelines, decision branches. You give nodes and edges; the page lays them out.',
+        use: 'A graph with real branches and joins, once no other diagram fits: ordered checks are `rules`, a straight chain is a `pipeline`, what uses a thing is a `hub`, screens a person clicks through are a `journey`. You give nodes and edges; the page lays them out. A flow needs at least three boxes and highlights at most two; the server refuses others.',
         notes: [
             'direction: LR | RL | TB | BT. A long straight LR or RL chain wraps onto more rows to fit the page.',
             '`shape`: box (default) | decision (a check, marked "?") | start | end (pills) | store (a database).',
